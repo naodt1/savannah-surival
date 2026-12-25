@@ -1,6 +1,7 @@
 shader_type spatial;
 // Houses, cars, trains, posts and concrete near the park, in the game's own light and fog. What kind of wall it is comes with every corner (see shapes.gd).
 global uniform float wet;
+uniform bool stays = true;       // the fence and the railway are always there; houses and cars are not
 #include "light.gdshaderinc"
 varying vec3 wp; varying vec3 wn; varying vec2 metres; varying flat float seed; varying flat vec2 bay; varying flat float glass; varying flat int kind;
 void vertex(){
@@ -21,8 +22,8 @@ void fragment(){
 		vec3 t=glass_tint(glass); wall=mix(wall,t,glas); rough=mix(rough,0.10,glas); spec=mix(spec,0.55,glas);
 		vec2 l=fract(q); if(kind==8) wall*=1.0-0.45*glas*(1.0-smoothstep(0.30,0.62,l.y))*(1.0-smoothstep(0.2,1.0,w.y));
 	}
-	FOG=veil(wp-CAMERA_POSITION_WORLD); ALBEDO=wall*mix(1.0,0.90,wet); ROUGHNESS=rough; SPECULAR=spec;
-	if(lamps>0.01){
+	FOG=veil(wp-CAMERA_POSITION_WORLD); if(!stays) FOG=mix(vec4(air(normalize(wp-CAMERA_POSITION_WORLD)),1.0),FOG,shown); ALBEDO=wall*mix(1.0,0.90,wet); ROUGHNESS=rough; SPECULAR=spec;
+	if(lamps>0.01&&(stays||shown>0.02)){
 		if(kind==7) EMISSION=COLOR.rgb*lamps*5.0/expo;
 		else if(kind==5) EMISSION=vec3(1.0,0.80,0.55)*glas*lamps*1.5/expo;
 		else if(glas>0.0||max(w.x,w.y)>1.0) EMISSION=window_light(q,seed,awake,w)*glas*lamps*1.3/expo;

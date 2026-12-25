@@ -6,7 +6,7 @@ global uniform float wet;
 varying flat float who; varying vec3 wp;
 void vertex(){ wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; vec3 o=MODEL_MATRIX[3].xyz; who=h1(floor((MODEL_MATRIX*vec4(VERTEX,1.0)).xz/9.0)); VERTEX.xz+=vec2(sin(TIME*1.1+VERTEX.x+o.x),cos(TIME*0.9+VERTEX.z))*0.03*COLOR.a; }
 void fragment(){
-	float d=length(VERTEX); FOG=veil(wp-CAMERA_POSITION_WORLD);
+	float d=length(VERTEX); FOG=mix(vec4(air(normalize(wp-CAMERA_POSITION_WORLD)),1.0),veil(wp-CAMERA_POSITION_WORLD),shown);
 	if(COLOR.a<0.5){ ALBEDO=COLOR.rgb*(0.8+0.4*noise2(UV*vec2(9.0,2.0))); ROUGHNESS=0.95; }
 	else {
 		float n=mix(9.0,5.0,smoothstep(0.6,1.6,UV2.x)); vec2 q=UV*n+COLOR.r*31.0; vec2 c=floor(q); vec2 f=fract(q)-0.5; float a=h1(c)*6.283; vec2 l=vec2(cos(a)*f.x+sin(a)*f.y,-sin(a)*f.x+cos(a)*f.y); float r=length(UV-0.5);

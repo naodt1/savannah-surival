@@ -11,7 +11,7 @@ Made by Gomobi Productions with Godot 4.7. The place is inspired by Nairobi Nati
 ## Versions
 
 ### 2.0, the edge of the city (branch `park`, in the making)
-- **A new land.** Nairobi's skyline behind a long fence in the north, the park with its river, dam, forest and kopjes in the middle, and in the south no fence at all: across the Mbagathi river lie wild plains. The land is four times as large, with about 950 animals.
+- **A new land.** A long fence in the north, with Nairobi's skyline behind it that only comes into view when you get close to it; the park with its river, dam, forest and kopjes in the middle, and in the south no fence at all: across the Mbagathi river lie wild plains. The land is four times as large, with about 950 animals.
 - **A goal, if you want one.** Start with no family, win a pride, take land after land until the whole park is yours, then the wild country beyond. Your family's story is told at the end, and life goes on.
 - **Allies, sons and daughters.** A lone male may join you. Sons stay to fight beside you, daughters settle on land you hold. Land you neglect loses your scent and slips away, slowly and with a warning.
 - **People.** A Maasai homestead with its cattle in the far south, safari cars on the tracks, visitors who stop to take pictures. They are not prey.
@@ -64,7 +64,7 @@ From version 1.0.
 A gamepad works too.
 
 ## A lion's life
-The game opens on the title page and a short introduction (Space skips it). You are Jabari, three years old, at Simba Kopje, with the towers of Nairobi on the horizon.
+The game opens on the title page and a short introduction (Space skips it). You are Jabari, three years old, at Simba Kopje, far from any fence.
 - **The paw print** at the lower left is his body. The pad is health; the toes are food, water, breath and how well hidden he is. Eating, drinking and lying down heal wounds.
 - **How long they last** follows real lions: a full belly lasts about 5 days and death from hunger comes after about 14; without water about 4. Cubs last a little over half as long. A day takes about 15 minutes, far less when he lies down. The lioness and cubs can die too; a new lioness joins two days later.
 - **Hyenas hunt lone cubs**: a cub with no grown lion within about 22 m can be chased and killed. Small cubs can only run; big ones may fight a hyena off. The den is safe, and cubs told to hide are hard to find. Rush or roar at hyenas to save a cub; the lioness defends them too.

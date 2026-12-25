@@ -95,7 +95,7 @@ func _make_train() -> void:
 	s.box(Vector3(0, 2.75, -10.72), Vector3(2.1, 0.85, 0.12), P.wall(Color(0.05, 0.05, 0.06), P.CABIN, 1.05, 3.0)); s.box(Vector3(0, 3.95, -10.45), Vector3(0.5, 0.25, 0.3), P.wall(Color(1.0, 0.95, 0.82), P.LAMP)); s.box(Vector3(0, 4.5, 3), Vector3(1.8, 0.35, 6), grey)
 	_engine = city.one(s.mesh(), city.mat("town"), 0.0, 0.0, true, train); var x := []; for i in COACHES: x.append(Transform3D.IDENTITY)
 	var m := city.many(coach, x, city.mat("town"), 0.0, 0.0, true, train); m.custom_aabb = City.EVERYWHERE; _wagons = m.multimesh
-	_front = city.many(city.edge._spark(), [Transform3D(Basis.IDENTITY, Vector3(0, 4.0, -10.9)), Transform3D(Basis.IDENTITY, Vector3(-0.75, 1.7, -11)), Transform3D(Basis.IDENTITY, Vector3(0.75, 1.7, -11))], city.mat("lights", "lights_many"), 0.0, 0.0, false, _engine, [Color(1.0, 0.95, 0.82) * 2.6, Color(1.0, 0.95, 0.82) * 1.6, Color(1.0, 0.95, 0.82) * 1.6], [Color(2.4, 0, 1), Color(1.4, 0, 1), Color(1.4, 0, 1)])
+	_front = city.many(city.edge._spark(), [Transform3D(Basis.IDENTITY, Vector3(0, 4.0, -10.9)), Transform3D(Basis.IDENTITY, Vector3(-0.75, 1.7, -11)), Transform3D(Basis.IDENTITY, Vector3(0.75, 1.7, -11))], city.mat("lights", "lights_train", {many = true, stays = true}), 0.0, 0.0, false, _engine, [Color(1.0, 0.95, 0.82) * 2.6, Color(1.0, 0.95, 0.82) * 1.6, Color(1.0, 0.95, 0.82) * 1.6], [Color(2.4, 0, 1), Color(1.4, 0, 1), Color(1.4, 0, 1)])
 	for e in ["ogg", "mp3", "wav"]:
 		var f := "res://audio/train.%s" % e
 		if _sound == null and ResourceLoader.exists(f): _sound = AudioStreamPlayer3D.new(); _sound.stream = load(f); _sound.unit_size = 38.0; _sound.max_distance = 900.0; _sound.attenuation_filter_cutoff_hz = 3500.0; train.add_child(_sound)

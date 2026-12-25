@@ -83,11 +83,11 @@ func _hills(q: Vector2, out: float) -> float:
 # ---------------------------------------------------------------- the towers
 func _towers() -> void:
 	var sky := Skyline.new(); sky.ground = land; sky.towers(centre, land(centre.x, centre.y) - 1.0); await _breathe()
-	var t := one(sky.s.mesh(), mat("far")); t.custom_aabb = EVERYWHERE; await _breathe()
+	var t := one(sky.s.mesh(), mat("far", "far_town", {town = true})); t.custom_aabb = EVERYWHERE; await _breathe()
 	var lots: Array = sky.low(centre, half, func(p: Vector2) -> bool: return bridge.away(p) > 24.0 and maxf(absf(p.x), absf(p.y)) > half + 30.0); await _breathe()
 	var cube := Shapes.new(); var pl := Shapes.box2(1, 1); cube.prism(pl, 0, pl, 1, Shapes.wall(Color.WHITE, Shapes.GRID, 3.3, 3.2, 0), Shapes.wall(Color(0.62, 0.55, 0.50)))
 	var ball := Shapes.new(); var leaf := Shapes.wall(Color.WHITE); ball.prism(Shapes.round2(0.42, 7), -0.36, Shapes.round2(0.52, 7), 0.05, leaf, null, true); ball.prism(Shapes.round2(0.52, 7), 0.05, Shapes.round2(0.30, 7), 0.42, leaf, leaf, true)
-	for q in [[cube.mesh(), lots[0], {blocks = true}], [ball.mesh(), lots[1], {blocks = true}]]:
+	for q in [[cube.mesh(), lots[0], {blocks = true, town = true}], [ball.mesh(), lots[1], {blocks = true, town = true}]]:
 		var x := []; var c := []; for o in q[1]: x.append(o[0]); c.append(o[1])
 		var n := many(q[0], x, mat("far", "far_blocks", q[2]), 0.0, 0.0, false, self, c); n.custom_aabb = EVERYWHERE; await _breathe()
 	_glows(sky, lots[0])
@@ -105,7 +105,7 @@ func _glows(sky: Skyline, houses: Array) -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var n := one(m, mat("lights")); n.custom_aabb = EVERYWHERE; night_only.append(n)
 
 # ---------------------------------------------------------------- light, haze and lamps follow the day
-var lamps := 0.0; var _next := 0.0
+var lamps := 0.0; var _next := 0.0; var shown := 0.0;
 func _process(dt: float) -> void:
 	_next -= dt; if _next > 0.0 or not built: return
 	_next = 0.12; _look()
@@ -115,9 +115,13 @@ func _look() -> void:
 	var awake := lerpf(0.36, 0.10, smoothstep(21.5, 25.5, h if h > 12.0 else h + 24.0)) if h > 12.0 or h < 4.5 else lerpf(0.10, 0.28, smoothstep(4.5, 6.2, h))
 	var look := {light_dir = s.global_basis.z, light_col = Vector3(s.light_color.r, s.light_color.g, s.light_color.b) * s.light_energy, amb_col = Vector3(e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b) * e.ambient_light_energy, fog_col = Vector3(e.fog_light_color.r, e.fog_light_color.g, e.fog_light_color.b), lamps = lamps, awake = awake, expo = e.tonemap_exposure, reach = cam.far if cam else 3400.0}
 	if day.sky: for k in ["sun_dir", "day", "dusk"]: look[k] = day.sky.get_shader_parameter(k)
+	shown = near(cam.global_position) if cam else 1.0; look.shown = shown; edge.visible = shown > 0.004
 	for m: ShaderMaterial in mats.values(): for k in look: m.set_shader_parameter(k, look[k])
 	for n in night_only: n.visible = lamps > 0.01
-	if day.sky and cam: var d := Vector2(centre.x - cam.global_position.x, centre.y - cam.global_position.z); day.sky.set_shader_parameter("town", Vector4(d.x / d.length(), d.y / d.length(), 700.0 / d.length(), lamps * (1.0 - smoothstep(0.0, 0.5, Savanna.daylight) * 0.6) / e.tonemap_exposure))
+	if day.sky and cam: var d := Vector2(centre.x - cam.global_position.x, centre.y - cam.global_position.z); day.sky.set_shader_parameter("town", Vector4(d.x / d.length(), d.y / d.length(), 700.0 / d.length(), lamps * (1.0 - smoothstep(0.0, 0.5, Savanna.daylight) * 0.6) / e.tonemap_exposure * shown * shown))
+## How much of the town he can see from here: nothing out in the park, all of it close to the fence.
+func near(p: Vector3) -> float: return smoothstep(FAR, NEAR, Savanna.fence_dist(Vector2(p.x, p.z)))
+const FAR := 360.0; const NEAR := 130.0
 ## 1 on the mown strip along the fence, 0 away from it: no grass or bush should grow there. Costs next to nothing far from the fence.
 func mown(x: float, z: float) -> float: return barrier.mown(x, z) if barrier else 0.0
 ## Sends a train across now (tests, or a scene that wants one).

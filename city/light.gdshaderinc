@@ -9,6 +9,7 @@ uniform vec3 fog_col = vec3(0.80,0.72,0.60);
 uniform float lamps = 0.0;       // 0 day .. 1 every lamp is on
 uniform float awake = 0.4;       // share of windows with a light behind them
 uniform float expo = 1.0;        // the camera's exposure, so that lamps do not blaze when it opens up at night
+uniform float shown = 1.0;       // 0 out in the wild .. 1 near the fence: the town only comes out of the haze when he gets close to it
 uniform float reach = 3400.0;    // the camera's far plane
 vec3 air(vec3 d){
 	float up=max(d.y,0.0); float s=max(dot(d,sun_dir),0.0);
@@ -21,6 +22,8 @@ vec3 air(vec3 d){
 float squeeze(float d){ float a=reach*0.86, b=reach*0.13; return d<a?d:a+b*(1.0-exp(-(d-a)/2600.0)); }
 // The game's fog for things near the park, turning towards the far city's haze with distance, so that houses at the edge do not glow orange before a blue skyline.
 vec4 veil(vec3 to){ float d=length(to); vec3 dir=to/d; vec3 sky=air(normalize(vec3(dir.x,max(dir.y,0.0)*0.7+0.006,dir.z))); vec3 near=mix(fog_col,sky,0.35); return vec4(mix(near,mix(sky,fog_col*vec3(0.80,0.83,0.86),0.30)*mix(vec3(1.0),vec3(0.76,0.84,0.96),day*(1.0-dusk))*(1.0-0.28*dusk),smoothstep(250.0,1000.0,d)),(1.0-exp(-0.0016*d))*mix(1.0,0.84,smoothstep(300.0,1200.0,d))); }
+// Lets a thing sink into the sky behind it, and drops it when nothing is left to see.
+vec3 hide(vec3 col,vec3 dir){ return mix(air(dir),col,shown); }
 float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float noise2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
 // Share of a pixel (width w) covered by the first `duty` of every whole step of x: windows never flicker, far away they become their average.

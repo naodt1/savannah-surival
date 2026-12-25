@@ -69,7 +69,7 @@ func _lamps() -> void:
 		var h := _heading(at); x.append(Transform3D(Basis(Vector3.UP, atan2(-h.x, -h.y)), on_road(at, 0.0)))
 		for k in [-2.8, 2.8]: glow(on_road(at, k, 10.3), Color(1.0, 0.66, 0.30) * 1.1, 2.0)
 		at += 36.0; i += 1
-		if i % 10 == 0 or at >= l: city.many(m, x, city.mat("town"), 800.0, 0.0, false, self); x.clear()
+		if i % 10 == 0 or at >= l: city.many(m, x, city.mat("town", "houses", {stays = false}), 800.0, 0.0, false, self); x.clear()
 	await city._breathe()
 
 # ---------------------------------------------------------------- power line
@@ -87,7 +87,7 @@ func _pylons() -> void:
 		var h := _heading(at); var p := on_road(at, 24.0); p.y = city.land(p.x, p.z); x.append(Transform3D(Basis(Vector3.UP, atan2(-h.x, -h.y)), p)); _take(Vector2(p.x, p.z), 5.0); at += 150.0
 	var st := {v = PackedVector3Array(), n = PackedVector3Array(), uv = PackedVector2Array(), ix = PackedInt32Array()}
 	for i in x.size():
-		if i % 4 == 3 or i == x.size() - 1: city.many(s.mesh(), x.slice(i - i % 4, i + 1), city.mat("town"), 1300.0, 0.0, false, self)
+		if i % 4 == 3 or i == x.size() - 1: city.many(s.mesh(), x.slice(i - i % 4, i + 1), city.mat("town", "houses", {stays = false}), 1300.0, 0.0, false, self)
 		if i > 0:
 			for y in [14.5, 18.5, 22.5]:
 				for k in [-4.3, 4.3]:
@@ -166,7 +166,7 @@ func _houses() -> void:
 			var turn := atan2(-o.x, -o.y) + (PI / 2.0 if r.randf() < 0.18 and rad < 15.0 else 0.0) + r.randf_range(-0.05, 0.05); var key := Vector2i((p / CELL).floor()); if not lots.has(key): lots[key] = P.heap()
 			_take(p, rad * 0.86); n += 1; P.drop(lots[key], kinds[pick][0], Transform3D(Basis(Vector3.UP, turn), Vector3(p.x - key.x * CELL, city.land(p.x, p.y), p.y - key.y * CELL))); homes += 1
 			if n % 20 == 0: await city._breathe()
-	for key: Vector2i in lots: var m := city.one(P.pile(lots[key]), city.mat("town"), 1700.0, 0.0, false, self); m.position = Vector3(key.x * CELL, 0, key.y * CELL); await city._breathe()
+	for key: Vector2i in lots: var m := city.one(P.pile(lots[key]), city.mat("town", "houses", {stays = false}), 1700.0, 0.0, false, self); m.position = Vector3(key.x * CELL, 0, key.y * CELL); await city._breathe()
 var homes := 0
 
 # ---------------------------------------------------------------- trees
@@ -227,7 +227,7 @@ func _traffic() -> void:
 	for i in 40:
 		var k: int = [0, 0, 1, 0, 2, 1, 0, 3][i % 8]; var slow := k >= 2; trips.append([k, none[k].size(), r.randf() * l, (r.randf_range(13, 17) if slow else r.randf_range(18, 26)), 1.0 if i % 2 else -1.0, 4.4 if not slow and r.randf() < 0.5 else 8.3]); none[k].append(Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
 		cols[k].append(Color(0.60, 0.60, 0.58) if k == 1 else paint[r.randi() % 6])
-	for k in 4: var m := city.many(list[k], none[k], city.mat("town"), 0.0, 0.0, false, self, cols[k]); m.custom_aabb = City.EVERYWHERE; cars.append(m.multimesh); _shown.append(m)
+	for k in 4: var m := city.many(list[k], none[k], city.mat("town", "houses", {stays = false}), 0.0, 0.0, false, self, cols[k]); m.custom_aabb = City.EVERYWHERE; cars.append(m.multimesh); _shown.append(m)
 	var x := []; var c := []; var e := []; for i in trips.size() * 2: x.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -50, 0))); c.append(Color(1.0, 0.93, 0.78) * 1.6 if i % 2 == 0 else Color(0.9, 0.04, 0.02) * 0.9); e.append(Color(1.3 if i % 2 == 0 else 0.7, 0, 1, 0))
 	var b := city.many(_spark(), x, city.mat("lights", "lights_many", {many = true}), 0.0, 0.0, false, self, c, e); b.custom_aabb = City.EVERYWHERE; beams = b.multimesh; city.night_only.append(b); _drive(0.0)
 func _wheels(s: Shapes, x: float, z: float, rad: float, w: Array) -> void: for a in [-x, x]: for b in [-z, z]: s.box(Vector3(a, 0.02, b), Vector3(0.26, rad * 2.0, rad * 1.8), w)
