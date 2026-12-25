@@ -27,7 +27,7 @@ static func take(M: Node) -> Dictionary:
 			if m.carrier == L: carry = [i, ms.size()]
 			ms.append([snappedf(m.position.x, 0.01), snappedf(m.position.z, 0.01), snappedf(m.heading, 0.001), int(m.alive()), snappedf(m.meat, 0.001), int(m.stored), snappedf(m.scale.x, 0.001), snappedf(m.fit, 0.001), m.rig.fall_dir, snappedf(m.dead_for, 0.1), int(m.brave), snappedf(m.life if m.alive() else 0.0, 0.01)])
 		hs.append({kind = g.kind, cx = g.centre.x, cz = g.centre.y, ax = g.anchor.x, az = g.anchor.y, members = ms})
-	var d := {v = 2, when = int(Time.get_unix_time_from_system()), days = M.day.days, hour = M.day.hour, life = M.life.to_dict(), herds = hs, carry = carry, known = M.hud.known.keys(), walked = Marshalls.raw_to_base64(M.walked), village = M.village.to_dict()}
+	var d := {v = 2, when = int(Time.get_unix_time_from_system()), days = M.day.days, hour = M.day.hour, life = M.life.to_dict(), herds = hs, carry = carry, known = M.hud.known.keys(), walked = Marshalls.raw_to_base64(M.walked), village = M.village.to_dict(), camp = M.camp.to_dict()}
 	if M.prides.is_inside_tree(): d.prides = M.prides.to_dict(); d.realm = M.realm.to_dict()
 	d.lion = {x = L.position.x, y = L.position.y, z = L.position.z, heading = L.heading, food = h.food, water = h.water, stamina = L.stamina, kills = h.kills, pose = L.pose, yaw = M.cam.yaw, pitch = M.cam.pitch}
 	for k in ["mate", "sister"]: var q: Mate = M.get(k); if q: d[k] = _out(q)
@@ -51,7 +51,7 @@ static func put(M: Node, d: Dictionary) -> void:
 			else: m.life = maxf(a[11], 0.1)
 			m.rig.reset_pose(); m.rig.update_rig(0.016)
 	M.life.from_dict(d.life); if M.prides.is_inside_tree(): M.prides.from_dict(d.get("prides", {})); M.realm.from_dict(d.get("realm", {}))
-	M.village.from_dict(d.get("village", {}))
+	M.village.from_dict(d.get("village", {})); M.camp.from_dict(d.get("camp", {}))
 	M.hud.known = {}; for k in d.known: M.hud.known[k] = true
 	M.walked = Marshalls.base64_to_raw(d.walked); M.map_changed = true
 	if d.carry != null: var m: Prey = M.herds[int(d.carry[0])].members[int(d.carry[1])]; h._take(m); h.state = Hunt.CARRY; h._t = 0.0; h._wag = angle_difference(L.heading, m.heading); h._from = m.position

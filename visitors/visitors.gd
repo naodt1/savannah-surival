@@ -19,6 +19,7 @@ var rings: Array[Dictionary] = []               # each track as a round trip
 var cars: Array[SafariCar] = []
 var points: Array[Viewpoint] = []
 var kit := CarKit.new()
+var camp: Camp
 var built := false
 signal cried(who: Node3D, woman: bool, many: bool)      # somebody screams
 var _beat := 0; var _seen := -1.0; var _idle := {}
@@ -35,6 +36,7 @@ func roar_heard(from: Vector3) -> void:
 ## Every car that may be met on a track.
 func traffic() -> Array[SafariCar]:
 	var l := cars.duplicate(); for v in points: if v.state == Viewpoint.AWAY: l.append(v.car)
+	if camp: for c in camp.cars: if c.out and c.state != SafariCar.PARKED: l.append(c)
 	return l
 ## The place on a track where a car that stands beside it can best drive on: [the route, where].
 func way_on(p: Vector2, f: Vector2) -> Array:
@@ -123,7 +125,7 @@ func unblock(o: Vector3) -> void:
 
 # ---------------------------------------------------------------- people, used again and again
 func _new(who: String) -> Node3D:
-	var p: Node3D = kit.guest() if who.begins_with("tourist") else null
+	var p: Node3D = kit.guest() if who.begins_with("tourist") else Camp.make(who) if who.begins_with("camp_") else null
 	if p == null: p = Tourist.make(who, randi())
 	p.set_meta("who", who); add_child(p); return p
 func someone(who: String) -> Node3D:

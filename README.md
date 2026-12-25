@@ -16,6 +16,7 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 - **A goal, if you want one.** Start with no family, win a pride, take land after land until the whole park is yours, then the wild country beyond. Your family's story is told at the end, and life goes on.
 - **Allies, sons and daughters.** A lone male may join you. Sons stay to fight beside you, daughters settle on land you hold. Land you neglect loses your scent and slips away, slowly and with a warning.
 - **People.** A Maasai homestead with its cattle in the far south, safari cars on the tracks, visitors who stop to take pictures. They are not prey, but you can chase them: people scream and run, cars speed up or reverse away.
+- **Acacia Camp.** A safari camp in the east, near the Vulture Rocks: tents, a fire, two cars, six guests, a guide and a night watchman. Creep in through the grass behind the tents, steal the sausages, shake a tent, or roar in the middle of dinner and watch everybody run for the cars. The camp comes back later, and they remember you.
 - **People who talk.** The homestead greets the morning, worries about rain and cattle, cheers the dancers, tells stories by the fire and falls silent when a lion roars in the dark. Visitors and their guides whisper about what you are doing right now, and shout when you come for them. Over eighty recorded lines, in Swahili with a little Maa, and in English.
 - **A drone.** Press P and it lifts off: fly over the whole park, high above the plains or low among the herds. Your lion rests in safety until you are back.
 - **Better land.** Matted straw, crumbly soil, clay that cracks in the dry season, mud with hoof prints by the water, bent grass that carries seed, and bushes with real leaves, silver, green or dried out.
@@ -38,6 +39,7 @@ From version 2.0.
 | ![Elephants](pictures/v2_elephants.jpg) | ![The city from the fence](pictures/v2_skyline.jpg) |
 | ![The river from the drone](pictures/v2_drone_river.jpg) | ![Over the homestead](pictures/v2_drone_village.jpg) |
 | ![The homestead dances](pictures/v2_village_dance.jpg) | ![Round the fire](pictures/v2_village_fire.jpg) |
+| ![Dinner at Acacia Camp](pictures/v2_camp_fire.jpg) | ![A lion at the tent](pictures/v2_camp_shake.jpg) |
 
 From version 1.0.
 
@@ -127,7 +129,7 @@ Look towards a herd and press Q. She circles round it, crouches, and waits. Stal
 - `lion/lion.gd`: speeds, turning, stamina, actions. Tune `WALK`, `TROT`, `GALLOP` at the top.
 - `lion/lion_rig.gd`: the procedural animation. `STRIDE`, `DUTY` and the `WALK` / `TROT` / `GALLOP` footfall tables define the gaits.
 - `lion/*.gdshader`: coat, fur, mane, eyes. `world/`: terrain, river, grass, trees, rocks, water; `daytime.gd` and `sky.gdshader` (day and night), `flora.gd` (wild figs, bushes, termite mounds, dead wood, reeds), `birds.gd`, `crocodile.gd`.
-- `city/`: the skyline, houses, fence, road and railway in the north. `visitors/`: cars and tourists. `village/`: the homestead, its people and cattle.
+- `city/`: the skyline, houses, fence, road and railway in the north. `visitors/`: cars and tourists. `village/`: the homestead, its people and cattle. `camp/`: the safari camp and its guests.
 - `lion/hunt.gd`: pounce, grip, throat hold, eating, hunger. `prey/prey.gd`: `KIND` at the top holds each animal's speed, strength and courage. `prey/herd.gd`: herd behaviour. `prey/hyena.gd` and `prey/clan.gd`: hyenas. The herds and their sizes are listed in `main.gd`. `prey/prey_rig.gd`: hoofed-animal animation.
 - `lion/mate.gd`: the lioness's behaviour. Her strength (`power`) and stealth (`sneak`) are set in `main.gd`.
 - `world/voices.gd`: who says what, when and to whom; the lines are in `audio/people/lines/`. `world/drone.gd`: the drone; while it flies the story stands still.
@@ -148,7 +150,7 @@ Leopard: "Leopard's Cough Isolated" by drobiumdesign, https://freesound.org/s/34
 Lion's breath: "Lion.wav" by GJ55GB, https://freesound.org/s/488348/, with "dog panting" by PanFlutist, https://freesound.org/s/724909/ (both CC0).
 From Pixabay (Pixabay Content License): "Hyena Laugh 1" and "3", "Deer Snort" (impala) and "Crocodile Hissing" by DRAGON-STUDIO; "Buffalo Call" by u_ckpn52p1rm (buffalo, and higher for the wildebeest); "Walk on dirt 1-3" and "Walk on grass 1, 3" by joentnt; "Footstep Grass Leaf" by freesound_community (paws in grass); "Djembe 3" by Adinkra_Audio; "Pig grunts, snorts, breathing, Hackney City Farm" (warthog), "Birds flapping wings", "Dragging", "Page turn 1" and "Kalimba African" by freesound_community. Cut by `build_tools/cut_web.py`.
 Visitors and guides: people and movements from the Microsoft Rocketbox Avatar Library, copyright Microsoft, MIT licence (`people/tourists/LICENSE.txt`), https://github.com/microsoft/Microsoft-Rocketbox. Made smaller here by `people/build_tourists.gd`, with camera poses added.
-Made with ElevenLabs: the narrator (voice "Mr Wellington"), the hum of the drone, the voices and screams of people, the camera, the car, the sounds of the homestead with its cow bell, and the splashing, lapping and shaking dry. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal calls are recordings.
+Made with ElevenLabs: the narrator (voice "Mr Wellington"), the hum of the drone, the voices and screams of people, the camera, the car, the sounds of the homestead with its cow bell, the camp's tents, fire and snoring, and the splashing, lapping and shaking dry. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal calls are recordings.
 
 ## The Mac app
 `build_tools/make_app.sh <folder>` builds "Savannah Survival.app" (Apple chips) from the installed Godot. The app and the project share the same saves and settings. Command F or F11 switches full screen.

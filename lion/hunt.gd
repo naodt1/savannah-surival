@@ -62,6 +62,7 @@ func _read_stealth() -> void:
 		if h.kind == "hyena" or h is Giants or h.asleep: continue
 		for m: Prey in h.members:
 			if m.alive() and m.position.distance_squared_to(lion.position) < 3600.0: near = true; best = maxf(best, 2.0 if m.state >= Prey.FLEE else m.aware)
+	for c: Camp in get_tree().get_nodes_in_group("camp"): if c.watches(): near = true; best = maxf(best, c.sees())
 	if near: stealth = "Hidden" if best < 0.15 else "They sense something" if best < 0.35 else "Being watched" if best < 1.0 else "Spotted"
 
 ## Returns true while the hunt is in control of the lion.

@@ -6,7 +6,7 @@ var mate: Mate
 var sister: Mate
 var day: Daytime
 var life: Life
-var prides: Prides; var realm: Realm
+var prides: Prides; var realm: Realm; var camp: Camp
 var world: Savanna
 var known := {}                   # places found so far
 var _frame: Control; var _tape: Control; var _sun: Control; var _paw: ColorRect; var _toes: Control
@@ -253,6 +253,7 @@ func _process(dt: float) -> void:
 	var p := h.prompt; if p == "" and life and life.can_court() and lion.lock == null: p = "B   stay with %s" % life.name_of(life.who(life.partner()))
 	elif p == "" and realm and realm.offer(): p = "B   go together"
 	elif p == "" and life and lion.speed < 0.4 and life.together < 0.0 and life.wild_one(): var w := life.wild_one(); p = "B   choose %s, %d years old" % [w.card.name, int(w.card.age)]
+	if p == "" and camp: p = camp.prompt()
 	if p == "" and prides and lion.speed < 5.0 and prides.can_mark(): p = "L   mark the border"
 	if (p == "" or p.begins_with("B ") or p.begins_with("L ")) and prides and prides.hostile(): p = "E   strike     R   roar" if prides.rival_near(lion.position, 9.0) else "R   roar them down     Shift   run away"
 	_set_tags(p); _grip.modulate.a = 1.0 if h.state == Hunt.HOLD else 0.0; _grip.value = h.grip

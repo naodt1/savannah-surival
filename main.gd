@@ -15,6 +15,7 @@ var realm: Realm
 var city: City
 var village: Village
 var voices: Voices
+var camp: Camp
 var drone: Drone
 var visitors: Visitors
 var crocs: Array[Crocodile] = []
@@ -117,8 +118,9 @@ func _build(i: Intro = null) -> void:
 	if testing: print("ANIMALS %d ms, %d of them" % [Time.get_ticks_msec(), herds.reduce(func(n: int, h: Herd) -> int: return n + h.members.size(), 0)])
 	await _step(i, 0.88); village = Village.new(); village.world = world; village.lion = lion; village.lions = cattle.lions; village.day = day; village.centre = Savanna.VILLAGE; village.graze = Savanna.GRAZE; add_child(village); village.herd = cattle; await village.build(); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: village.forget())
 	visitors = Visitors.new(); visitors.world = world; visitors.lion = lion; visitors.lions = cattle.lions; visitors.herds = herds; visitors.day = day; visitors.tracks = Savanna.tracks(); visitors.lookouts.assign(Savanna.LOOKOUTS); add_child(visitors); await visitors.build()
-	voices = Voices.new(); voices.village = village; voices.visitors = visitors; voices.lion = lion; voices.day = day; voices.life = life; voices.realm = realm if prides.is_inside_tree() else null; add_child(voices)
-	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
+	camp = Camp.new(); camp.world = world; camp.V = visitors; camp.day = day; camp.lion = lion; camp.life = life; add_child(camp); await camp.build(); lion.swiped.connect(camp.struck); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: camp.forget())
+	voices = Voices.new(); voices.village = village; voices.camp = camp; voices.visitors = visitors; voices.lion = lion; voices.day = day; voices.life = life; voices.realm = realm if prides.is_inside_tree() else null; add_child(voices)
+	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); camp.note.connect(hud.say); hud.camp = camp; hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
 	add_child(preload("res://world/dust.gd").new())
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
 	var veil := CanvasLayer.new(); veil.layer = 0; var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; var vm := ShaderMaterial.new(); vm.shader = load("res://ui/night.gdshader"); vr.material = vm; veil.add_child(vr); add_child(veil); day.veil = vm; day.apply()

@@ -12,9 +12,9 @@ var sk: Skeleton3D; var moves: AnimationPlayer
 var _up := 0.0; var _want := 0.0                 # hands at the eyes: 0 .. 1
 var _spot := Vector3.INF; var _turn := Vector2.ZERO; var _item: Node3D; var _b := {}; var _reach := []; var _lag := 0.0
 static var _last := ""
-static func make(w: String, sd := 0) -> Tourist:
+static func make(w: String, sd := 0, face := "") -> Tourist:
 	var t := Tourist.new(); t.who = w; var all: Array = WOMEN if w.ends_with("_f") else MEN if w.ends_with("_m") else WOMEN + MEN; var i := sd % all.size(); if all[i] == _last: i = (i + 1) % all.size()      # not the same face twice in a row
-	var body: String = GUIDE if w == "guide" else all[i]; if w != "guide": _last = body
+	var body: String = face if face != "" else GUIDE if w == "guide" else all[i]; if w != "guide": _last = body
 	t.woman = body.begins_with("female"); var n: Node3D = (load(DIR + body + ".scn") as PackedScene).instantiate(); t.add_child(n); t.scale = Vector3.ONE * (0.965 + 0.06 * fposmod(sd * 0.37, 1.0))
 	t.sk = n.get_node("Turn/Skeleton"); t.moves = n.get_node("Turn/Moves"); t.moves.add_animation_library("p", load(DIR + ("moves_f.res" if t.woman else "moves_m.res")))
 	(n.get_node("Turn/Skeleton/Body") as GeometryInstance3D).visibility_range_end = 420.0

@@ -10,8 +10,13 @@ const TALKS := [
 	[7.0, 15.0, "f1a", "f", "f1b", "g"], [8.0, 18.0, "f2a", "f", "f2b", "g"], [9.0, 18.0, "f3a", "g", "f3b", "f"], [8.0, 18.0, "f3a", "g", "f3b", "f", "f4", "f"], [8.0, 18.0, "old2", "o"], [16.8, 19.0, "old1", "o"], [10.0, 16.5, "e6", "e"], [8.0, 18.4, "e5", "e"],
 	[18.6, 23.0, "e1a", "e", "e1b", "a", "e1c", "e"], [18.6, 23.0, "e4a", "e", "e4b", "b"], [19.0, 23.9, "e3a", "e", "e3b", "a"]]
 const ALARM := {a = ["a_out", "a_away", "a_stand", "a_maa", "alarm"], b = ["b_grass", "b_away", "alarm"]}
+## The talks at the camp: from hour, to hour, then the lines. The letter behind the c says who.
+const CAMP := [[6.0, 10.0, "cn_filter"], [6.2, 10.0, "ch_tea"], [7.3, 11.0, "cl_zip1", "ck_zip2", "cl_zip3"], [7.0, 22.0, "ch_book1", "cg_book2"], [11.0, 20.0, "cj_steak", "cp_indoors"], [9.0, 19.0, "cl_forever"], [7.0, 13.0, "cp_shower", "cl_bucket"], [8.0, 20.0, "cn_wifi", "ck_point"], [10.0, 18.0, "ch_sleep", "cn_same"],
+	[9.5, 23.0, "cj_faster", "ck_knee", "cj_know"], [6.0, 22.4, "cw_mouse", "cg_cook"], [18.8, 23.0, "cp_noise1", "cg_frog", "cp_noise3", "cg_notfrog"], [18.6, 22.4, "cg_fire"], [19.4, 22.6, "cj_shoe", "cp_stop"], [19.4, 22.6, "cl_hear", "ck_wind"], [21.8, 24.0, "cw_night"]]
+## Lines that are answered by somebody else in the car.
+const PAIR := {k_pet = "g_pet", p_charge = "g_charge", j_looks = "l_looks", j_spy = "p_spy"}
 const KINDS := {giraffe = ["l_giraffe", "g_giraffe"], elephant = ["k_elephant", "g_elephant"], rhino = ["p_rhino"], cheetah = ["p_cheetah"], buffalo = ["j_buffalo"]}
-var village: Village; var visitors: Visitors; var lion: Lion; var day: Daytime; var life: Life; var realm: Realm
+var village: Village; var camp: Camp; var visitors: Visitors; var lion: Lion; var day: Daytime; var life: Life; var realm: Realm
 var ear: Node3D                         # from where all this is heard, when that is not the lion: the drone
 var _cries: Array[AudioStreamPlayer3D] = []; var _whose: Array = []
 var spoken := {}                        # line -> how often: for the tests
@@ -25,6 +30,7 @@ func _ready() -> void:
 	for i in 4: _cries.append(_voice(null, 0.0, 13.0, 260.0)); _whose.append(null)
 	if village: village.cried.connect(cry)
 	if visitors: visitors.cried.connect(cry)
+	if camp: camp.talk.connect(_at_camp)
 ## A scream out of fright. Never more than four at once.
 func cry(who: Node3D, woman: bool, many: bool) -> void:
 	for i in _cries.size():
@@ -70,8 +76,31 @@ func _process(dt: float) -> void:
 	if not _more.is_empty() and not _line.playing:
 		_more[0][2] -= step
 		if _more[0][2] <= 0.0: var q: Array = _more.pop_front(); if is_instance_valid(q[1]) and (q[1] as Node3D).visible: say(q[0], q[1], 1.0)
+	if camp and camp._here and _here().distance_to(camp.site.v3(Camp.CENTRE)) < 110.0: _tents(step); return
 	if village and village.home: _home(village)
 	if visitors: _guests()
+# ---------------------------------------------------------------- at the camp
+## Something happens there: the freshest thing that somebody who is there can say about it.
+func _at_camp(choices: Array, urgent: bool) -> void:
+	if not urgent and (_line.playing or not _more.is_empty()) or _here().distance_to(camp.site.v3(Camp.CENTRE)) > 160.0: return
+	var can := {}; for t: Array in choices: if t.all(func(f: String) -> bool: return camp.body(f[1]) != null): can[t[0]] = t
+	if can.is_empty(): return
+	_more.clear(); for f: String in can[_fresh(can.keys())]: _more.append([f, camp.body(f[1]), 0.25 if _more.is_empty() else 0.45])
+	if urgent and _line.playing: _line.stop()
+	_rest = randf_range(9.0, 16.0)
+func _tents(step: float) -> void:
+	var o := camp.folk.filter(func(f: Dictionary) -> bool: return f.n != null and f.inside < 0 and f.car == null); _level(_murmur, o.size() > 3 and camp.state <= Camp.UNEASY, camp.site.v3(Camp.CENTRE, 1.3)); _level(_yard, false, _yard.global_position); _level(_hum, false, _hum.global_position)
+	if _line.playing or not _more.is_empty() or _rest > 0.0: return
+	if camp.state == Camp.CALM:
+		var can := {}
+		for t: Array in CAMP: if day.hour >= t[0] and day.hour <= t[1] and t.slice(2).all(func(f: String) -> bool: return camp.outside(f[1]) and camp.body(f[1]).position.distance_to(_here()) < 75.0): can[t[2]] = t.slice(2)
+		if can.is_empty(): _rest = 3.0; return
+		for f: String in can[_fresh(can.keys())]: _more.append([f, camp.body(f[1]), 0.0 if _more.is_empty() else randf_range(0.4, 0.9)])
+		_rest = randf_range(11.0, 24.0)
+	elif camp.state == Camp.SEEN: _at_camp([["cn_rec"], ["ck_kitty"], ["ch_real"], ["cg_norun"]], false); _rest = randf_range(3.0, 5.0)
+	elif camp.state == Camp.PANIC:                                 # whispers out of the tents
+		var l: Array = {l = ["cl_wake"], p = ["cp_outside"], j = ["cj_breath", "cj_dave"], h = ["ch_ante"], g = ["cg_quiet"], k = ["ck_wind"]}.keys().filter(func(k: String) -> bool: return camp._f(k).inside >= 0); _rest = randf_range(5.0, 9.0)
+		var say := {l = "cl_wake", p = "cp_outside", j = "cj_breath", h = "ch_ante", g = "cg_quiet", k = "ck_wind"}; if not l.is_empty(): _at_camp(l.map(func(k: String) -> Array: return [say[k]]), false)
 func _home(v: Village) -> void:
 	var h := day.hour; var at := _here(); var o := Vector2(at.x, at.z); var near := o.distance_to(v.centre) < 260.0; var calm := v.state == Village.CALM
 	var up := v.folk.filter(func(d: Dictionary) -> bool: return d.n.visible); var dance := up.filter(func(d: Dictionary) -> bool: return d.act_now in ["jump", "sway"] and d.there)
@@ -160,19 +189,21 @@ func _guests() -> void:
 		elif _roared < 14.0: l = ["p_roar", "k_sawit"]
 		elif first: l = ["guide1", "guide2", ("g_rules" if realm and realm.held() > 0 else "g_young") if he else "g_she"]
 		else:
-			l = ["l_mane", "k_big", "guest1", "guest3"] if he else ["l_she", "k_sawit"]; l.append(("g_rules" if realm and realm.held() > 0 else "g_young") if he else "g_she"); l.append("d_road" if d > 30.0 else "p_still")
+			l = ["l_mane", "k_big", "guest1", "guest3"] if he else ["l_she", "k_sawit"]; l.append(("g_rules" if realm and realm.held() > 0 else "g_young") if he else "g_she"); l.append("d_road" if d > 30.0 else "p_still"); l.append_array(["k_pet", "p_charge", "j_looks"])
 			if lion.pose > 0: l.append("l_rest")
 			if d < 30.0 and he: l.append("guest2")
 			if life and life.cubs.any(func(c: Cub) -> bool: return c.age < 1.5 and c.me.position.distance_to(best.position) < 60.0): l = ["l_cubs"] if not "l_cubs" in _used.slice(-6) else l
 	elif best.subject is Prey and is_instance_valid(best.subject): l = KINDS.get((best.subject as Prey).kind, []).duplicate(); l.append_array(["k_sawit"] if l.size() and l.all(func(f: String) -> bool: return f in _used.slice(-8)) else [])
-	if l.is_empty() or l.all(func(f: String) -> bool: return f in _used.slice(-5)): l = ["j_plain", "j_best", "p_dream", "p_sun", "j_batt"] if here else ["k_legs", "p_sun", "j_best", "j_batt", "p_dream", "d_none", "g_arms"]
+	if l.is_empty() or l.all(func(f: String) -> bool: return f in _used.slice(-5)): l = ["j_plain", "j_best", "p_dream", "p_sun", "j_batt"] if here else ["k_legs", "p_sun", "j_best", "j_batt", "p_dream", "d_none", "g_arms", "j_spy"]
 	_told = randf_range(9.0, 20.0) if mine else randf_range(16.0, 34.0); if not _tell(l, crew, best): _told = 3.0
 ## Finds a line one of these people can say: guides guide, and a man does not get a woman's voice. "d_" is the other guide, on the radio.
 func _tell(l: Array, crew: Array, car: SafariCar, db := -1.0) -> bool:
 	var there := crew.filter(func(p: Dictionary) -> bool: return p.n != null and p.n.is_inside_tree()); var ok := {}
+	var one := func(f: String) -> Node3D:
+		var c := f.left(2); var who := there.filter(func(p: Dictionary) -> bool: return p.i == 0 if c in ["g_"] or f.begins_with("guide") else p.i > 0 and (f.begins_with("guest") or bool(p.n.woman) == (c in ["l_", "p_"]))); return null if who.is_empty() else who[(who.size() - 1) * int(c in ["p_", "j_"])].n      # two women in one car: each has her own voice
 	for f: String in l:
-		var c := f.left(2); if c == "d_": ok[f] = car; continue
-		var who := there.filter(func(p: Dictionary) -> bool: return p.i == 0 if c in ["g_"] or f.begins_with("guide") else p.i > 0 and (f.begins_with("guest") or bool(p.n.woman) == (c in ["l_", "p_"])))
-		if not who.is_empty(): ok[f] = who[(who.size() - 1) * int(c in ["p_", "j_"])].n      # two women in one car: each has her own voice
+		if f.left(2) == "d_": ok[f] = car; continue
+		var n: Node3D = one.call(f); if n and (not PAIR.has(f) or one.call(PAIR[f]) != null): ok[f] = n
 	if ok.is_empty(): return false
-	var f := _fresh(ok.keys()); say(f, ok[f], db - (4.0 if f.begins_with("d_") else 0.0)); return true
+	var f := _fresh(ok.keys()); say(f, ok[f], db - (4.0 if f.begins_with("d_") else 0.0)); if PAIR.has(f): _more = [[PAIR[f], one.call(PAIR[f]), 0.4]]
+	return true

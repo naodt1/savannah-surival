@@ -32,6 +32,7 @@ const PLACES := [
 	["The Crossing", Vector2(-120, 640), 46.0, "The Mbagathi river. Past it there is no fence."],
 	["Kitengela Plains", Vector2(150, 1060), 190.0, "Open land, as far as you can walk."],
 	["Athi Kopjes", Vector2(960, 1130), 60.0, "Wild rocks at the end of the plains."],
+	["Acacia Camp", Vector2(547.8, -111.8), 42.0, "Tourists sleep here. They think a fire keeps lions away."],
 	["The Manyatta", Vector2(-560, 1120), 120.0, "People live here. Their cattle are easy meat, and well guarded."],
 ]
 const VILLAGE := Vector2(-560, 1120); const GRAZE := Vector2(-370, 985)
