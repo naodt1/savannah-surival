@@ -7,6 +7,8 @@ const VIEWS := {fig = [-318, 300, 2.4, -340, 330, 4.0, 60.0], fig2 = [-20, 40, 1
 func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
+	if a.has("spears"): await spears(); get_tree().quit(); return
+	if a.has("guests"): await guests(); get_tree().quit(); return
 	if a.has("voices"): await voices(); get_tree().quit(); return
 	if a.has("people_there"): await people_there(); get_tree().quit(); return
 	if a.has("borders"): await borders(); get_tree().quit(); return
@@ -62,3 +64,23 @@ func people_there() -> void:
 		if q[0] == "herder": for d in V.folk: if d.herds and d.n.visible: at = d.at; from = at + Vector2(3.0, 3.5); C.global_position = Vector3(from.x, M.world.ground(from.x, from.y) + 1.4, from.y); C.look_at(Vector3(at.x, M.world.ground(at.x, at.y) + 1.0, at.y)); break
 		for i in 20: await get_tree().physics_frame
 		C.force_update_transform(); await get_tree().process_frame; await get_tree().process_frame; RenderingServer.force_draw(false); get_viewport().get_texture().get_image().save_png(out + q[0] + ".png"); print("THERE ", q[0], " visible ", V.folk.filter(func(d: Dictionary) -> bool: return d.n.visible).size(), " state ", V.state)
+
+## He walks up to the village and stays: do they throw, does it hurt, do they stop when he leaves?
+func spears() -> void:
+	var L: Lion = M.lion; var V: Village = M.village; M.day.hour = 12.0; M.day.apply(); var g: Vector2 = V.home.gates[0].outer; var way := (g - V.centre).normalized(); var p := V.centre + way * (Homestead.R + 2.5); var most := 0
+	V.note.connect(func(t: String) -> void: print("   note: ", t)); L.auto = {x = 0.0}; L.global_position = Vector3(p.x, M.world.ground(p.x, p.y) + 0.1, p.y); L._safe = L.global_position; C.global_position = L.position + Vector3.UP * 3.0; V.forget(); var hp: float = M.life.health
+	for i in 60 * 50: await get_tree().physics_frame; most = maxi(most, V._fly.size())
+	print("SPEARS after 50 s near the gate: state %d, thrown %d, health %.2f -> %.2f" % [V.state, most, hp, M.life.health]); way = way.rotated(1.2); L.auto = {x = 0.0, y = -1.0, yaw = atan2(-way.x, -way.y), sprint = true}; var had: float = M.life.health
+	for i in 60 * 25: await get_tree().physics_frame; C.global_position = L.position + Vector3.UP * 3.0
+	print("   foe ", V.foe, " me ", L, " at ", V.foe.position if V.foe else Vector3.ZERO); print("SPEARS after leaving: state %d, health %.2f -> %.2f, %d m away" % [V.state, had, M.life.health, int(Vector2(L.position.x, L.position.z).distance_to(V.centre))])
+
+## He lies near a viewpoint and beside a car on its way: who speaks, and when is it quiet?
+func guests() -> void:
+	var L: Lion = M.lion; var Q: Voices = M.voices; var V: Visitors = M.visitors; M.day.hour = 10.0; M.day.apply(); L.auto = {x = 0.0}
+	for k in 3:
+		var v := V.points[k]; var m := v.car.middle(); var f := Vector2(-sin(v.heading), -cos(v.heading)); var out := []
+		for far: float in [110.0, 75.0, 40.0]:
+			var p: Vector2 = m + f * far; L.global_position = Vector3(p.x, M.world.ground(p.x, p.y) + 0.1, p.y); L._safe = L.global_position; L.pose = 2; C.global_position = L.position + Vector3.UP * 3.0; C.look_at(v.car.position + Vector3.UP); Q.spoken = {}; Q._told = 0.0; Q._seen = null
+			for i in 60 * 9: await get_tree().physics_frame
+			out.append("%d m: state %d, people %d, murmur %d dB, said %s" % [far, v.state, v.folk.size(), Q._murmur.volume_db, Q.spoken])
+		print("GUESTS at viewpoint %d: %s" % [k, " | ".join(out)])

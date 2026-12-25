@@ -23,13 +23,16 @@ func _ready() -> void:
 	elif a.has("draw"): await draw()
 	elif a.has("meet"): await meet()
 	elif a.has("day"): await whole_day()
+	elif a.has("clear"): clear()
 	get_tree().quit()
 func car_near(k: int) -> SafariCar:
 	var c := V.cars[0]; for o in V.cars: if o != c: o.go_home(); o.pause = 1e9
 	c.start(V.rings[ring], k); return c
 ## Follows one car the whole way round and checks that it behaves.
 func drive() -> void:
-	var c := car_near(5); var worst := 0.0; var slip := 0.0; var tilt := 0.0; var hits := 0; var n: int = c.ring.p.size(); var t := 0.0; var states := {}; var acc := 0.0; var clip := 0.0; var bumps := 0.0; var y0 := 0.0; var v0 := 0.0
+	var first := 5; var far := 1e9      # from=<point> and len=<metres> for a part of a long round
+	for q in OS.get_cmdline_user_args(): first = int(q.substr(5)) if q.begins_with("from=") else first; far = float(q.substr(4)) if q.begins_with("len=") else far
+	var c := car_near(first); var worst := 0.0; var slip := 0.0; var tilt := 0.0; var hits := 0; var n: int = c.ring.p.size(); var t := 0.0; var states := {}; var acc := 0.0; var clip := 0.0; var bumps := 0.0; var y0 := 0.0; var v0 := 0.0
 	c._tired = 1e9 if OS.get_cmdline_user_args().has("nostop") else 0.0; var trail := 0.0
 	for i in 60 * 400:
 		var p := c.middle(); put_far(p); var was := c.rear; var s0 := c.speed; await get_tree().physics_frame
@@ -39,7 +42,7 @@ func drive() -> void:
 		states[c.state] = states.get(c.state, 0.0) + 1.0 / 60.0
 		if i % 300 == 0: put_lion(p + Vector2.from_angle(i * 0.01) * 130.0)
 		if i % 1200 == 0: print("  %4.0f s at %4.0f of %d, %.1f km/h, state %d gap %.1f subject %s crew %d" % [t, c.at, n, c.speed * 3.6, c.state, c._gap, c.subject.kind if c.subject is Prey else c.subject, c.crew.size()])
-		if trail > n * 2.0 + 40.0: break
+		if trail > minf(n * 2.0 + 40.0, far): break
 	print("TEST round of %d m in %.0f s, off the line %.2f m, slip %.4f, tilt %.1f deg, hardest %.1f m/s2, obstacles touched %d, animals inside %.1f s, times %s" % [trail, t, worst, slip, rad_to_deg(tilt), acc, hits, clip, states])
 func put_far(p: Vector2) -> void: cam.global_position = Vector3(p.x, 40.0, p.y + 60.0); cam.look_at(Vector3(p.x, 0, p.y)); M.world.lion = L
 func shot(c: SafariCar, n: String, off: Vector3, to: Vector3, fov := 38.0) -> void: look(c.global_transform * off, c.global_transform * to, fov); await snap(n)
@@ -108,3 +111,15 @@ func draw() -> void:
 			var t := 0.0; for i in 8: var a := Time.get_ticks_usec(); RenderingServer.force_draw(false); get_viewport().get_texture().get_image(); t += (Time.get_ticks_usec() - a) / 8000.0
 			r.append([RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, t])
 		print("TEST car at %3.0f m: %d draws, %d k triangles with shadows, %.2f ms" % [d, r[2][0] - r[3][0], r[2][1] - r[3][1], (r[0][2] + r[2][2] - r[1][2] - r[3][2]) * 0.5])
+
+## Without driving: what stands in the way of each route, and how steep is it there?
+func clear() -> void:
+	for q: Vector2 in [Vector2(-474, -604), Vector2(-896, -453)]: print("PIERS near ", q, ": ", M.world.near(q).filter(func(o: Vector3) -> bool: return is_equal_approx(o.z, 1.6)), M.world.near(q + Vector2(25, 0)).filter(func(o: Vector3) -> bool: return is_equal_approx(o.z, 1.6)), M.world.near(q - Vector2(25, 0)).filter(func(o: Vector3) -> bool: return is_equal_approx(o.z, 1.6)), M.world.near(q + Vector2(0, 25)).filter(func(o: Vector3) -> bool: return is_equal_approx(o.z, 1.6)), M.world.near(q - Vector2(0, 25)).filter(func(o: Vector3) -> bool: return is_equal_approx(o.z, 1.6)))
+	for k in V.rings.size():
+		var r: PackedVector2Array = V.rings[k].p; var seen := {}; var steep := []
+		for i in r.size():
+			for o: Vector3 in M.world.near(r[i]):
+				var gap := Vector2(o.x, o.y).distance_to(r[i]) - o.z; if gap < 1.6 and (not seen.has(o) or gap < seen[o][0]): seen[o] = [gap, i, Savanna.track_dist(r[i])]
+			var d := (r[(i + 1) % r.size()] - r[i]).normalized(); var w := Vector2(-d.y, d.x); var roll := absf(M.world.ground(r[i].x + w.x, r[i].y + w.y) - M.world.ground(r[i].x - w.x, r[i].y - w.y)) / 2.0; var climb := absf(M.world.ground(r[i].x + d.x * 1.5, r[i].y + d.y * 1.5) - M.world.ground(r[i].x - d.x * 1.5, r[i].y - d.y * 1.5)) / 3.0
+			if maxf(roll, climb) > 0.33: steep.append([i, r[i].round(), "roll %.2f climb %.2f" % [roll, climb]])
+		print("TEST ring%d: %d in the way %s" % [k, seen.size(), seen]); print("TEST ring%d: steep at %d points %s" % [k, steep.size(), steep.slice(0, 200).filter(func(x: Array) -> bool: return x[0] % 4 == 0)])

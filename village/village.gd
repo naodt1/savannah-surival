@@ -211,7 +211,7 @@ func _spears(dt: float) -> void:
 	if state != SPEARS or not is_instance_valid(foe): return
 	var p := _p(foe); var ready := folk.filter(func(d: Dictionary) -> bool: return d.i in MORANI and d.n.visible and d.thing_now == "spear" and (d.at as Vector2).distance_to(p) < REACH and d.v < 1.0)
 	if ready.is_empty(): return
-	if _warn == 0.0: _say("They raise their spears. Go.")
+	if _warn == 0.0: _said = -1000.0; _say("They raise their spears. Go.")
 	_warn += dt; if _leaving(foe): _pause = maxf(_pause, 1.5)
 	_pause -= dt; if _warn < WARNING or _pause > 0.0: return
 	var d: Dictionary = ready.filter(func(q: Dictionary) -> bool: return q.spears > 0 and q.aim <= 0.0).pick_random() if ready.any(func(q: Dictionary) -> bool: return q.spears > 0 and q.aim <= 0.0) else {}

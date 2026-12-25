@@ -38,10 +38,11 @@ const VILLAGE := Vector2(-560, 1120); const GRAZE := Vector2(-370, 985)
 const GATES := [Vector3(-700, -1120, 3.0), Vector3(940, -580, 0.96)]      # x, z, which way it opens
 const RAIL := [Vector2(700, -1022), Vector2(-1400, -275)]
 const _TRACKS := [
-	[Vector2(-700, -1120), Vector2(-745, -960), Vector2(-690, -790), Vector2(-540, -640), Vector2(-330, -560), Vector2(-120, -590), Vector2(130, -640), Vector2(380, -560), Vector2(560, -440), Vector2(640, -240), Vector2(740, -110), Vector2(900, -120), Vector2(985, -270), Vector2(930, -430), Vector2(940, -580)],
-	[Vector2(-690, -790), Vector2(-880, -480), Vector2(-960, -230), Vector2(-890, 30), Vector2(-740, 220), Vector2(-590, 330)],
+	[Vector2(-700, -1120), Vector2(-745, -960), Vector2(-690, -790), Vector2(-540, -640), Vector2(-459, -610), Vector2(-330, -560), Vector2(-120, -590), Vector2(130, -640), Vector2(380, -560), Vector2(560, -440), Vector2(640, -240), Vector2(740, -110), Vector2(900, -120), Vector2(985, -270), Vector2(930, -430), Vector2(940, -580)],
+	[Vector2(-690, -790), Vector2(-881, -460), Vector2(-960, -230), Vector2(-890, 30), Vector2(-740, 220), Vector2(-590, 330)],
 	[Vector2(640, -240), Vector2(590, -130), Vector2(545, -10), Vector2(470, 130)]]
 const LOOKOUTS := [Vector3(-590, 330, -1.9), Vector3(470, 130, 1.2), Vector3(130, -632, 2.9)]      # where people may stand outside: x, z, which way they look
+const TURNS := [Vector2(-590, 330), Vector2(470, 130), Vector2(130, -632), Vector2(-700, -1120), Vector2(940, -580), Vector2(-690, -790), Vector2(640, -240)]      # cars park or turn round here
 static var _roads: Array[PackedVector2Array] = []; static var _road_cells := {}
 ## The dirt tracks as smooth lines, a point every four metres or so.
 static func tracks() -> Array[PackedVector2Array]:
@@ -55,22 +56,21 @@ static func tracks() -> Array[PackedVector2Array]:
 			line.append(t[-1]); all.append(line)
 			for p in line:
 				var c := Vector2i((p / 12.0).floor())
-				for i in 9: (cells.get_or_add(c + Vector2i(i % 3 - 1, i / 3 - 1), PackedVector2Array()) as PackedVector2Array).append(p)
-		for c in cells: var u := PackedVector2Array(); u.append_array(cells[c]); cells[c] = u
+				for i in 9: (cells.get_or_add(c + Vector2i(i % 3 - 1, i / 3 - 1), []) as Array).append(p)      # a plain Array: a packed one would be a copy
 		_road_cells = cells; _roads = all
 	return _roads
 ## Metres to the middle of the nearest track; 99 when none is close.
 static func track_dist(p: Vector2) -> float:
 	var c: Variant = _road_cells.get(Vector2i((p / 12.0).floor())); if c == null: return 99.0
-	var d := 99.0; for q: Vector2 in c as PackedVector2Array: d = minf(d, q.distance_squared_to(p))
-	return sqrt(d) if d < 9000.0 else 99.0
+	var d := 9801.0; for q: Vector2 in c as Array: d = minf(d, q.distance_squared_to(p))
+	return sqrt(d)
 static func rail_dist(p: Vector2) -> float: return p.distance_to(Geometry2D.get_closest_point_to_segment(p, RAIL[0], RAIL[1]))
 ## Nothing big may grow here: tracks, bridge, the village and its paths, viewpoints.
 ## Metres to the park fence; the strip along it is kept mown.
 static func fence_dist(p: Vector2) -> float:
 	var d := INF; for i in FENCE.size() - 1: d = minf(d, Geometry2D.get_closest_point_to_segment(p, FENCE[i], FENCE[i + 1]).distance_to(p))
 	return d
-static func kept_clear(p: Vector2) -> bool: return track_dist(p) < 5.5 or rail_dist(p) < 9.0 or p.distance_to(VILLAGE) < 78.0 or LOOKOUTS.any(func(q: Vector3) -> bool: return Vector2(q.x, q.y).distance_to(p) < 14.0)
+static func kept_clear(p: Vector2) -> bool: return track_dist(p) < 5.5 or rail_dist(p) < 9.0 or p.distance_to(VILLAGE) < 78.0 or TURNS.any(func(q: Vector2) -> bool: return q.distance_to(p) < 24.0)
 ## 1 where the land lies open and level: the eastern grass and everything south of the river.
 static func plain(p: Vector2) -> float: return maxf(maxf(smoothstep(190.0, 90.0, p.distance_to(Vector2(300, -330))), smoothstep(330.0, 160.0, p.distance_to(Vector2(860, -200)))), smoothstep(40.0, 170.0, p.y - mbagathi_z(p.x)) * 0.8)
 # ---- the river at the southern border, flowing east all year
@@ -273,12 +273,29 @@ func _sheet(wide: int, st: int) -> ArrayMesh:
 			var a := clampi(i, 0, q); var b := clampi(j, 0, q); v.append(Vector3(a * st * STEP - half, -1.6 * st if a != i or b != j else 0.0, b * st * STEP - half))
 			if i <= q and j <= q: var k := (j + 1) * e + i + 1; ix.append_array([k, k + 1, k + e, k + 1, k + e + 1, k + e])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+## Where cars turn round the slope is only half as steep.
+static func _eased(p: Vector2, h: float, mids: Array) -> float:
+	for i in TURNS.size(): var d := (TURNS[i] as Vector2).distance_to(p); if d < 44.0: h = lerpf(h, mids[i], 0.62 * smoothstep(44.0, 20.0, d))
+	return h
+## Tracks are cut and filled a little, as real ones are: level across, and gentler along the way.
+static func _graded(p: Vector2, h: float, grade: Dictionary) -> float:
+	var c: Variant = _road_cells.get(Vector2i((p / 12.0).floor())); if c == null: return h
+	var d := INF; var sum := 0.0; var w := 0.0
+	for q: Vector2 in c as Array: var s := q.distance_squared_to(p); d = minf(d, s); var g := exp(-s / 14.0); sum += grade[q] * g; w += g
+	return lerpf(h, sum / w, smoothstep(10.0, 3.0, sqrt(d))) if d < 100.0 else h
 func _bake(n: int, tiles: int, key: String) -> void:
+	var mids := TURNS.map(func(q: Vector2) -> float: return _high(q.x, q.y))
+	var grade := {}                                  # how high each point of a track lies: the land there, smoothed out along the way
+	for t in tracks():
+		var raw := PackedFloat32Array(); for q in t: raw.append(_eased(q, _high(q.x, q.y), mids))
+		for i in t.size():
+			var sum := 0.0; var w := 0.0; for k in range(-9, 10): var g := exp(-k * k / 30.0); sum += raw[clampi(i + k, 0, t.size() - 1)] * g; w += g
+			grade[t[i]] = sum / w
 	var rows: Array = []; rows.resize(n); var tints: Array = []; tints.resize(n)
 	var job := WorkerThreadPool.add_group_task(func(j: int) -> void:
 		var h := PackedFloat32Array(); h.resize(n); var c := PackedByteArray(); c.resize(n * 4); var z := j * STEP - SIZE / 2
 		for i in n:
-			var x := i * STEP - SIZE / 2; var p := Vector2(x, z); h[i] = snappedf(_high(x, z), 1.0 / 256.0)
+			var x := i * STEP - SIZE / 2; var p := Vector2(x, z); h[i] = snappedf(_graded(p, _eased(p, _high(x, z), mids), grade), 1.0 / 256.0)
 			var lu := lush(x, z); var sand := maxf(smoothstep(6.8, 3.6, river(x, z) + _n2.get_noise_2d(x * 3.0, z * 3.0) * 1.5), 0.8 * smoothstep(8.5, 5.0, p.distance_to(DEN + DEN_OUT * 1.5) + _n2.get_noise_2d(x * 3.0, z * 3.0) * 2.0))
 			if _road_cells.has(Vector2i((p / 12.0).floor())): lu *= smoothstep(1.5, 5.0, track_dist(p))
 			c[i * 4] = int(clampf(_patch.get_noise_2d(x, z) * 0.5 + 0.5, 0.0, 1.0) * 255.0); c[i * 4 + 1] = int(clampf(lu, 0.0, 1.0) * 255.0); c[i * 4 + 2] = int(smoothstep(10.5, 6.0, pool_dist(p)) * 255.0); c[i * 4 + 3] = int(clampf(sand, 0.0, 1.0) * 255.0)

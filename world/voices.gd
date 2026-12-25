@@ -7,7 +7,7 @@ var spoken := {}                        # line -> how often: for the tests
 var _yard: AudioStreamPlayer3D; var _hum: AudioStreamPlayer3D; var _murmur: AudioStreamPlayer3D; var _line: AudioStreamPlayer3D; var _t := 0.0
 var _rest := 6.0; var _whistle := 12.0; var _was := 0; var _left: Array = []; var _answer := ""; var _by: Node3D; var _seen: SafariCar; var _told := 0.0; var _last := ""
 func _ready() -> void:
-	_yard = _loop("village", -7.0, 11.0, 170.0); _hum = _loop("hum", -5.0, 10.0, 150.0); _murmur = _loop("murmur", -9.0, 5.0, 60.0); _line = _voice(null, 0.0, 7.0, 110.0)
+	_yard = _loop("village", -7.0, 11.0, 170.0); _hum = _loop("hum", -5.0, 10.0, 150.0); _murmur = _loop("murmur", -5.0, 9.0, 170.0); _line = _voice(null, 0.0, 7.0, 110.0)
 func _voice(s: AudioStream, db: float, near: float, far: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = db; p.unit_size = near; p.max_distance = far; p.attenuation_filter_cutoff_hz = 7000.0; p.bus = "Animals"; add_child(p); return p
 func _loop(f: String, db: float, near: float, far: float) -> AudioStreamPlayer3D:
@@ -52,7 +52,7 @@ func _guests() -> void:
 		if not c.real: continue
 		var d := c.position.distance_to(lion.position); if d < bd: bd = d; best = c
 	for v in visitors.points:
-		var o := v.folk.filter(func(p: Dictionary) -> bool: return p.n != null and not p.in_); if o.size() > 1 and v.state == Viewpoint.OUTSIDE and v.car.position.distance_to(lion.position) < 130.0: out = o
+		var o := v.folk.filter(func(p: Dictionary) -> bool: return p.n != null and not p.in_); if o.size() > 1 and v.state == Viewpoint.OUTSIDE and v.car.position.distance_to(lion.position) < 170.0: out = o
 	_level(_murmur, not out.is_empty(), (out[0].n.global_position if not out.is_empty() else Vector3.ZERO) + Vector3.UP * 1.5)
 	_told -= 0.25
 	if best == null: _seen = null; return
