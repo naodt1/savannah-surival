@@ -150,5 +150,6 @@ func _loop(line: PackedVector2Array) -> Array:
 			for e in q:
 				for ob: Vector3 in world.near(e): room = minf(room, Vector2(ob.x, ob.y).distance_to(e) - ob.z)
 				room = minf(room, Savanna.pool_dist(e) - 10.0)
+				for l in lookouts: room = minf(room, Vector2(l.x, l.y).distance_to(e) - 11.0)      # the parked car and its people
 			var score := room - back * 0.012; if score > bs: bs = score; best = [back, q]
 	return best

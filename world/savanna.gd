@@ -42,7 +42,7 @@ const _TRACKS := [
 	[Vector2(-690, -790), Vector2(-881, -460), Vector2(-960, -230), Vector2(-890, 30), Vector2(-740, 220), Vector2(-590, 330)],
 	[Vector2(640, -240), Vector2(590, -130), Vector2(545, -10), Vector2(470, 130)]]
 const LOOKOUTS := [Vector3(-590, 330, -1.9), Vector3(470, 130, 1.2), Vector3(130, -632, 2.9)]      # where people may stand outside: x, z, which way they look
-const TURNS := [Vector2(-590, 330), Vector2(470, 130), Vector2(130, -632), Vector2(-700, -1120), Vector2(940, -580), Vector2(-690, -790), Vector2(640, -240)]      # cars park or turn round here
+const TURNS := [Vector2(-614, 309), Vector2(470, 130), Vector2(130, -632), Vector2(-700, -1120), Vector2(940, -580), Vector2(-690, -790), Vector2(640, -240)]      # cars park or turn round here
 static var _roads: Array[PackedVector2Array] = []; static var _road_cells := {}
 ## The dirt tracks as smooth lines, a point every four metres or so.
 static func tracks() -> Array[PackedVector2Array]:

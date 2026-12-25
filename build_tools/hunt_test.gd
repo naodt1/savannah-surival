@@ -1012,7 +1012,7 @@ func single(a: PackedStringArray) -> void:
 	F.chapter.connect(func(h: String, t: String) -> void: print("   chapter ", h, " | ", t.replace("\n", " "))); F.male = true; F.his_name = "Jabari"; F.begin(); await frames(60)
 	print("starts alone ", not F.here(1), not F.here(2), " bodies hidden ", not M.mate.me.visible, not M.sister.me.visible, " lions near ", get_tree().get_nodes_in_group("lions").filter(func(l: Lion) -> bool: return l.position.distance_to(L.position) < 60.0).size()); F.court(); await snap("single_0")
 	M.day.days += 3.0; await frames(120); print("after three days still alone ", not F.here(1), " strangers came ", P.list.any(func(q: Pride) -> bool: return q.nomads)); F.health = 1.0; L.hunt.food = 0.9; L.hunt.water = 0.9
-	var g: Pride = P.list[2]; g.at = g.centre; g.goal = g.at; g._wait = 9999.0; put(g.centre + Vector2(0, -60)); await frames(120); var seen := false
+	var g: Pride = P.chance(); g.at = g.centre; g.goal = g.at; g._wait = 9999.0; put(g.centre + Vector2(0, -60)); await frames(120); var seen := false
 	for i in 60 * 110:
 		var r: Rival = null; for b in g.bodies: if b.card.male and b.me.health > 0.0: r = b
 		if r and not g.yours:
