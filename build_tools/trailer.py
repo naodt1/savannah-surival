@@ -32,9 +32,14 @@ def part(i):
 
 # ------------------------------------------------------------ words on the picture
 def font(size, it=False): return ImageFont.truetype('/System/Library/Fonts/Supplemental/Baskerville.ttc', size, index=2 if it else 0)
-def sub(text, y=H - BAR - 86, size=50):
+def sub(text, y=H - BAR + 34, size=46):
     im = Image.new('RGBA', (W, H)); m = Image.new('L', (W, H)); d = ImageDraw.Draw(m); f = font(size, True); d.text(((W - f.getlength(text)) / 2, y), text, fill=255, font=f); sh = m.filter(ImageFilter.GaussianBlur(6)).point(lambda v: min(255, int(v * 1.6)))
     im.paste((0, 0, 0, 255), (0, 0), sh); im = Image.composite(Image.new('RGBA', (W, H), (246, 238, 220, 255)), im, m); return im
+def place():
+    """Where we are: small capitals, low on the left, over the dark hill."""
+    m = Image.new('L', (W, H)); d = ImageDraw.Draw(m); f = font(40); x = 120
+    for c in 'SOMEWHERE IN KENYA': d.text((x, H - BAR - 92), c, fill=255, font=f); x += f.getlength(c) + 11
+    im = Image.new('RGBA', (W, H)); im.paste((0, 0, 0, 255), (0, 0), m.filter(ImageFilter.GaussianBlur(7)).point(lambda v: int(v * .8))); return Image.composite(Image.new('RGBA', (W, H), (*mod.CREAM, 255)), im, m)
 def card():
     """The name of the game, where to find it, and who made it, each with its own way in."""
     sh = Image.new('RGBA', (W, H), (10, 4, 2, 0)); g = np.clip((np.arange(H) / H - .56) / .30, 0, 1); g = g * g * (3 - 2 * g) * .90; sh.putalpha(Image.fromarray(np.repeat((g * 255).astype(np.uint8)[:, None], W, 1)))
@@ -75,15 +80,18 @@ def enough():
         t = end
 def picture():
     enough()
-    with ThreadPoolExecutor(3) as ex: ps = list(ex.map(part, range(len(CUTS))))
+    ps = [TMP / f'{i:02d}.mp4' for i in range(len(CUTS))]
+    if 'titles' not in sys.argv[4:] or not all(p.exists() for p in ps):      # 'titles': the cuts are made, only the words changed
+        with ThreadPoolExecutor(3) as ex: ps = list(ex.map(part, range(len(CUTS))))
     (TMP / 'list.txt').write_text(''.join(f"file '{p.name}'\n" for p in ps)); ov = []
     for i, (t, a, b) in enumerate(WORDS): sub(t).save(TMP / f's{i}.png'); ov.append((TMP / f's{i}.png', a, b, 0.25, 0.3))
+    if 'kenya' in sys.argv[4:]: place().save(TMP / 'k.png'); ov.append((TMP / 'k.png', 10.7, 14.25, 0.7, 0.7))
     for i, im in enumerate(card()): im.save(TMP / f'c{i}.png'); ov.append((TMP / f'c{i}.png', TITLE + [-0.9, 0, 1.5, 2.6][i], END - 0.1, [1.2, 0.35, 0.8, 0.8][i], 0.8))
     cmd = ['-f', 'concat', '-safe', 0, '-i', TMP / 'list.txt']; slide = f"{BAR}*min(1,max(0,(t-{TITLE - 1.4})/1.4))"; fc = f"color=black:s={W}x{BAR}:r={FPS}:d={END},split[b0][b1];[0:v][b0]overlay=0:'-({slide})':format=auto[a0];[a0][b1]overlay=0:'{H - BAR}+({slide})':format=auto[v0];"
     for i, (p, a, b, fi, fo) in enumerate(ov):
         cmd += ['-loop', 1, '-t', END, '-r', FPS, '-i', p]; fc += f'[{i + 1}:v]format=rgba,fade=in:st={a}:d={fi}:alpha=1,fade=out:st={b - fo}:d={fo}:alpha=1[o{i}];[v{i}][o{i}]overlay=0:0:enable=\'between(t,{a},{b})\':format=auto[v{i + 1}];'
     fc += f'[v{len(ov)}]fade=out:st={END - 0.9}:d=0.85,format=yuv420p[v]'
-    ff(*cmd, '-filter_complex', fc, '-map', '[v]', '-t', END, '-c:v', 'libx264', '-preset', 'veryfast' if DRAFT else 'slow', '-crf', 24 if DRAFT else 17, '-r', FPS, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', TMP / 'picture.mp4')
+    ff(*cmd, '-filter_complex', fc, '-map', '[v]', '-t', END, '-c:v', 'libx264', '-preset', 'veryfast' if DRAFT else 'medium', '-crf', 24 if DRAFT else 17, '-r', FPS, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', TMP / 'picture.mp4')
 
 # ------------------------------------------------------------ the sound
 NEW = dict(narr='xGQUQKg1v1Qj6h7PWGxr', elder='rnBcL8qXpvR7qa9RYHoA', music='ckdAGDLCzKsEf50D5Cui', boom='MrD9XDQFerILV5FXfsF5', boom2='l6pfNavj5ZCB5n97N7R1', rise='GAUBjD84lgb4yZuKfapb', herd='AmjIy9wH4A4JOpsd7ZZp')
