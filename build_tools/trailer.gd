@@ -8,7 +8,7 @@ var DOF := CameraAttributesPractical.new()
 func ready_to_film() -> void:
 	V.size = W; V.msaa_3d = Viewport.MSAA_4X; Q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_HIGH, true); RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_CIRCLE)
 	root.disable_3d = true; RenderingServer.render_loop_enabled = false
-var _ready_done := false
+var _ready_done := false; var every := 1          # draw only every second picture: 30 a second
 func at3(l: Node3D) -> Vector3: return l.get_global_transform_interpolated().origin if l.is_inside_tree() else l.global_position
 func up(p: Vector2, h := 0.0) -> Vector3: return Vector3(p.x, M.world.ground(p.x, p.y) + h, p.y)
 func sm(e: float) -> float: return e * e * (3.0 - 2.0 * e)
@@ -18,7 +18,7 @@ func film(n: String, secs: float, cam: Callable, each := Callable(), slow := 1.0
 	secs = LEN.get(n, secs)
 	if OS.has_environment("ONLY") and not n in OS.get_environment("ONLY").split(","): return
 	if not _ready_done: ready_to_film(); _ready_done = true
-	Engine.time_scale = slow; var pipe := OS.execute_with_pipe("/opt/homebrew/bin/ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % [W.x, W.y], "-r", "60", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-vf", "scale=out_color_matrix=bt709", dir + n + ".mp4"], true)
+	Engine.time_scale = slow; var pipe := OS.execute_with_pipe("/opt/homebrew/bin/ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % [W.x, W.y], "-r", str(60 / every), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-vf", "scale=out_color_matrix=bt709", dir + n + ".mp4"], true)
 	var io: FileAccess = pipe.stdio; V.render_target_update_mode = SubViewport.UPDATE_ALWAYS; var warm := 14; var all := int(secs * 60.0)
 	for i in all + warm:
 		await process_frame
@@ -27,7 +27,8 @@ func film(n: String, secs: float, cam: Callable, each := Callable(), slow := 1.0
 		Q.fov = c[2]; Q.global_position = p; Q.look_at(c[1]); C.global_position = p; C.look_at(c[1]); C.fov = c[2]
 		if c.size() > 3: Q.attributes = DOF; DOF.dof_blur_far_enabled = true; DOF.dof_blur_far_distance = c[3]; DOF.dof_blur_far_transition = float(c[3]) * 1.6; DOF.dof_blur_amount = 0.055 if c.size() < 5 else float(c[4])
 		else: Q.attributes = null
-		RenderingServer.force_draw(false, slow / 60.0)      # drawn by hand: macOS draws no window that others cover
+		if i >= warm and (i - warm) % every: continue
+		RenderingServer.force_draw(false, slow / 60.0 * every)      # drawn by hand: macOS draws no window that others cover
 		if i < warm: continue
 		var im := V.get_texture().get_image(); if im.get_format() != Image.FORMAT_RGB8: im.convert(Image.FORMAT_RGB8)
 		io.store_buffer(im.get_data())
@@ -138,8 +139,8 @@ func rival() -> void:
 # ---------------------------------------------------------------- your own lion: the same place, four types
 func kinds() -> void:
 	alone(); L.pose = 0; light(7.6, 0.0); var cy: float = sun_yaw() + 0.55; var c := open_spot(cy); face(L, c, cy, 0.42, 0.25, 0.04); king(1); await frames(100); await grown(); L.set_physics_process(false); var i := 0; for h in M.herds: h.set_physics_process(false); for p: Prey in h.members: p.set_physics_process(false); p.visible = false
-	for q in [[1, 1.0, 0.95, 7.0], [2, 0.5, 0.7, 6.0], [0, 0.8, 0.7, 6.0], [3, 0.8, 0.8, 6.5]]:
-		var g := Genes.wild(q[0]); g.dark = q[1]; g.reach = q[2]; g.fur = 0.55; g.shade = 0.0; L.rig.genes = g; L.rig.set_age(q[3], true); for k in 30: L.rig.update_rig(1.0 / 60.0); await physics_frame
+	for q in [[1, 1.0, 0.95, 7.0, 0.1], [2, 0.5, 0.7, 6.0, 0.4], [0, 0.8, 0.7, 6.0, 0.3], [3, 0.8, 0.8, 6.5, 0.9]]:
+		var g := Genes.wild(q[0]); g.dark = q[1]; g.reach = q[2]; g.gold = q[4]; g.fur = 0.55; g.shade = 0.0; L.rig.genes = g; L.rig.set_age(q[3], true); for k in 30: L.rig.update_rig(1.0 / 60.0); await physics_frame
 		await film("kind_%d" % i, 1.6, func(e: float, _t: float) -> Array: var h := up(c, 0.0); return [h + Vector3(sin(cy), 0, cos(cy)) * lerpf(3.3, 3.05, e) + Vector3.UP * 0.85, h + Vector3(sin(cy), 0, cos(cy)) * 0.5 + Vector3.UP * 0.95, 34.0, 5.5], func(_t: float, dt: float) -> void: L.rig.update_rig(dt)); i += 1
 
 # ---------------------------------------------------------------- the family
