@@ -3,7 +3,7 @@
 # Windows needs the Godot export template (windows_release_x86_64.exe); the Mac app is made by make_app.sh.
 set -e
 cd "$(dirname "$0")/.."; root=$PWD; mkdir -p "$1"; to=$(cd "$1" && pwd); t=$(mktemp -d); N="Savannah Survival"
-{ echo "SAVANNAH SURVIVAL by Gomobi Productions"; echo "Made with Godot Engine (MIT licence), https://godotengine.org/license"; echo; echo "This game is free. It may not be sold or used commercially, because of the animal models and the night recording."; echo
+{ echo "SAVANNAH SURVIVAL by GoMobi Studio"; echo "Made with Godot Engine (MIT licence), https://godotengine.org/license"; echo; echo "This game is free. It may not be sold or used commercially, because of the animal models and the night recording."; echo
   sed -n '/^## Credits and licence/,/^## /p' README.md | sed '1d;$d' | sed -E 's/ (Trimmed|Cut and levelled) by `[^`]*`\.//; s/ by `[^`]*`//g'; } > "$t/CREDITS.txt"
 keys=$'W A S D and the mouse: move and look      Shift: run      Ctrl: stalk      Space: leap\nTab: choose an animal      E or click: attack, eat, drink      R: roar      Q: ask for help\nN: six months later      M: map      H: help with every key      Esc: menu\nA gamepad works too. Your saves stay on your computer.\n'
 ( mkdir "$t/win"; cd "$root"; godot --headless --audio-driver Dummy --path . --export-release Windows "$t/win/$N.exe" > "$t/win.log" 2>&1 || { cat "$t/win.log"; exit 1; }

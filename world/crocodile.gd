@@ -43,7 +43,7 @@ func _physics_process(dt: float) -> void:
 	for l in lions:
 		var r := l.position.distance_to(position)
 		if r < d: d = r; near = l
-		if l.position.distance_to(position) < 45.0 and wet(world, l.position) and l._stagger <= 0.0 and (prey == null or r < prey.position.distance_to(position)): prey = l
+		if l.position.distance_to(position) < 45.0 and wet(world, l.position) and not (Lion.away and l.side == 0) and l._stagger <= 0.0 and (prey == null or r < prey.position.distance_to(position)): prey = l
 	var go := Vector2.ZERO; var sp := 0.0
 	match state:
 		BASK: if d < 8.5 and not (near.rig.stalk > 0.5 and d > 5.0): state = SLIDE; _t = 0.0; _hiss.play()

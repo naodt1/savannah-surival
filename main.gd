@@ -15,6 +15,7 @@ var realm: Realm
 var city: City
 var village: Village
 var voices: Voices
+var drone: Drone
 var visitors: Visitors
 var crocs: Array[Crocodile] = []
 
@@ -116,7 +117,7 @@ func _build(i: Intro = null) -> void:
 	if testing: print("ANIMALS %d ms, %d of them" % [Time.get_ticks_msec(), herds.reduce(func(n: int, h: Herd) -> int: return n + h.members.size(), 0)])
 	await _step(i, 0.88); village = Village.new(); village.world = world; village.lion = lion; village.lions = cattle.lions; village.day = day; village.centre = Savanna.VILLAGE; village.graze = Savanna.GRAZE; add_child(village); village.herd = cattle; await village.build(); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: village.forget())
 	visitors = Visitors.new(); visitors.world = world; visitors.lion = lion; visitors.lions = cattle.lions; visitors.herds = herds; visitors.day = day; visitors.tracks = Savanna.tracks(); visitors.lookouts.assign(Savanna.LOOKOUTS); add_child(visitors); await visitors.build()
-	voices = Voices.new(); voices.village = village; voices.visitors = visitors; voices.lion = lion; voices.day = day; add_child(voices)
+	voices = Voices.new(); voices.village = village; voices.visitors = visitors; voices.lion = lion; voices.day = day; voices.life = life; voices.realm = realm if prides.is_inside_tree() else null; add_child(voices)
 	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
 	add_child(preload("res://world/dust.gd").new())
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
@@ -162,6 +163,7 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_FOCUS_IN: Options.away = w == NOTIFICATION_APPLICATION_FOCUS_OUT; if day: Options.apply(self, "quiet")
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("drone") and life and screens and screens.page == "": _fly(); return
 	if life == null or lion.held or life.over: return
 	if e.is_action_pressed("later"): screens.later()
 	elif e.is_action_pressed("family"): life.call_family()
@@ -169,3 +171,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("mark"): prides.mark_here()
 	elif e.is_action_pressed("court"): life.court()
 	elif e.is_action_pressed("sight"): day.night_eyes = not day.night_eyes; hud.say("Night eyes open" if day.night_eyes else "Night eyes closed")
+## The drone goes up, or comes back.
+func _fly() -> void:
+	if drone:
+		if drone._t > 0.5: screens._through(func() -> void: if drone: drone.land())
+		return
+	var no := Drone.why_not(self)
+	if no != "": hud.say(no); return
+	drone = Drone.new(); drone.M = self; add_child(drone)

@@ -30,10 +30,12 @@ var genes: Dictionary:
 var scars: Array = []     # see Scars
 var milk := 1.0           # a nursing mother needs more of everything
 var side := 0             # 0 your family, otherwise the pride it belongs to
+static var away := false  # the player flies the drone: nobody touches the family until he is back
 var last_foe := ""; var foe_at := -100000      # who hit it last, and when
 func beaten_by() -> String: return last_foe if Time.get_ticks_msec() - foe_at < 45000 else ""
 ## Hit by another lion.
 func struck(push: Vector3, harm: float, by: String) -> void:
+	if away and side == 0: return
 	harm /= Genes.guard(rig.genes, male); if cam == null and side == 0: harm *= Options.harm()
 	last_foe = by; foe_at = Time.get_ticks_msec(); hurt.emit(harm); if cam == null: health -= harm
 	_hush(); growl("snarl", 1.0); if hunt.state != Hunt.NONE: hunt.let_go()
@@ -131,13 +133,14 @@ func _roar_now(still: bool) -> void:
 	if not rig.roar(n): return
 	if _bout: _bout.kill()
 	var p: AudioStreamPlayer3D = _sfx[n]; p.volume_db = 0.0; p.pitch_scale = 1.0; p.play()
-	get_tree().create_timer(LionRig.ROARS[n].hit).timeout.connect(func() -> void: if rig.is_roaring(): get_tree().call_group("herds", "roar_heard", global_position); get_tree().call_group("prides", "roar_from", self); if cam: get_tree().call_group("people", "roar_heard", global_position))
+	get_tree().create_timer(LionRig.ROARS[n].hit).timeout.connect(func() -> void: if rig.is_roaring(): get_tree().call_group("herds", "roar_heard", global_position); get_tree().call_group("prides", "roar_from", self); get_tree().call_group("voices", "roar", global_position, self); if cam: get_tree().call_group("people", "roar_heard", global_position))
 func _hush() -> void:
 	if not _sfx.bout.playing or not rig.is_roaring(): return
 	rig.stop_roar(); _bout = create_tween(); _bout.tween_property(_sfx.bout, "volume_db", -50.0, 0.5); _bout.tween_callback(_sfx.bout.stop)
 
 ## Horned or shaken off: lose the grip, get thrown, take a moment to recover.
 func knocked(push: Vector3, harm := 0.04, by := "") -> void:
+	if away and side == 0: return
 	if by != "": Scars.blow(self, by, harm, Vector3.ZERO)
 	hurt.emit(harm); _hush(); growl("snarl", 2.0); hunt.let_go(); _shove = push; _stagger = 1.1; speed = 0.0; velocity.y = 3.4; floor_snap_length = 0.0; stamina = minf(stamina, 0.45); springing = false; pose = 0; _breathe(true, -3.0)
 

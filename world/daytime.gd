@@ -5,6 +5,7 @@ var hour := 7.6
 var days := 0.0                # days since the story began
 func advance(d: float) -> void: days += d; hour = fmod(hour + d * 24.0, 24.0); apply()
 var frozen := false
+var aloft := false              # the drone is up: the sun moves on, the story does not
 var lion: Lion
 var sun: DirectionalLight3D
 var env: Environment
@@ -18,8 +19,9 @@ func _process(dt: float) -> void:
 	if frozen: return
 	var h := dt * 24.0 / (Options.day_minutes() * 60.0)
 	if hour > 19.0 or hour < 5.0: h *= 1.7                       # nights are shorter than days
-	if lion and lion.pose == 2 and lion.rig.lie > 0.95: h *= 18.0
-	hour = fmod(hour + h, 24.0); days += h / 24.0; apply()
+	if lion and not aloft and lion.pose == 2 and lion.rig.lie > 0.95: h *= 18.0
+	hour = fmod(hour + h, 24.0); if not aloft: days += h / 24.0
+	apply()
 ## The rains: the story opens in October, dry; it is green from about January to June.
 func wet() -> float: var y := fmod(days, Life.DAYS_PER_YEAR) / Life.DAYS_PER_YEAR; return smoothstep(0.10, 0.28, y) * (1.0 - smoothstep(0.68, 0.90, y))
 func apply() -> void:

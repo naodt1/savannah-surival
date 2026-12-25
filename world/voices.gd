@@ -1,14 +1,27 @@
 class_name Voices
 extends Node3D
-## What people are heard saying and doing. All of it is made with ElevenLabs and lies in audio/people/. One thing at a time, and never the same line twice in a row.
+## What people are heard saying and doing. All of it is made with ElevenLabs and lies in audio/people/. One talk at a time, and nothing is said again before most other things were.
 const DIR := "res://audio/people/"
-var village: Village; var visitors: Visitors; var lion: Lion; var day: Daytime
+## Who has which voice in the village, by place in Village.FOLK: everybody keeps his own.
+const VOICE := {0: "a", 3: "a", 5: "a", 1: "b", 4: "b", 6: "b", 9: "b", 7: "e", 8: "e", 10: "f", 12: "f", 11: "g", 13: "o"}
+## Talks: from hour, to hour, then line and voice in turn. "What are the beads for?" "They are for my daughter."
+const TALKS := [
+	[6.0, 11.0, "m1a", "a", "m1b", "b"], [6.5, 18.0, "m2a", "b", "m2b", "a"], [7.0, 18.0, "m3a", "a", "m3b", "b"], [6.0, 18.0, "m4a", "b", "m4b", "a"], [9.0, 18.5, "m5a", "a", "m5b", "b"], [6.5, 11.0, "talk1", "a", "talk2", "b"],
+	[7.0, 15.0, "f1a", "f", "f1b", "g"], [8.0, 18.0, "f2a", "f", "f2b", "g"], [9.0, 18.0, "f3a", "g", "f3b", "f"], [8.0, 18.0, "f3a", "g", "f3b", "f", "f4", "f"], [8.0, 18.0, "old2", "o"], [16.8, 19.0, "old1", "o"], [10.0, 16.5, "e6", "e"], [8.0, 18.4, "e5", "e"],
+	[18.6, 23.0, "e1a", "e", "e1b", "a", "e1c", "e"], [18.6, 23.0, "e4a", "e", "e4b", "b"], [19.0, 23.9, "e3a", "e", "e3b", "a"]]
+const ALARM := {a = ["a_out", "a_away", "a_stand", "a_maa", "alarm"], b = ["b_grass", "b_away", "alarm"]}
+const KINDS := {giraffe = ["l_giraffe", "g_giraffe"], elephant = ["k_elephant", "g_elephant"], rhino = ["p_rhino"], cheetah = ["p_cheetah"], buffalo = ["j_buffalo"]}
+var village: Village; var visitors: Visitors; var lion: Lion; var day: Daytime; var life: Life; var realm: Realm
+var ear: Node3D                         # from where all this is heard, when that is not the lion: the drone
 var _cries: Array[AudioStreamPlayer3D] = []; var _whose: Array = []
 var spoken := {}                        # line -> how often: for the tests
 var _yard: AudioStreamPlayer3D; var _hum: AudioStreamPlayer3D; var _murmur: AudioStreamPlayer3D; var _line: AudioStreamPlayer3D; var _t := 0.0
-var _rest := 6.0; var _whistle := 12.0; var _was := 0; var _left: Array = []; var _answer := ""; var _by: Node3D; var _seen: SafariCar; var _told := 0.0; var _last := ""
+var _rest := 6.0; var _whistle := 12.0; var _was := 0; var _by: Node3D; var _seen: SafariCar; var _told := 0.0
+var _more: Array = []                   # what is still to be said in this talk: [line, who, pause]
+var _side: AudioStreamPlayer3D; var _play := 20.0; var _used: Array[String] = []; var _roared := 99.0; var _fled: SafariCar; var _shouted := 0
 func _ready() -> void:
 	_yard = _loop("village", -7.0, 11.0, 170.0); _hum = _loop("hum", -5.0, 10.0, 150.0); _murmur = _loop("murmur", -5.0, 9.0, 170.0); _line = _voice(null, 0.0, 7.0, 110.0)
+	_side = _voice(null, 0.0, 6.5, 90.0); add_to_group("voices")
 	for i in 4: _cries.append(_voice(null, 0.0, 13.0, 260.0)); _whose.append(null)
 	if village: village.cried.connect(cry)
 	if visitors: visitors.cried.connect(cry)
@@ -28,49 +41,138 @@ func _level(p: AudioStreamPlayer3D, on: bool, at: Vector3) -> void:
 	var near := on and lion.position.distance_to(at) < p.max_distance; p.volume_db = move_toward(p.volume_db, p.get_meta("db") if near else -60.0, 5.0 if near else 9.0)
 	if near and not p.playing: p.volume_db = -40.0; p.play(randf() * p.stream.get_length())
 	elif not near and p.volume_db <= -59.0 and p.playing: p.stop()
+static func _file(f: String) -> String: return DIR + ("lines/%s.mp3" if ResourceLoader.exists(DIR + "lines/%s.mp3" % f) else "%s.wav") % f
 func say(f: String, who: Node3D, db := 0.0, pitch := 1.0) -> void:
-	_line.stream = load(DIR + f + ".wav"); _line.volume_db = db; _line.pitch_scale = pitch; _by = who; _line.global_position = who.global_position + Vector3.UP * 1.5; _line.play(); spoken[f] = spoken.get(f, 0) + 1
+	_line.stream = load(_file(f)); _line.volume_db = db; _line.pitch_scale = pitch; _by = who; _line.global_position = who.global_position + Vector3.UP * 1.5; _line.play(); spoken[f] = spoken.get(f, 0) + 1; _used.erase(f); _used.append(f)
+	if _used.size() > 60: _used.pop_front()
+## Laughter, children, a lullaby: behind the talking, not instead of it.
+func _beside(f: String, at: Vector3, db := 0.0) -> void:
+	if _side.playing: return
+	_side.stream = load(_file(f)); _side.volume_db = db; _side.pitch_scale = randf_range(0.97, 1.03); _side.global_position = at; _side.play(); spoken[f] = spoken.get(f, 0) + 1
+## The one that was not heard for the longest time, with a little chance in it.
+func _fresh(l: Array) -> String:
+	var a := l.duplicate(); a.shuffle(); a.sort_custom(func(x: String, y: String) -> bool: return _used.find(x) < _used.find(y)); return a[0] if a.size() < 3 or randf() < 0.75 else a[1]
+func _here() -> Vector3: return ear.global_position if is_instance_valid(ear) else lion.position
+## A lion roars somewhere: by the fire they stop and listen, at the cars they catch their breath.
+func roar(from: Vector3, who: Lion) -> void:
+	if who == lion: _roared = 0.0
+	if village == null or village.home == null or day.hour > 5.5 and day.hour < 18.7 or village.state != Village.CALM: return
+	var d := Vector2(from.x, from.z).distance_to(village.centre); if d > 1100.0 or d < 70.0 or not _more.is_empty(): return
+	var up := _awake(60.0); var e := _of("e", up); var b := _of("b", up); if e and b: _line.stop(); _more = [["e2a", e, 2.2], ["e2b", b, 0.9]]; _rest = randf_range(35.0, 60.0)
+func _awake(reach: float) -> Array: return village.folk.filter(func(d: Dictionary) -> bool: return d.n.visible and d.n.position.distance_to(_here()) < reach)
+func _of(v: String, from: Array) -> Node3D:
+	var l := from.filter(func(d: Dictionary) -> bool: return VOICE.get(d.i, "") == v); return l.pick_random().n if not l.is_empty() else null
 func _process(dt: float) -> void:
 	if _line.playing and is_instance_valid(_by): _line.global_position = _by.global_position + Vector3.UP * 1.5
 	for i in _cries.size(): if _cries[i].playing and is_instance_valid(_whose[i]): _cries[i].global_position = (_whose[i] as Node3D).global_position + Vector3.UP * 1.5
 	_t += dt; if _t < 0.25 or lion == null: return
-	var step := _t; _t = 0.0; _rest -= step; _whistle -= step
+	var step := _t; _t = 0.0; _rest -= step; _whistle -= step; _play -= step; _roared += step
+	if not _more.is_empty() and not _line.playing:
+		_more[0][2] -= step
+		if _more[0][2] <= 0.0: var q: Array = _more.pop_front(); if is_instance_valid(q[1]) and (q[1] as Node3D).visible: say(q[0], q[1], 1.0)
 	if village and village.home: _home(village)
 	if visitors: _guests()
 func _home(v: Village) -> void:
-	var h := day.hour; var o := Vector2(lion.position.x, lion.position.z); var near := o.distance_to(v.centre) < 260.0; var calm := v.state == Village.CALM
+	var h := day.hour; var at := _here(); var o := Vector2(at.x, at.z); var near := o.distance_to(v.centre) < 260.0; var calm := v.state == Village.CALM
 	var up := v.folk.filter(func(d: Dictionary) -> bool: return d.n.visible); var dance := up.filter(func(d: Dictionary) -> bool: return d.act_now in ["jump", "sway"] and d.there)
 	_level(_yard, near and calm and h > 7.0 and h < 20.0 and up.size() > 4, v.home.v3(v.home.dance.lerp(v.centre, 0.4)) + Vector3.UP); _level(_hum, near and calm and dance.size() >= 3, v.home.v3(v.home.dance) + Vector3.UP * 1.4)
-	var men := up.filter(func(d: Dictionary) -> bool: return Village.FOLK[d.i] in ["man", "moran", "elder"] and d.n.position.distance_to(lion.position) < 110.0)
+	var close := func(a: Dictionary, b: Dictionary) -> bool: return a.n.position.distance_to(lion.position) < b.n.position.distance_to(lion.position)
+	var all := up.filter(func(d: Dictionary) -> bool: return VOICE.has(d.i) and d.n.position.distance_to(at) < 110.0); var men := all.filter(func(d: Dictionary) -> bool: return VOICE[d.i] in ["a", "b"])
 	if v.state != _was:
-		if _was == Village.CALM and not men.is_empty() and is_instance_valid(v.foe) and v.foe == lion: men.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.n.position.distance_to(lion.position) < b.n.position.distance_to(lion.position)); say("alarm", men[0].n, 7.0); _rest = 9.0; _answer = ""
+		if _was == Village.CALM and v.foe == lion and not all.is_empty(): _more.clear(); _shouted = 0; _shout(v, all, men, close)
+		elif calm and _shouted > 0 and not men.is_empty(): _more = [["ok1" if randf() < 0.5 else "ok2", null, 1.5]]; _more[0][1] = _of("a" if _more[0][0] == "ok1" else "b", men); _rest = randf_range(18.0, 30.0); _shouted = 0
 		_was = v.state
 	if not calm:
-		if _rest <= 0.0 and not _line.playing and not men.is_empty() and v.foe == lion: say("alarm", men.pick_random().n, 6.0, randf_range(0.93, 1.06)); _rest = randf_range(8.0, 15.0)
+		if _rest <= 0.0 and not _line.playing and not all.is_empty() and v.foe == lion: _shout(v, all, men, close)
 		return
-	if _line.playing: return
-	if _answer != "": say(_answer, _by); _answer = ""; _rest = randf_range(40.0, 80.0); return
-	if _whistle <= 0.0:
-		var h2 := men.filter(func(d: Dictionary) -> bool: return d.herds); _whistle = randf_range(14.0, 30.0); if not h2.is_empty(): say("whistle", h2.pick_random().n, 1.0, randf_range(0.95, 1.05)); return
-	if _rest > 0.0 or h < 6.5 or h > 11.0: return                    # "Good morning. Where are the cattle today?"
-	var close := men.filter(func(d: Dictionary) -> bool: return d.n.position.distance_to(lion.position) < 60.0)
-	if v._out() and close.size() > 1: close.shuffle(); say("talk1", close[0].n, 2.0); _by = close[1].n; _answer = "talk2"
-## People at a car who can see him: they whisper, the guide keeps them quiet. Nothing is said far away.
+	if not near and men.is_empty(): return
+	if _play <= 0.0: _around(v, h, up, at)
+	if _line.playing or not _more.is_empty(): return
+	if dance.size() >= 3 and _rest <= 0.0:                        # they cheer the jumpers on
+		var a := _of("a", men); var b := _of("b", men); _rest = randf_range(9.0, 17.0); if a and (randf() < 0.5 or b == null): say("dance1", a, 1.0)
+		elif b: say("dance2", b, 1.0)
+		return
+	if _whistle <= 0.0:                                            # to the cattle: a whistle, or a call
+		var w := men.filter(func(d: Dictionary) -> bool: return d.herds); _whistle = randf_range(10.0, 22.0)
+		if not w.is_empty(): var d: Dictionary = w.pick_random(); say(_fresh(["whistle", "herd1", "herd2"] if VOICE[d.i] == "a" else ["whistle", "herd3"]), d.n, 1.0, randf_range(0.98, 1.02)); return
+	if _rest > 0.0: return
+	var by := _awake(60.0); var can := {}                          # who is near enough to be understood
+	for t: Array in TALKS:
+		if h < t[0] or h > t[1]: continue
+		var who := {}; for k in range(3, t.size(), 2): if not who.has(t[k]): who[t[k]] = _of(t[k], by)
+		if who.values().all(func(n: Node3D) -> bool: return n != null) and (who.size() < 2 or (who.values()[0] as Node3D).position.distance_to((who.values()[1] as Node3D).position) < 26.0): can[t[2]] = [t, who]
+	if h > 19.4 and _of("o", by): can["old3"] = [[0, 0, "old3", "o"], {o = _of("o", by)}]
+	if can.is_empty(): _rest = 3.0; return
+	var pick: Array = can[_fresh(can.keys())]
+	for k in range(2, (pick[0] as Array).size(), 2): _more.append([pick[0][k], pick[1][pick[0][k + 1]], 0.0 if k == 2 else randf_range(0.5, 1.1)])
+	_rest = randf_range(16.0, 32.0)
+## What is shouted at him depends on who sees him, how close he is and what he is after.
+func _shout(v: Village, all: Array, men: Array, close: Callable) -> void:
+	all.sort_custom(close); var d: Dictionary = all[0] if _shouted == 0 or men.is_empty() else (men if randf() < 0.75 else all).pick_random(); var k: String = VOICE[d.i]; var l: Array = ALARM.get(k, []).duplicate(); var off := Vector2(lion.position.x, lion.position.z).distance_to(v.centre)
+	match k:
+		"f": l = ["fright_f1"]
+		"g": l = ["fright_f2"]
+		"a":
+			if v.state == Village.SPEARS: l.append("a_spears")
+			if v._out(): l.append("a_cattle")
+		"b":
+			if off < 130.0: l.append_array(["b_gate", "b_kids"])
+	if l.is_empty(): return
+	if _shouted == 0 and k in ["a", "b"]: l = [["alarm", "a_maa"], ["alarm", "b_grass"]][int(k == "b")]      # first of all: what it is
+	say(_fresh(l), d.n, 6.0, randf_range(0.98, 1.03)); _shouted += 1; _rest = randf_range(3.5, 6.0) if _shouted < 4 else randf_range(7.0, 13.0)
+## The homestead lives: children giggle, men laugh by the fire, somebody hums a child to sleep, the women trill at the dance.
+func _around(v: Village, h: float, up: Array, at: Vector3) -> void:
+	_play = randf_range(14.0, 30.0); var kids := up.filter(func(d: Dictionary) -> bool: return Village.FOLK[d.i] in ["boy", "girl"] and d.n.position.distance_to(at) < 75.0); var men := up.filter(func(d: Dictionary) -> bool: return VOICE.get(d.i, "") in ["a", "b", "e"] and (d.at as Vector2).distance_to(v.home.fire) < 9.0)
+	var dance := up.filter(func(d: Dictionary) -> bool: return d.act_now in ["jump", "sway"] and d.there); var home := v.home.v3(v.home.houses[3 % v.home.houses.size()].at) + Vector3.UP
+	if dance.size() >= 3 and at.distance_to(v.home.v3(v.home.dance)) < 90.0: _beside(["ululate1", "ululate2"].pick_random(), v.home.v3(v.home.dance) + Vector3.UP * 1.5, -1.0)
+	elif h > 18.6 and men.size() >= 3 and randf() < 0.6: _beside(["laugh1", "laugh2"].pick_random(), v.home.v3(v.home.fire) + Vector3.UP, 0.0)
+	elif (h > 19.6 or h < 1.0) and home.distance_to(at) < 90.0: _beside(["lullaby1", "lullaby2"].pick_random(), home, 1.0); _play = randf_range(30.0, 55.0)
+	elif h > 6.5 and h < 19.5 and not kids.is_empty(): _beside(["kids1", "kids2"].pick_random(), kids.pick_random().n.position + Vector3.UP, 0.0)
+
+# ---------------------------------------------------------------- at the cars
+## People who can see him, or anything else worth the drive: they whisper, the guide explains, and when it gets close nobody whispers any more.
 func _guests() -> void:
-	var best: SafariCar = null; var bd := 70.0; var out: Array = []; var all := visitors.cars.duplicate()
+	var at := _here(); var best: SafariCar = null; var bd := 70.0; var out: Array = []; var all := visitors.cars.duplicate(); var spot: Viewpoint = null
 	for v in visitors.points: all.append(v.car)
 	for c: SafariCar in all:
 		if not c.real: continue
-		var d := c.position.distance_to(lion.position); if d < bd: bd = d; best = c
+		var d := c.position.distance_to(at); if d < bd: bd = d; best = c
 	for v in visitors.points:
-		var o := v.folk.filter(func(p: Dictionary) -> bool: return p.n != null and not p.in_); if o.size() > 1 and v.state == Viewpoint.OUTSIDE and v.car.position.distance_to(lion.position) < 170.0: out = o
-	_level(_murmur, not out.is_empty(), (out[0].n.global_position if not out.is_empty() else Vector3.ZERO) + Vector3.UP * 1.5)
-	_told -= 0.25
-	if best == null: _seen = null; return
-	if best.state == SafariCar.FLEE: _told = 12.0; return
-	var crew := best.crew.filter(func(p: Dictionary) -> bool: return p.n != null and p.n.is_inside_tree()); var guide := crew.filter(func(p: Dictionary) -> bool: return p.i == 0); var guests := crew.filter(func(p: Dictionary) -> bool: return p.i > 0)
-	if _line.playing or _told > 0.0 or guests.is_empty(): return
-	if _seen != best: _seen = best; if not guide.is_empty(): say(["guide1", "guide2"].pick_random(), guide[0].n, -1.0); _told = randf_range(9.0, 14.0); return
-	var l: Array = ["guest1", "guest3"]; if bd < 30.0: l.append("guest2")
-	if _last in ["guest1", "guest2", "guest3"]: l.append("guest4")      # only once there was something to photograph
-	l.erase(_last); _last = l.pick_random(); say(_last, guests.pick_random().n, -2.0); _told = randf_range(22.0, 50.0)
+		var o := v.folk.filter(func(p: Dictionary) -> bool: return p.n != null and not p.in_); if not o.is_empty() and v.car.position.distance_to(at) < 170.0: spot = v; out = o
+	_level(_murmur, out.size() > 1 and spot.state == Viewpoint.OUTSIDE, (out[0].n.global_position if not out.is_empty() else Vector3.ZERO) + Vector3.UP * 1.5)
+	_told -= 0.25; if best == null: _seen = null; _fled = null; return
+	if village and village.state != Village.CALM or not _more.is_empty() or _line.playing: return
+	if best.state == SafariCar.FLEE:
+		if _fled != best: _fled = best; _told = randf_range(1.6, 2.4)              # first they scream
+		if _told <= 0.0: _tell(["l_drive", "k_chase", "g_hold", "d_chase"], best.crew, best, 4.0); _told = randf_range(2.6, 5.0)
+		return
+	if _fled == best and best.fear <= 0.0: _fled = null; _told = 0.0; _tell(["g_ok", "l_lost", "p_go"], best.crew, best); _told = randf_range(6.0, 9.0); return
+	var here: bool = spot != null and spot.car == best and not out.is_empty(); var crew: Array = out if here else best.crew
+	if here and spot.state == Viewpoint.GOING_IN:
+		if _told <= 0.0 or _seen != null: _seen = null; _tell(["j_in"] if spot.scared else ["g_back", "p_still"], crew, best, 3.0); _told = randf_range(4.0, 7.0)
+		return
+	if _told > 0.0: return
+	var d := best.position.distance_to(lion.position); var mine := d < 62.0 and best.subject != null and best.subject is Lion or d < 38.0; var l: Array = []; var he := life == null or life.male; var first := _seen != best; _seen = best
+	if mine:
+		if lion.hunt.state == Hunt.EAT: l = ["k_eat", "k_sawit"]
+		elif lion.rig.stalk > 0.5: l = ["k_low", "p_still"]
+		elif d < 17.0: l = ["l_closer", "p_still", "p_go", "g_arms"]
+		elif _roared < 14.0: l = ["p_roar", "k_sawit"]
+		elif first: l = ["guide1", "guide2", ("g_rules" if realm and realm.held() > 0 else "g_young") if he else "g_she"]
+		else:
+			l = ["l_mane", "k_big", "guest1", "guest3"] if he else ["l_she", "k_sawit"]; l.append(("g_rules" if realm and realm.held() > 0 else "g_young") if he else "g_she"); l.append("d_road" if d > 30.0 else "p_still")
+			if lion.pose > 0: l.append("l_rest")
+			if d < 30.0 and he: l.append("guest2")
+			if life and life.cubs.any(func(c: Cub) -> bool: return c.age < 1.5 and c.me.position.distance_to(best.position) < 60.0): l = ["l_cubs"] if not "l_cubs" in _used.slice(-6) else l
+	elif best.subject is Prey and is_instance_valid(best.subject): l = KINDS.get((best.subject as Prey).kind, []).duplicate(); l.append_array(["k_sawit"] if l.size() and l.all(func(f: String) -> bool: return f in _used.slice(-8)) else [])
+	if l.is_empty() or l.all(func(f: String) -> bool: return f in _used.slice(-5)): l = ["j_plain", "j_best", "p_dream", "p_sun", "j_batt"] if here else ["k_legs", "p_sun", "j_best", "j_batt", "p_dream", "d_none", "g_arms"]
+	_told = randf_range(9.0, 20.0) if mine else randf_range(16.0, 34.0); if not _tell(l, crew, best): _told = 3.0
+## Finds a line one of these people can say: guides guide, and a man does not get a woman's voice. "d_" is the other guide, on the radio.
+func _tell(l: Array, crew: Array, car: SafariCar, db := -1.0) -> bool:
+	var there := crew.filter(func(p: Dictionary) -> bool: return p.n != null and p.n.is_inside_tree()); var ok := {}
+	for f: String in l:
+		var c := f.left(2); if c == "d_": ok[f] = car; continue
+		var who := there.filter(func(p: Dictionary) -> bool: return p.i == 0 if c in ["g_"] or f.begins_with("guide") else p.i > 0 and (f.begins_with("guest") or bool(p.n.woman) == (c in ["l_", "p_"])))
+		if not who.is_empty(): ok[f] = who[(who.size() - 1) * int(c in ["p_", "j_"])].n      # two women in one car: each has her own voice
+	if ok.is_empty(): return false
+	var f := _fresh(ok.keys()); say(f, ok[f], db - (4.0 if f.begins_with("d_") else 0.0)); return true

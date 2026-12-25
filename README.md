@@ -4,7 +4,7 @@
 
 One lion's life at the edge of the city. Hunt, find a pride, raise cubs, win land, and one day hold it all. Or do none of that: the game suggests what a lion would do, but never makes you.
 
-Made by Gomobi Productions with Godot 4.7. The place is inspired by Nairobi National Park in Kenya; the game is not connected with the park or its keepers.
+Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National Park in Kenya; the game is not connected with the park or its keepers.
 
 **To play it from here:** open `project.godot` in Godot 4.7 and press F5.
 
@@ -16,6 +16,8 @@ Made by Gomobi Productions with Godot 4.7. The place is inspired by Nairobi Nati
 - **A goal, if you want one.** Start with no family, win a pride, take land after land until the whole park is yours, then the wild country beyond. Your family's story is told at the end, and life goes on.
 - **Allies, sons and daughters.** A lone male may join you. Sons stay to fight beside you, daughters settle on land you hold. Land you neglect loses your scent and slips away, slowly and with a warning.
 - **People.** A Maasai homestead with its cattle in the far south, safari cars on the tracks, visitors who stop to take pictures. They are not prey, but you can chase them: people scream and run, cars speed up or reverse away.
+- **People who talk.** The homestead greets the morning, worries about rain and cattle, cheers the dancers, tells stories by the fire and falls silent when a lion roars in the dark. Visitors and their guides whisper about what you are doing right now, and shout when you come for them. Over eighty recorded lines, in Swahili with a little Maa, and in English.
+- **A drone.** Press P and it lifts off: fly over the whole park, high above the plains or low among the herds. Your lion rests in safety until you are back.
 - **Better land.** Matted straw, crumbly soil, clay that cracks in the dry season, mud with hoof prints by the water, bent grass that carries seed, and bushes with real leaves, silver, green or dried out.
 - **Living water.** It mirrors the land and ripples around you. Fur and mane get wet, and he shakes himself dry on the bank.
 - **Wild lions in natural colours.** The four types stay yours to choose, and your cubs inherit them. Manes are new: soft, in layers, right for every type and age. Lionesses are smaller than males, as in nature.
@@ -34,6 +36,7 @@ From version 2.0.
 | ![Sunrise](pictures/v2_sunrise.jpg) | ![Morning on the plain](pictures/v2_morning.jpg) |
 | ![In the water](pictures/v2_water.jpg) | ![Chasing a safari car](pictures/v2_chase.jpg) |
 | ![Elephants](pictures/v2_elephants.jpg) | ![The city from the fence](pictures/v2_skyline.jpg) |
+| ![The river from the drone](pictures/v2_drone_river.jpg) | ![Over the homestead](pictures/v2_drone_village.jpg) |
 | ![The homestead dances](pictures/v2_village_dance.jpg) | ![Round the fire](pictures/v2_village_fire.jpg) |
 
 From version 1.0.
@@ -127,6 +130,7 @@ Look towards a herd and press Q. She circles round it, crouches, and waits. Stal
 - `city/`: the skyline, houses, fence, road and railway in the north. `visitors/`: cars and tourists. `village/`: the homestead, its people and cattle.
 - `lion/hunt.gd`: pounce, grip, throat hold, eating, hunger. `prey/prey.gd`: `KIND` at the top holds each animal's speed, strength and courage. `prey/herd.gd`: herd behaviour. `prey/hyena.gd` and `prey/clan.gd`: hyenas. The herds and their sizes are listed in `main.gd`. `prey/prey_rig.gd`: hoofed-animal animation.
 - `lion/mate.gd`: the lioness's behaviour. Her strength (`power`) and stealth (`sneak`) are set in `main.gd`.
+- `world/voices.gd`: who says what, when and to whom; the lines are in `audio/people/lines/`. `world/drone.gd`: the drone; while it flies the story stands still.
 - `ui/film.gd`: the narrated opening; each scene is cut to the lines in `audio/story/`. `world/tex/`: ground and leaf textures, painted by `build_tools/ground_tex.py`.
 - `build_tools/`: Blender scripts that made the rig and mane, and the scripted tests (add `--audio-driver Dummy` to keep them silent).
 
@@ -144,13 +148,13 @@ Leopard: "Leopard's Cough Isolated" by drobiumdesign, https://freesound.org/s/34
 Lion's breath: "Lion.wav" by GJ55GB, https://freesound.org/s/488348/, with "dog panting" by PanFlutist, https://freesound.org/s/724909/ (both CC0).
 From Pixabay (Pixabay Content License): "Hyena Laugh 1" and "3", "Deer Snort" (impala) and "Crocodile Hissing" by DRAGON-STUDIO; "Buffalo Call" by u_ckpn52p1rm (buffalo, and higher for the wildebeest); "Walk on dirt 1-3" and "Walk on grass 1, 3" by joentnt; "Footstep Grass Leaf" by freesound_community (paws in grass); "Djembe 3" by Adinkra_Audio; "Pig grunts, snorts, breathing, Hackney City Farm" (warthog), "Birds flapping wings", "Dragging", "Page turn 1" and "Kalimba African" by freesound_community. Cut by `build_tools/cut_web.py`.
 Visitors and guides: people and movements from the Microsoft Rocketbox Avatar Library, copyright Microsoft, MIT licence (`people/tourists/LICENSE.txt`), https://github.com/microsoft/Microsoft-Rocketbox. Made smaller here by `people/build_tourists.gd`, with camera poses added.
-Made with ElevenLabs: the narrator (voice "Magellan"), the voices and screams of people, the camera, the car, the sounds of the homestead with its cow bell, and the splashing, lapping and shaking dry. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal calls are recordings.
+Made with ElevenLabs: the narrator (voice "Mr Wellington"), the hum of the drone, the voices and screams of people, the camera, the car, the sounds of the homestead with its cow bell, and the splashing, lapping and shaking dry. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal calls are recordings.
 
 ## The Mac app
 `build_tools/make_app.sh <folder>` builds "Savannah Survival.app" (Apple chips) from the installed Godot. The app and the project share the same saves and settings. Command F or F11 switches full screen.
 
 ## Start of the game
-`ui/intro.gd` shows the Gomobi card while the land is built (the red line is the progress), then the logo, then the menu. Any key skips. The logo is drawn by `build_tools/logo.py`; the icons are in `ui/icons.gd`.
+`ui/intro.gd` shows the GoMobi Studio card while the land is built (there is no bar: the eyes open and the dawn comes up as it gets ready), then the logo, then the menu. Any key skips. The logo is drawn by `build_tools/logo.py`; the icons are in `ui/icons.gd`.
 
 ## Licence
 Because of the animal models and the night recording: **non-commercial use only**, and this credit must stay with the game.

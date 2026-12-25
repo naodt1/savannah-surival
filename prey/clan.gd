@@ -21,6 +21,7 @@ func guard(p: Vector3) -> float:
 	return d
 func give_up(wait: float) -> void: quarry = null; _rest = wait; _chase = 0.0
 func _prowl(dt: float) -> void:
+	if Lion.away: quarry = null; return
 	_rest -= dt
 	if quarry != null:
 		if not is_instance_valid(quarry) or not is_instance_valid(quarry.mind) or quarry.health <= 0.0: give_up(240.0); return

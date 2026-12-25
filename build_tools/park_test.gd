@@ -20,6 +20,9 @@ func _ready() -> void:
 	if a.has("scarepics"): await scarepics(); get_tree().quit(); return
 	if a.has("scare"): await scare(a); get_tree().quit(); return
 	if a.has("guests"): await guests(); get_tree().quit(); return
+	if a.has("pages"): await pages(); get_tree().quit(); return
+	if a.has("drone"): await drone(a); get_tree().quit(); return
+	if a.has("chatter"): await chatter(a); get_tree().quit(); return
 	if a.has("voices"): await voices(); get_tree().quit(); return
 	if a.has("people_there"): await people_there(); get_tree().quit(); return
 	if a.has("borders"): await borders(); get_tree().quit(); return
@@ -278,3 +281,46 @@ func front() -> void:
 		M.day.hour = q[1]; M.day.apply(); var p: Vector2 = q[2]; _at(p); L.heading = q[3]; L.rotation.y = q[3]; L.velocity = Vector3.ZERO; L.auto = {x = 0.0}; L.rig.reset_pose(); M.world.lion = L; await wait(150)
 		var at := L.position + L.global_basis * (q[4] as Vector3); C.fov = q[6]; C.global_position = Vector3(at.x, M.world.ground(at.x, at.z) + float(q[5]), at.z); C.look_at(L.position + Vector3.UP * 1.0 + (L.global_basis * Vector3(0, 0, -9.0) if q[0] == "skyline" else Vector3.ZERO)); await wait(4); _snap("front_" + String(q[0]))
 	print("FRONT done")
+
+## Who says what, when: the homestead round the clock (chatter h=<hour>), and what a roar in the night does.
+func chatter(a: PackedStringArray) -> void:
+	var L: Lion = M.lion; var V: Village = M.village; var Q: Voices = M.voices; var h := 9.0
+	for q in a: if q.begins_with("h="): h = float(q.substr(2))
+	M.day.hour = h; M.day.apply(); V.forget(); var to: Vector2 = V.home.fire if h > 18.0 else V.home.dance if h > 16.0 else V.centre; if a.has("herd"): to = V.graze
+	var way := (to - V.centre).normalized() if to != V.centre else Vector2.RIGHT; _at(V.centre + way * 420.0); L.auto = {x = 0.0}; L.pose = 2; Q.ear = C; C.global_position = V.home.v3(to) + Vector3(3, 2, 3); C.look_at(V.home.v3(to) + Vector3.UP); if a.has("herd"): C.global_position = Vector3(to.x, M.world.ground(to.x, to.y) + 3.0, to.y)
+	Q.spoken = {}; var was := {}; var out := ""
+	for i in 60 * 75:
+		await get_tree().physics_frame
+		if i == 60 * 45 and h > 18.0: Q.roar(L.position, L); out += "  [%d roar]" % (i / 60)
+		for k in Q.spoken: if Q.spoken[k] != was.get(k, 0): out += "  %d %s" % [i / 60, k]
+		was = Q.spoken.duplicate()
+	print("CHATTER %.1f h, state %d, people out %d:%s" % [h, V.state, V.folk.filter(func(d: Dictionary) -> bool: return d.n.visible).size(), out])
+
+## The drone: it rises, looks at the park from high and low, and comes back. Is the lion as he was?
+func drone(a: PackedStringArray) -> void:
+	var L: Lion = M.lion; M.day.hour = 8.6; M.day.apply(); L.auto = {}; await wait(30); M._fly(); var d: Drone = M.drone; print("DRONE up: ", d != null, " ", Drone.why_not(M)); if d == null: return
+	M.day.frozen = false; var was := [M.life.age, M.life.health, L.hunt.food, L.hunt.water, M.day.days, L.position]; await wait(130); print("DRONE after 2 s: %.1f m up, lion posed %d" % [d.height(), L.pose])
+	var list := [["home", null, 0, 0, 0, 0], ["high", 0, 0, 150, 0.9, -0.42], ["river", -120, 560, 60, 2.6, -0.35], ["herd", null, 0, 9, 0, -0.25], ["village", Savanna.VILLAGE.x, Savanna.VILLAGE.y, 45, 0.5, -0.75], ["village_low", Savanna.VILLAGE.x + 4, Savanna.VILLAGE.y + 34, 7, 0.1, -0.2], ["top", 200, 0, 300, 1.2, -1.2], ["night", Savanna.VILLAGE.x + 10, Savanna.VILLAGE.y + 46, 14, 0.2, -0.28]]
+	for q: Array in list:
+		if a.has("one") and not a.has(q[0]): continue
+		if q[0] == "night": M.day.hour = 19.7; M.day.apply()
+		if q[0] == "herd": var h: Herd = M.herds.filter(func(x: Herd) -> bool: return x.kind == "wildebeest")[0]; var c := h.centre; q[1] = c.x; q[2] = c.y + 34.0
+		if q[1] != null: d.global_position = Vector3(q[1], M.world.ground(q[1], q[2]) + q[3], q[2]); d.yaw = q[4]; d.pitch = q[5]; d._v = Vector3.ZERO; d._t = 9.0
+		await wait(240); var t := Time.get_ticks_usec(); for i in 60: await get_tree().process_frame
+		var ms := (Time.get_ticks_usec() - t) / 60000.0; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://build_tools/out/water_drone_%s.png" % q[0]); print("DRONE %s: %.0f m up, %.1f ms a frame, people %d, hud %s" % [q[0], d.height(), ms, M.village.folk.filter(func(x: Dictionary) -> bool: return x.n.visible).size(), M.hud.visible])
+	if a.has("one") and not a.has("landing"): return
+	for k in ["forward", "sprint", "jump"]: Input.action_press(k)
+	var top := 0.0; for i in 60 * 14: await get_tree().physics_frame; top = maxf(top, d._v.length())
+	for k in ["forward", "sprint", "jump"]: Input.action_release(k)
+	var e := Vector2(d.global_position.x, d.global_position.z); print("DRONE flown flat out: fastest %.0f m/s, %.0f m up, inside the park %s" % [top, d.height(), Savanna.inside(e, 10.0)])
+	Input.action_press("stalk"); await wait(60 * 9); Input.action_release("stalk"); print("DRONE down: %.1f m" % d.height()); L.struck(Vector3.RIGHT, 0.3, "Nobody"); L.knocked(Vector3.RIGHT, 0.3, "crocodile"); var day: float = M.day.hour
+	M._fly(); await wait(90); print("DRONE back: gone %s, camera on the lion %s, held %s, away %s, eye %s, hour %.1f, hud %s, moved %.2f m" % [M.drone == null, get_viewport().get_camera_3d() == M.cam, L.held, Lion.away, Herd.eye, day, M.hud.visible, L.position.distance_to(was[5])]); print("DRONE haze %.4f, shadows %.0f" % [M.day.env.fog_density, M.day.sun.directional_shadow_max_distance]); print("DRONE lion before ", was.slice(0, 5), " after ", [M.life.age, M.life.health, L.hunt.food, L.hunt.water, M.day.days])
+	L.struck(Vector3.RIGHT, 0.1, "test"); await wait(5); print("DRONE then a blow counts again: ", M.life.health)
+
+func pages() -> void:
+	var U: Screens = M.screens
+	for q in ["help", "keys"]:
+		if q == "help": U._guide("")
+		else: SettingsPage.tab = range(SettingsPage.TABS.size()).filter(func(i: int) -> bool: return SettingsPage.TABS[i][0] == "Keys")[0]; U._settings("")
+		for i in 20: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://build_tools/out/water_page_%s.png" % q); U._resume(); await wait(5)

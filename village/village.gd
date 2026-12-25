@@ -161,7 +161,7 @@ func _eye(l: Lion) -> float:
 func _watch(dt: float) -> void:
 	var worst: Lion = null; var most := 0.0; var fear := herd != null and herd.members.any(func(m: Prey) -> bool: return m.state in [Prey.FLEE, Prey.HELD])
 	for l: Lion in _all():
-		var p := _p(l); var off := _off(p); if off > LEAVE or l.cub: continue
+		var p := _p(l); var off := _off(p); if off > LEAVE or l.cub or Lion.away and l.side == 0: continue
 		var d := INF
 		for w in folk: if w.n.visible: d = minf(d, (w.at as Vector2).distance_to(p))
 		var see := _eye(l) * (1.7 if fear else 1.0); var q := 1.0 - d / see; if _has_cow(l): q = maxf(q, 0.5)
@@ -274,7 +274,7 @@ func _make_spear() -> ArrayMesh:
 func _process(_dt: float) -> void: if _awake and home: home.flicker()
 func _physics_process(dt: float) -> void:
 	if folk.is_empty() or lion == null: return
-	_tick += dt; var slow := _tick > 0.2; var me := _p(lion); var far := minf(me.distance_to(centre) - Homestead.R, me.distance_to(herd.centre) if herd else INF) > 400.0
+	_tick += dt; var slow := _tick > 0.2; var me := Vector2(Herd.eye.global_position.x, Herd.eye.global_position.z) if Lion.away and Herd.eye else _p(lion); var far := minf(me.distance_to(centre) - Homestead.R, me.distance_to(herd.centre) if herd else INF) > 400.0
 	if slow:
 		if absf(angle_difference(_hour * TAU / 24.0, day.hour * TAU / 24.0)) > 0.10: forget()
 		_hour = day.hour; home.burn(day.hour); wary = maxf(wary - _tick * 0.0001, 0.0)

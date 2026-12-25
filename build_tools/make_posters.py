@@ -105,13 +105,13 @@ def p1():
     a = crisp(size(a, 1600, 2400)); a = curve(a, 0.03, 0.88, 0.30); a = sat(a, 1.0)
     h = 2400; a = a * (1 - 0.20 * (1 - ramp(h, 0.0, 0.42))); a = screen(a, np.array([0.30, 0.13, 0.03], np.float32) * np.exp(-((np.linspace(0, 1, h, dtype=np.float32)[:, None, None] - 0.60) / 0.16) ** 2) * 0.55)
     a = bloom(a, 0.72, 0.25); a = mix(a, (20, 9, 5), ramp(h, 0.68, 0.99) * 0.93); a = corners(a, 0.38); im = back(grain(a))
-    y = title(im, 1360, 1905, 0.45); small(im, 'GOMOBI PRODUCTIONS', 2300, 34); im.save(OUT / 'poster_1_the_roar.png')
+    y = title(im, 1360, 1905, 0.45); small(im, 'GOMOBI STUDIO', 2300, 34); im.save(OUT / 'poster_1_the_roar.png')
 def p2():
     a = load('f_p2_0'); t = np.clip(1 - (np.arange(130, dtype=np.float32) - 95) / 35, 0, 1)[None, :, None]; y = 3440; a[y:, :130] = a[y:, :130] * (1 - t) + a[y:, 260:130:-1] * t      # one toe of his in the corner
     a = crisp(size(a, 1600, 2400)); a = curve(a, 0.03, 0.88, 0.35); a = sat(a, 1.10); h = 2400
     a = mix(a, (232, 140, 62), (ramp(h, 0.0, 0.34) * (1 - ramp(h, 0.55, 0.95))) * 0.16); a = a * (1 - 0.30 * (1 - ramp(h, 0.0, 0.40))); a = bloom(a, 0.75, 0.22)
     a = mix(a, (30, 13, 6), ramp(h, 0.86, 1.0) * 0.88); a = corners(a, 0.34); im = back(grain(a))
-    title(im, 1330, 205, 0.42); small(im, 'GOMOBI PRODUCTIONS', 2305, 34); im.save(OUT / 'poster_2_eye_to_eye.png')
+    title(im, 1330, 205, 0.42); small(im, 'GOMOBI STUDIO', 2305, 34); im.save(OUT / 'poster_2_eye_to_eye.png')
 def p3():
     b = load('f_p3'); n = b.shape[0]; l = lum(b)[..., 0]; sky = np.stack([nd.median_filter(b[::8, ::8, c], 19) for c in range(3)], -1); sky = np.stack([np.asarray(Image.fromarray(sky[..., c]).resize((b.shape[1], n), Image.BICUBIC)) for c in range(3)], -1)
     # through such a long lens the stars come out as discs: the same stars, drawn small
@@ -126,7 +126,7 @@ def p3():
     g = nd.gaussian_filter(g, 2.0) * 25 * 1.0 + nd.gaussian_filter(g, 9) * 90; a = np.clip(a, 0, 1); h = 2400
     a = curve(a, 0.0, 0.80, 0.25); a = a * np.array([0.98, 0.93, 1.10], np.float32); warm = np.clip((lum(a) - 0.62) / 0.3, 0, 1); a = a * (1 - warm) + a * np.array([1.06, 0.97, 0.74], np.float32) * warm
     a = screen(a, np.clip(g, 0, 0.95)[..., None] * np.array([1.0, 0.95, 0.88], np.float32)); a = bloom(a, 0.55, 0.42, 0.055); a = mix(a, (5, 5, 14), ramp(h, 0.70, 0.80) * 0.8); a = corners(a, 0.45, 0.6); im = back(grain(a, 0.014))
-    title(im, 1120, 1850, 0.0); small(im, 'GOMOBI PRODUCTIONS', 2300, 32, alpha=0.7); im.save(OUT / 'poster_3_the_pride.png')
+    title(im, 1120, 1850, 0.0); small(im, 'GOMOBI STUDIO', 2300, 32, alpha=0.7); im.save(OUT / 'poster_3_the_pride.png')
 def cover(which='calm', name='cover'):
     a = load('f_cover_' + which)
     if which == 'roar': a = heal(a, [off([(80, 180), (190, 158), (250, 135), (300, 105), (365, 118), (430, 165), (425, 285), (400, 335), (250, 345), (100, 335), (75, 240)], 1180, 600)], [off([(128, 412), (170, 420), (165, 456), (128, 456)], 1180, 600), off([(182, 438), (245, 438), (245, 466), (182, 466)], 1180, 600)], [(off([(180, 215), (188, 160), (225, 145), (222, 175), (200, 218)], 1180, 600), 0)])

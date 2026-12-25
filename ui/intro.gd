@@ -1,12 +1,13 @@
 class_name Intro extends CanvasLayer
-## The start of the game. Two eyes open in the dark and GOMOBI PRODUCTIONS forms around them; the world is built while that stands still.
+## The start of the game. Two eyes blink awake in the dark and GOMOBI STUDIO forms around them. There is no bar: while the land is built the eyes open,
+## and the morning comes up behind the grass. Wide awake means ready.
 ## Then the sun comes up in the logo, the lion walks into it, and the page is drawn aside to the menu. Any key goes straight to the menu.
 signal shown                       # the first card stands: time for the slow work
 const NIGHT := Color("120d09"); const T_CARD := 2.7; const T_LOGO := 5.6; const T_SLIDE := 0.95; const T_FADE := 0.35
 static var seen := false
 static func wanted() -> bool: var a := OS.get_cmdline_user_args(); return not seen and (a.is_empty() or "--intro" in a)
-var part := 0.0                    # how much of the world is built: the red line shows it
-var _shown_part := 0.0
+var part := 0.0                    # how much of the world is built: the eyes and the dawn show it
+var _shown_part := 0.0; var _clock := 0.0; var _blades: Array = []; var _stars: Array = []
 var stage := "card"; var t := 0.0; var deaf := false; var _skip := false; var _still := false
 var _c: Control; var _disc: Control; var _top: Control; var _snd: AudioStreamPlayer; var _snd2: AudioStreamPlayer
 var P: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://logo/parts.json"))
@@ -17,6 +18,9 @@ func _ready() -> void:
 	for q in P.rings: _rings.append(_pts(q))
 	for q in P.lines: _lines.append(_pts(q))
 	_land = _pts(P.land)
+	var g := RandomNumberGenerator.new(); g.seed = 5
+	for k in 210: _blades.append([g.randf_range(-0.02, 1.02), g.randf_range(0.03, 0.10) + 0.09 * pow(g.randf(), 3.0), g.randf_range(-0.5, 0.5), g.randf() * TAU, g.randf_range(0.0016, 0.0036)])
+	for k in 70: _stars.append([g.randf(), pow(g.randf(), 1.4) * 0.62, g.randf_range(0.5, 1.5), g.randf() * TAU])
 	_c = Control.new(); _disc = Control.new(); _top = Control.new()
 	for c: Control in [_c, _disc, _top]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_STOP if c == _c else Control.MOUSE_FILTER_IGNORE; c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; add_child(c)
 	var m := ShaderMaterial.new(); m.shader = preload("res://ui/clip.gdshader"); m.set_shader_parameter("disc", Vector3(P.c[0], P.c[1], P.c[2])); _disc.material = m
@@ -32,14 +36,14 @@ func _play(p: AudioStreamPlayer, nm: String) -> void:
 func go() -> void: part = 1.0; stage = "leave" if not _skip else "slide"; t = 0.0
 func _process(dt: float) -> void:
 	var was := t; t += minf(dt, 0.05)
-	_shown_part = move_toward(_shown_part, part, dt * 1.6)
+	_clock += minf(dt, 0.05); _shown_part = move_toward(_shown_part, part, minf(dt, 0.05) * (0.75 if not _skip else 3.0))
 	match stage:
 		"card":
 			if was < 0.05 and t >= 0.05: _play(_snd, "intro_card")
 			if t >= T_CARD or _skip: t = T_CARD; stage = "wait"; _done.call_deferred()
 		"leave":
 			if _shown_part < 1.0 and not _skip: t = 0.0
-			if t > 1.0: stage = "slide" if _still else "logo"; t = 0.0; if stage == "logo": _play(_snd2, "intro_logo")
+			if t > 1.35: stage = "slide" if _still else "logo"; t = 0.0; if stage == "logo": _play(_snd2, "intro_logo")
 		"logo": if t > T_LOGO: stage = "slide"; t = 0.0
 		"slide": if t > T_SLIDE: stage = "fade"; t = 0.0
 		"fade": if t > T_FADE and not _snd2.playing or t > 9.0: queue_free(); return
@@ -59,28 +63,60 @@ static func ease_out(x: float) -> float: x = clampf(x, 0.0, 1.0); return 1.0 - p
 static func ease_io(x: float) -> float: x = clampf(x, 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
 func _part(a: float, b: float) -> float: return clampf((t - a) / (b - a), 0.0, 1.0)
 func _view() -> Vector2: return _c.get_viewport_rect().size
-# ---------------------------------------------------------------- Gomobi Productions
+# ---------------------------------------------------------------- GoMobi Studio
+## Night over the grass, and as much of the morning as there is land.
+func _draw_night(p: float, out: float) -> void:
+	var v := _view(); var sway := 0.0 if _still else 1.0; var g := smoothstep(0.0, 1.0, p) * out; var y0 := v.y * lerpf(0.98, 0.50, g); var low := v.y * 0.97
+	for q: Array in _stars: var tw := 0.6 + 0.4 * sin(_clock * 1.7 + q[3]) * sway; _c.draw_circle(Vector2(q[0] * v.x, q[1] * v.y), q[2] * v.y / 900.0, Color(1, 0.95, 0.85, 0.5 * tw * (1.0 - 0.85 * p) * smoothstep(0.1, 0.9, _clock) * out))
+	var warm := Color("c4602f", 0.62 * g); var none := Color("c4602f", 0.0)
+	_c.draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(v.x, y0), Vector2(v.x, low), Vector2(0, low)]), PackedColorArray([none, none, warm, warm]))
+	_shine(Vector2(v.x * 0.5, v.y), Vector2(v.x * 0.62, v.y * 0.42 * g), Color("f0a52f", 0.80 * g))
+	var dark := Color("0a0705", out); _c.draw_rect(Rect2(0, v.y * 0.965, v.x, v.y * 0.04), dark)
+	for b: Array in _blades:
+		var x: float = b[0] * v.x; var h: float = b[1] * v.y; var bend: float = (b[2] * 0.42 + sway * 0.09 * sin(_clock * 0.9 + b[3] * 0.4 + b[0] * 5.0)) * h; var w: float = b[4] * v.y; var foot := v.y * 0.972; var mid := Vector2(x + bend * 0.35, foot - h * 0.6); var tip := Vector2(x + bend, foot - h)
+		_c.draw_colored_polygon(PackedVector2Array([Vector2(x - w, foot), mid - Vector2(w * 0.7, 0), tip, mid + Vector2(w * 0.7, 0), Vector2(x + w, foot)]), dark)
 func _draw_card() -> void:
 	var v := _view(); var u := v.y / 900.0; var T := t if stage == "card" else T_CARD; if _still: T = T_CARD
-	var out := 1.0; var lids := 1.0
-	if stage == "leave": lids = 1.0 - smoothstep(0.12, 0.30, t); out = 1.0 - smoothstep(0.30, 0.75, t)
+	var p := smoothstep(0.0, 1.0, _shown_part); var out := 1.0; var lids := 1.0; var flash := 0.0
+	if stage == "leave" and _shown_part >= 1.0: flash = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.30, 0.62, t)); lids = 1.0 - smoothstep(0.62, 0.78, t); out = 1.0 - smoothstep(0.78, 1.25, t)
+	_draw_night(p, out)
+	# sleepy slits at first; they sink shut, look about, and are wide open when the land lies there
+	var c := _clock; var open := smoothstep(0.25, 0.75, T) * lerpf(0.15, 0.74, p); var look := 0.0
+	if not _still and flash <= 0.0 and lids >= 1.0:
+		var beat := fmod(c, 2.6); if c > 1.6: open *= 1.0 - (smoothstep(0.0, 0.10, beat) - smoothstep(0.13, 0.30, beat)) * 0.96
+		open *= 1.0 + 0.07 * sin(c * 1.9) * (1.0 - p); var turn := fmod(c, 5.2); look = (smoothstep(1.0, 1.15, turn) - smoothstep(2.0, 2.15, turn)) - (smoothstep(3.0, 3.15, turn) - smoothstep(4.2, 4.35, turn))
+	open = maxf(open * lids + 0.10 * flash, 0.0); var glow := (0.35 + 0.65 * p + 1.3 * flash) * out * lids
 	var see := func(a: float, b: float) -> float: return smoothstep(a, b, T)
-	var f := Look.font("head"); var sz := int(128 * u); var gap := 30.0 * u; var word := "GOMOBI"; var long := -gap; var base := v.y * 0.5 + 24.0 * u; var cap := sz * 0.68
+	var f := Look.font("head"); var sz := int(128 * u); var gap := 30.0 * u; var word := "GOMOBI"; var long := -gap; var base := v.y * 0.5 + 8.0 * u; var cap := sz * 0.68
 	for ch in word: long += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + gap
-	var x := (v.x - long) * 0.5; var i := 0; var blink := 1.0 - (smoothstep(1.02, 1.10, T) - smoothstep(1.12, 1.24, T)); var open := smoothstep(0.25, 0.75, T) * blink * lids
+	var x := (v.x - long) * 0.5; var i := 0; var ink := Color("8f7f63").lerp(Look.PAPER, clampf(p + flash, 0.0, 1.0))
 	for ch in word:
-		var w := f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var a: float = see.call(1.30 + 0.07 * i, 1.75 + 0.07 * i) * out; var up: float = (1.0 - ease_out((T - 1.30 - 0.07 * i) / 0.5)) * 14.0 * u
-		_c.draw_string(f, Vector2(x, base + (up if ch != "O" else 0.0)), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(Look.PAPER, a))
-		if ch == "O":                                  # a lion's eye: amber, round pupil, and a glow in the dark
-			var at := Vector2(x + w * 0.5, base - cap * 0.5); var rx := sz * 0.128; var ry := sz * 0.172 * open
+		var w := f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var a: float = see.call(1.10 + 0.07 * i, 1.55 + 0.07 * i) * out; var up: float = (1.0 - ease_out((T - 1.10 - 0.07 * i) / 0.5)) * 14.0 * u
+		if ch != "O": _c.draw_string(f, Vector2(x, base + up), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(ink, a))
+		else:                                          # a lion's eye: amber, round pupil, and a glow in the dark
+			var at := Vector2(x + w * 0.5, base - cap * 0.5); var rx := sz * 0.30; var ry := sz * 0.30 * open
 			if ry > 0.5:
-				for k in 6: _c.draw_circle(at, rx * (1.3 + 0.55 * k), Color(Look.OCHRE, 0.030 * open * out * (1.0 - a * 0.7)))
-				_oval(at, Vector2(rx, ry), Color("e0a033", out)); _oval(at, Vector2(rx * 0.82, ry * 0.82), Color("f0bd55", out * 0.55)); _oval(at, Vector2(rx * 0.52, minf(rx * 0.52, ry)), Color(NIGHT, out)); _c.draw_circle(at + Vector2(-rx * 0.28, -rx * 0.42) * Vector2(1, open), rx * 0.13 * open, Color(1, 0.97, 0.88, 0.85 * out))
+				_shine(at, Vector2.ONE * rx * 4.2, Color("e59a2c", 0.30 * glow))
+				var tilt := 0.20 if i < 3 else -0.20; _almond(at, rx * 1.05, ry * 1.08, tilt, Color("6b3a14", out)); _almond(at, rx * 0.96, ry * 0.93, tilt, Color("e0a033").lerp(Color("ffd36b"), 0.5 * flash) * Color(1, 1, 1, out))
+				var r := sz * lerpf(0.135, 0.105, clampf(p + flash, 0.0, 1.0)); var q := at + Vector2(look * rx * 0.26, 0); var cut := minf(r, ry * 0.80)
+				_oval(at + Vector2(look * rx * 0.20, 0), Vector2(minf(sz * 0.20, rx), minf(sz * 0.20, ry * 0.78)), Color(Color("f4c25a"), out * 0.6)); _oval(q, Vector2(r, cut), Color(NIGHT, out))
+				_c.draw_circle(q + Vector2(-r * 0.45, -cut * 0.45), r * 0.26 * clampf(open * 1.4, 0.0, 1.0), Color(1, 0.97, 0.88, 0.9 * out))
+			elif T > 0.3 or lids < 1.0: _c.draw_line(at - Vector2(rx * 0.8, 0), at + Vector2(rx * 0.8, 0), Color("8a5a20", 0.7 * out * smoothstep(0.25, 0.5, T)), 2.0 * u, true)
 		x += w + gap; i += 1
-	var ln := ease_out((T - 1.75) / 0.6) * lerpf(0.10, 1.0, _shown_part) * long * 0.5; var y := base + 40.0 * u
-	if ln > 1.0: _c.draw_line(Vector2(v.x * 0.5 - ln, y), Vector2(v.x * 0.5 + ln, y), Color(Look.EARTH, out), 4.0 * u)
-	var f2 := Look.font("head", int(17 * u)); var s2 := int(34 * u); var tw := f2.get_string_size("PRODUCTIONS", HORIZONTAL_ALIGNMENT_LEFT, -1, s2).x - int(17 * u)
-	_c.draw_string(f2, Vector2((v.x - tw) * 0.5, y + 56.0 * u), "PRODUCTIONS", HORIZONTAL_ALIGNMENT_LEFT, -1, s2, Color(Look.PAPER, 0.8 * see.call(2.0, 2.5) * out))
+	var f2 := Look.font("head", int(26 * u)); var s2 := int(40 * u); var tw := f2.get_string_size("STUDIO", HORIZONTAL_ALIGNMENT_LEFT, -1, s2).x - int(26 * u)
+	_c.draw_string(f2, Vector2((v.x - tw) * 0.5, base + 78.0 * u), "STUDIO", HORIZONTAL_ALIGNMENT_LEFT, -1, s2, Color(ink, 0.85 * see.call(1.75, 2.3) * out))
+## Light that thins out softly from the middle.
+func _shine(at: Vector2, r: Vector2, col: Color) -> void:
+	if _soft == null:
+		var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.27), Color(1, 1, 1, 0.07), Color(1, 1, 1, 0)])
+		_soft = GradientTexture2D.new(); _soft.gradient = g; _soft.width = 256; _soft.height = 256; _soft.fill = GradientTexture2D.FILL_RADIAL; _soft.fill_from = Vector2(0.5, 0.5); _soft.fill_to = Vector2(1.0, 0.5)
+	_c.draw_texture_rect(_soft, Rect2(at - r, r * 2.0), false, col)
+var _soft: GradientTexture2D
+## The shape between two lids, pointed at the corners.
+func _almond(at: Vector2, rx: float, ry: float, tilt: float, col: Color) -> void:
+	var q := PackedVector2Array()
+	for k in 40: var a := TAU * k / 40.0; q.append(at + Vector2(cos(a) * rx, signf(sin(a)) * pow(absf(sin(a)), 1.35) * ry * (0.86 if sin(a) < 0.0 else 1.0)).rotated(tilt))
+	_c.draw_colored_polygon(q, col)
 func _oval(at: Vector2, r: Vector2, col: Color) -> void:
 	var q := PackedVector2Array()
 	for k in 32: q.append(at + Vector2.from_angle(TAU * k / 32.0) * r)

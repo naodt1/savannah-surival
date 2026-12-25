@@ -103,6 +103,7 @@ func _physics_process(dt: float) -> void:
 	for p in list.duplicate(): p.step(dt, d)
 	_grow_old(d)
 	if Engine.get_physics_frames() % 30 == 0: for p in list: if not p.nomads and not p.yours and p.males() == 0: _won(p)      # its last male is dead: whoever killed him has the land
+	if Lion.away: _bodies(Vector2(Herd.eye.global_position.x, Herd.eye.global_position.z) if Herd.eye else here); return      # seen from the drone
 	_bodies(here); _borders(here); _strangers(d, dt, here)
 	# hostile lions close to a cub: it runs
 	if _near and _near.mood in [Pride.ADVANCE, Pride.FIGHT]:

@@ -9,7 +9,7 @@ var _shot: Image
 var film: Film                    # the opening of a new life
 var _auto := 0.0
 var _then := Callable(); var _hold := 0.0
-const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["Mouse, wheel", "look, come closer"]]],
+const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["P", "fly the drone, and back"], ["Mouse, wheel", "look, come closer"]]],
 	["Hunting", [["Tab, right click", "choose an animal"], ["E or click", "pounce, hang on, swipe"], ["hold E", "eat, drink"], ["G", "carry a kill, put it down"], ["R", "roar, warn off rivals"], ["Q", "ask for help hunting"], ["T", "companion waits, follows"], ["Z", "call the family"], ["K", "cubs come along, or hide"]]],
 	["Living", [["B", "stay together, have cubs"], ["M", "map"], ["J", "journal"], ["N", "six months later"], ["V", "night eyes"], ["L", "mark your border"], ["F5", "save now"], ["Esc", "pause"], ["H", "this page"]]]]
 
@@ -116,6 +116,7 @@ func loading() -> void:
 	var t := Look.label("Walking out the land...", "ital", 34); t.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING; r.add_child(t); t.set_anchors_and_offsets_preset(Control.PRESET_CENTER); t.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	if Options.v.motion: t.visible_ratio = 0.0; create_tween().tween_property(t, "visible_ratio", 1.0, 1.3)
 func _still(on: bool) -> void:                                    # the lion waits while the story is told
+	if M.drone: M.drone.land()
 	M.lion.auto = {x = 0.0} if on else {}; M.life.set_physics_process(not on); M.day.frozen = on or M.testing; M.cam.locked = on; M.hud.visible = not on; M.world.lion = M.cam if on else M.lion
 const AT_EASE := 1                # how they rest on the title page: 1 sitting, 2 lying
 var _seated: Array = []

@@ -23,7 +23,7 @@ cat > "$out/Contents/Info.plist" <<P
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>2.0.0</string>
 <key>CFBundleVersion</key><string>2.0.0</string>
-<key>NSHumanReadableCopyright</key><string>Gomobi Productions. Made with Godot Engine (MIT licence).</string>
+<key>NSHumanReadableCopyright</key><string>GoMobi Studio. Made with Godot Engine (MIT licence).</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.simulation-games</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>NSHighResolutionCapable</key><true/>

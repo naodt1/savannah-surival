@@ -38,7 +38,7 @@ func males() -> int: return cards.filter(func(c: Dictionary) -> bool: return c.m
 ## When a strange male fights theirs, the lionesses keep clear and wait to see who wins.
 func aside(c: Dictionary) -> bool: return c.get("out", false) or not c.male and not nomads and land.life.male
 func nearest_foe(p: Vector3) -> Lion:
-	var best: Lion = null; var bd := INF
+	var best: Lion = null; var bd := INF; if Lion.away: return null
 	for l in land.ours(): if l.position.distance_to(p) < bd: bd = l.position.distance_to(p); best = l
 	return best
 ## Males go for the male and for cubs; lionesses mostly for the lioness.

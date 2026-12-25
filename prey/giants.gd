@@ -17,7 +17,7 @@ func _physics_process(dt: float) -> void:
 	if Engine.get_physics_frames() % 6 != get_index() % 6: return
 	var step := 0.1; var by: Giant = null; near = null; gap = INF; var calf := false; var held := false
 	for l in lions:
-		if l.health <= 0.0 or not l.visible: continue
+		if l.health <= 0.0 or not l.visible or Lion.away and l.side == 0: continue
 		var lp := Vector2(l.position.x, l.position.z); if lp.distance_to(centre) > 90.0: continue
 		for m: Giant in members:
 			if not m.alive(): continue
