@@ -273,7 +273,7 @@ func _attend(dt: float) -> void:
 	_gaze = _gaze.lerp(to, 1.0 - exp(-dt * 4.5)); var rest := (to - _gaze) if seen else Vector2.ZERO; _eyes = _eyes.lerp((rest + _glance).clamp(Vector2(-0.5, -0.32), Vector2(0.5, 0.28)), 1.0 - exp(-dt * 28.0)); _next_blink -= dt
 	if _next_blink < 0.0: _next_blink = randf_range(1.6, 5.5); _blink = 1.0
 	if _blink > 0.0: _blink = maxf(_blink - dt / 0.17, 0.0)
-	var lid := sin(PI * minf(_blink * 1.0, 1.0)); lid = maxf(lid, clampf(-_eyes.y * 1.1, 0.0, 0.4)); lid = maxf(lid, _smile * 0.25 * _now[SMILE])
+	var lid := sin(PI * minf(_blink * 1.0, 1.0)); lid = maxf(lid, clampf(0.24 - _eyes.y * 0.8, 0.12, 0.5)); lid = maxf(lid, _smile * 0.25 * _now[SMILE])
 	if absf(lid - (_skin.get("blend_shapes/blink") as float)) > 0.01: _skin.set("blend_shapes/blink", lid)
 	var sm: float = _now[SMILE]; if absf(sm - (_skin.get("blend_shapes/smile") as float)) > 0.02: _skin.set("blend_shapes/smile", sm)
 

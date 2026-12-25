@@ -8,6 +8,7 @@ func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
 	if a.has("voices"): await voices(); get_tree().quit(); return
+	if a.has("people_there"): await people_there(); get_tree().quit(); return
 	if a.has("borders"): await borders(); get_tree().quit(); return
 	M.day.hour = hour; M.day.apply(); M.lion.auto = {x = 0.0}; M.hud.visible = false
 	for nm in a:
@@ -48,3 +49,16 @@ func voices() -> void:
 	Q.spoken = {}; L.pose = 0; L.auto = {x = 0.0, y = -1.0, yaw = atan2(L.position.x - V.centre.x, L.position.z - V.centre.y), sprint = false}
 	for i in 60 * 25: await get_tree().physics_frame
 	print("VOICES walking up: state %d, said %s, yard %d dB" % [V.state, Q.spoken, Q._yard.volume_db])
+
+## Pictures among the people: the dance, the morning, the pasture, the fire.
+func people_there() -> void:
+	var L: Lion = M.lion; var V: Village = M.village; M.hud.visible = false; L.auto = {x = 0.0}; L.visible = false; var out := ProjectSettings.globalize_path("res://build_tools/out/there_")
+	var only := OS.get_cmdline_user_args()
+	for q in [["dance", 17.4], ["morning", 9.8], ["herder", 10.5], ["fire", 19.6], ["guard", 12.0]]:
+		if only.has("one") and not only.has(q[0]): continue
+		M.day.hour = q[1]; M.day.apply(); var at: Vector2 = {dance = V.home.dance, morning = V.home.houses[2].at, herder = V.graze, fire = V.home.fire, guard = V.home.gates[0].inner}[q[0]]; var way := (at - V.centre).normalized(); var from := at + way.rotated(2.0 if q[0] != "herder" else 0.0) * (9.0 if q[0] != "herder" else 16.0)
+		L.global_position = Vector3(from.x, M.world.ground(from.x, from.y) + 0.1, from.y) + Vector3(way.x, 0, way.y) * 130.0; L._safe = L.global_position; C.global_position = Vector3(from.x, M.world.ground(from.x, from.y) + 1.6, from.y); C.look_at(Vector3(at.x, M.world.ground(at.x, at.y) + 1.1, at.y)); C.fov = 50.0; V.forget(); M.herds[-1].forget()
+		for i in 60 * 5: await get_tree().physics_frame
+		if q[0] == "herder": for d in V.folk: if d.herds and d.n.visible: at = d.at; from = at + Vector2(3.0, 3.5); C.global_position = Vector3(from.x, M.world.ground(from.x, from.y) + 1.4, from.y); C.look_at(Vector3(at.x, M.world.ground(at.x, at.y) + 1.0, at.y)); break
+		for i in 20: await get_tree().physics_frame
+		C.force_update_transform(); await get_tree().process_frame; await get_tree().process_frame; RenderingServer.force_draw(false); get_viewport().get_texture().get_image().save_png(out + q[0] + ".png"); print("THERE ", q[0], " visible ", V.folk.filter(func(d: Dictionary) -> bool: return d.n.visible).size(), " state ", V.state)

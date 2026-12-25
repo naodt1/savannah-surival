@@ -78,3 +78,9 @@ func shot_parts() -> void: # what goes wrong: rest pose, no face shapes, no reli
 		if i in [0, 1, 3]: for k in p._skin.mesh.get_blend_shape_count(): p._skin.set_blend_shape_value(k, 0.0)
 		if i == 3: var m := StandardMaterial3D.new(); m.albedo_color = Color(0.5, 0.3, 0.2); p._skin.material_override = m
 	look(Vector3(0, 1.15, 5.0), Vector3(0, 0.95, 0), 44.0); await wait(0.1); await snap("parts"); look(Vector3(0, 1.75, 2.2), Vector3(0, 1.62, 0), 50.0); await wait(0.1); await snap("parts_face"); clear()
+func shot_mouth() -> void: # one face close, with one shape at a time
+	for i in 6:
+		var p := add("moran", 5, Vector3.ZERO, PI + 0.35); await wait(0.4); p.set_physics_process(false)
+		if i > 0: for k in 8: p._skin.set_blend_shape_value(k, 0.0)
+		if i > 1: p._skin.set_blend_shape_value(i - 1, 0.8)
+		var y := p._rest[4].y * p._size + 0.02; look(Vector3(0, y + 0.02, 0.8), Vector3(0, y, 0), 24.0); await wait(0.1); await snap("mouth_%d" % i); clear()

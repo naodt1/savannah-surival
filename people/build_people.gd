@@ -36,7 +36,9 @@ func _signed(x: int) -> int: return x if x < 0x80000000 else x - 0x100000000
 func _shape(a: Array, v: PackedVector3Array, n: PackedVector3Array) -> Array:
 	# the file holds differences; Godot wants the whole shape (differences of normals do not survive its packing)
 	var s := []; s.resize(Mesh.ARRAY_MAX)
-	for i in v.size(): v[i] += a[Mesh.ARRAY_VERTEX][i]; n[i] = (n[i] + a[Mesh.ARRAY_NORMAL][i]).normalized()
+	for i in v.size():
+		var was: Vector3 = a[Mesh.ARRAY_NORMAL][i]; var now := (n[i] + was).normalized(); n[i] = was if v[i].length() < 0.00005 or now.dot(was) < 0.5 else now      # folds like the corners of the mouth keep theirs
+		v[i] += a[Mesh.ARRAY_VERTEX][i]
 	s[Mesh.ARRAY_VERTEX] = v; s[Mesh.ARRAY_NORMAL] = n
 	if a[Mesh.ARRAY_TANGENT] != null: s[Mesh.ARRAY_TANGENT] = a[Mesh.ARRAY_TANGENT]
 	return s
