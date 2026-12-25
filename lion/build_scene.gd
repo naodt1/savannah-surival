@@ -50,7 +50,9 @@ func _add(sk: Skeleton3D, skin: Skin, nm: String, mat: Material, shells: int) ->
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var T := PackedFloat32Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var X := PackedFloat32Array(); var BI := PackedInt32Array(); var BW := PackedFloat32Array(); var IX := PackedInt32Array()
 	for s in shells:
 		V.append_array(v); N.append_array(n); T.append_array(tan); C.append_array(col); U.append_array(uvs); X.append_array(x); BI.append_array(bi); BW.append_array(bw)
-		var l := PackedVector2Array(); l.resize(nv); l.fill(Vector2(float(s + 1) / shells, 0)); U2.append_array(l)
+		var l := PackedVector2Array(); l.resize(nv)
+		for i in nv: l[i] = Vector2(float(s + 1) / shells, v[i].y)
+		U2.append_array(l)
 		var o := ix.duplicate()
 		for k in o.size(): o[k] += s * nv
 		IX.append_array(o)

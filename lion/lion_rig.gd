@@ -147,6 +147,7 @@ func set_age(a: float, is_male: bool) -> void:
 	for i in 2:
 		var m := _hair_mats[i]; m.set_shader_parameter("mane", smoothstep(1.0, 3.0, a) if is_male else 0.0); m.set_shader_parameter("tint", coat * Color(1, 1, 1).lerp(Color(1.10, 1.04, 0.96), 1.0 - smoothstep(0.0, 1.5, a)).lerp(Color(0.70, 0.73, 0.78), old))
 		m.set_shader_parameter("bib", 0.92); m.set_shader_parameter("pale", pale); m.set_shader_parameter("marks", float(genes.marks) * (0.25 if white else 0.6)); m.set_shader_parameter("bulk", float(genes.build) * smoothstep(0.8, 3.2, a) * (1.0 if is_male else 0.8) - 0.35 * smoothstep(11.0, 15.0, a))
+	_hair_mats[2].set_shader_parameter("bulk", _hair_mats[0].get_shader_parameter("bulk"))
 	_hair_mats[1].set_shader_parameter("fur_length", 0.021 * (0.55 + 0.9 * fur + 0.35 * (1.0 - smoothstep(0.0, 1.0, a))))
 	# a young male's mane is short, light and close to the neck; it lengthens, darkens and spreads until he is about six
 	var c := Genes.mane_colours(genes); var late := smoothstep(1.6, 5.0, a); var far := float(genes.get("reach", 0.5)) * smoothstep(2.0, 5.5, a) * lerpf(1.0, 0.7, old)

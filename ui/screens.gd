@@ -147,7 +147,7 @@ func _draw_title(c: Control) -> void:
 var _turn := 0.9; var _hold_turn := 0.0; var _bars: Control
 ## the coat, the mane's outer edge; and the name of a lioness of that type
 ## With "natural only": what grows wild around Nairobi. The numbers are how dark the mane is and how golden the coat.
-const NATURAL := [["Blond", Color("c9ab80"), Color("b08247"), "Sandy", 0.08, 0.15], ["Brown", Color("b3946c"), Color("704a2c"), "Tawny", 0.5, 0.45], ["Black", Color("ba8f55"), Color("1b1618"), "Golden", 0.95, 0.75]]
+const NATURAL := [["Blond", Color("d6bf95"), Color("b99b6c"), "Sandy", 0.08, 0.15], ["Brown", Color("b3946c"), Color("5f4b38"), "Tawny", 0.5, 0.45], ["Black", Color("ba8f55"), Color("1d1915"), "Golden", 0.95, 0.75]]
 static func _pick_type(g: Dictionary, i: int) -> void:
 	if Options.v.natural: g.kind = [Genes.BLACK_MANE, Genes.BLACK_MANE]; g.dark = NATURAL[i][4]; g.gold = NATURAL[i][5]
 	else: g.kind = [i, i]; g.dark = 0.85; g.gold = 0.45

@@ -100,7 +100,7 @@ func _build(i: Intro = null) -> void:
 	var cattle := Cattle.new(); cattle.kind = "cattle"; cattle.count = 16; cattle.home = Savanna.VILLAGE; cattle.spread = 9.0; cattle.world = world; cattle.lion = lion; cattle.day = day; herds.append(cattle); add_child(cattle)      # stays the last herd: saves count on the order
 	var args := OS.get_cmdline_user_args()
 	if not args.has("--shots") and (not args.has("--hunt") or args.has("mate")):
-		var she := Lion.new(); she.position = Vector3(2.4, world.height(2.4, 1.8) + 0.05, 1.8); she.auto = {x = 0.0}; add_child(she); she.set_male(false); she.set_size(0.94); she.voice = 1.16; she.hunt.power = 0.55; she.sneak = 0.87
+		var she := Lion.new(); she.position = Vector3(2.4, world.height(2.4, 1.8) + 0.05, 1.8); she.auto = {x = 0.0}; add_child(she); she.set_male(false); she.set_size(0.88); she.voice = 1.16; she.hunt.power = 0.55; she.sneak = 0.87
 		mate = Mate.new(); mate.me = she; mate.boss = lion; mate.world = world; mate.herds = herds; add_child(mate)
 		if not args.has("--hunt") or args.has("sister"):
 			var two := Lion.new(); two.position = Vector3(-2.4, world.height(-2.4, 2.8) + 0.05, 2.8); two.auto = {x = 0.0}; add_child(two); two.set_male(false); two.voice = 1.2

@@ -110,7 +110,7 @@ func _ready() -> void:
 
 func set_size(s: float) -> void:
 	if absf(s - size) < 0.002: return
-	size = s; pace = lerpf(0.42, 1.0, clampf((s - 0.3) / 0.7, 0.0, 1.0)); rig.scale = Vector3.ONE * s; rig.size = s; var i := 0
+	size = s; pace = lerpf(0.42, 1.0, clampf((s / (1.0 if male else 0.93) - 0.3) / 0.7, 0.0, 1.0)); rig.scale = Vector3.ONE * s; rig.size = s; var i := 0
 	for c in get_children():
 		if c is CollisionShape3D: (c.shape as CapsuleShape3D).height = 1.0 * s; c.shape.radius = 0.24 * s; c.position = Vector3(0, 0.5 * s, [-0.42, 0.34][i] * s); i += 1
 var voice := 1.0          # pitch: a lioness is a little higher

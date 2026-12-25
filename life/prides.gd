@@ -163,7 +163,7 @@ func _give_body(p: Pride) -> void:
 		q += Vector2.from_angle(k * 1.3) * 1.5
 	l.process_mode = Node.PROCESS_MODE_INHERIT; l.visible = true; l.collision_layer = 4; l.add_to_group("lions"); l.global_position = Vector3(q.x, world.ground(q.x, q.y) + 0.1, q.y); l._safe = l.global_position; l.velocity = Vector3.ZERO; l.speed = 0.0; l.heading = randf() * TAU; l.rotation.y = l.heading; l.stamina = 1.0; l.winded = false; l._stagger = 0.0
 	card.genes = Genes.read(card.get("genes")); l.genes = card.genes; if not card.has("scars"): card.scars = Scars.wild(card.age, card.male)
-	l.scars = card.scars; l.rig.show_scars(l.scars); l.set_male(card.male); l.set_size(Life.size_at(card.age, card.male) * Life.frame(l.genes) * (1.0 if card.male else 0.98)); l.rig.set_age(card.age, card.male); l.voice = 0.94 if card.male else 1.16; l.health = card.hp; l.pose = 0; l.rig.lie = 0.0; l.rig.sit = 0.0; l.side = p.id; l.hunt.food = 0.8; l.hunt.water = 0.8; l.rig.reset_pose()
+	l.scars = card.scars; l.rig.show_scars(l.scars); l.set_male(card.male); l.set_size(Life.size_at(card.age, card.male) * Life.frame(l.genes)); l.rig.set_age(card.age, card.male); l.voice = 0.94 if card.male else 1.16; l.health = card.hp; l.pose = 0; l.rig.lie = 0.0; l.rig.sit = 0.0; l.side = p.id; l.hunt.food = 0.8; l.hunt.water = 0.8; l.rig.reset_pose()
 	var r := Rival.new(); r.me = l; r.group = p; r.world = world; r.card = card; r.slot = i; l.mind = r; p.bodies.append(r); add_child(r)
 	for h in herds: h.lions.append(l)
 func _unload(p: Pride) -> void:

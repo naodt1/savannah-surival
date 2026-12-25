@@ -67,10 +67,11 @@ signal chapter(title: String, text: String)     # fades the screen over a jump i
 signal skipped(months: int, changes: Array[String])
 signal died(cause: String, heir: Cub)
 
+## A grown lioness stands about an eighth lower than a male and weighs some 130 kg to his 190.
 static func size_at(a: float, male := true) -> float:
 	var t := [[0.0, 0.30], [0.5, 0.50], [1.0, 0.66], [2.0, 0.86], [3.0, 0.96], [4.5, 1.0]]; var s := 1.0
 	for i in range(1, t.size()): if a <= t[i][0]: s = lerpf(t[i - 1][1], t[i][1], (a - t[i - 1][0]) / (t[i][0] - t[i - 1][0])); break
-	return s * (1.0 if male else lerpf(1.0, 0.94, clampf(a / 3.0, 0.0, 1.0)))
+	return s * (1.0 if male else lerpf(1.0, 0.88, clampf(a / 3.5, 0.0, 1.0)))
 ## Strength and speed through life: still growing at three, best from five to nine, then slowly fading.
 static func vigour_at(a: float) -> float: return lerpf(0.95, 1.0, smoothstep(3.0, 5.0, a)) * lerpf(1.0, 0.62, smoothstep(9.0, 15.0, a))
 func stage() -> String:

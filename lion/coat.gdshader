@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Skin under the fur. CUSTOM0: xyz = rest position, w = mane mask (0..1) or 2 = wet (nose, mouth, teeth).
+// Skin under the fur. CUSTOM0: xyz = rest position, w = mane mask (0..1), 2 = wet (nose, mouth, teeth) or -1 = whiskers.
 #include "res://lion/looks.gdshaderinc"
 #include "res://lion/mane.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
@@ -27,7 +27,7 @@ float muscle(vec3 p, float b) {
 	return min(m, 1.25) * b * (b > 0.0 ? 0.062 : 0.044);
 }
 vec3 bleach(vec3 a) { return mix(a, vec3(1.0, 0.95, 0.86) * dot(a, vec3(0.35, 0.5, 0.15)) * 1.75, pale); }
-void vertex() { rest = CUSTOM0; VERTEX += normalize(NORMAL) * (muscle(rest.xyz, bulk) + (rest.w < 1.5 ? shaped(rest.xyz) : 0.0)); if (skin.y > 0.0 && rest.w < 1.5) VERTEX += rolls(rest.xyz, NORMAL); under = COLOR.rgb; }
+void vertex() { rest = CUSTOM0; if (rest.w > -0.5) VERTEX += normalize(NORMAL) * (muscle(rest.xyz, bulk) + (rest.w < 1.5 ? shaped(rest.xyz) : 0.0)); if (skin.y > 0.0 && rest.w < 1.5) VERTEX += rolls(rest.xyz, NORMAL); under = COLOR.rgb; }
 void fragment() {
 	vec3 cut = scar_n > 0 ? scars(rest.xyz) : vec3(0.0); if (cut.z > 0.5) discard;
 	vec3 a = texture(albedo_tex, UV).rgb;

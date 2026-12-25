@@ -8,6 +8,9 @@ func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
 	if a.has("spears"): await spears(); get_tree().quit(); return
+	if a.has("pair"): await pair(); get_tree().quit(); return
+	if a.has("manes"): await manes(); get_tree().quit(); return
+	if a.has("mane"): await mane(a); get_tree().quit(); return
 	if a.has("shakes"): await shakes(a); get_tree().quit(); return
 	if a.has("furs"): await furs(); get_tree().quit(); return
 	if a.has("water"): await water(a); get_tree().quit(); return
@@ -203,3 +206,31 @@ func shakes(a: PackedStringArray) -> void:
 		if t >= 0 and t % 7 == 0 and t < 126 and not a.has("only"): _beside(Vector3(2.0, 0.75, -2.3), 42.0); RenderingServer.force_draw(false); _snap("shake_%02d" % (t / 7))
 		if t >= 0 and not L.rig.shaking() and last == "": last = "x"; print("SHAKE over after %.2f s, wet left %.2f, speed %.2f" % [(i - began) / 60.0, Ripples.it._wet[L].a, L.speed])
 	print("SHAKE count ", Ripples.it.count, " walking again ", L.speed)
+
+## Close looks at the mane, from three sides and at a gallop.
+func mane(a: PackedStringArray) -> void:
+	var L: Lion = M.lion; if M.hud: M.hud.visible = false
+	M.day.hour = 9.5; M.day.apply(); M.day.frozen = true; _at(Vector2(2, 2)); L.heading = 0.6; L.rotation.y = 0.6; L.auto = {x = 0.0}; await wait(90); var tag := "mane_"
+	var g := L.rig.genes.duplicate(); for k in ["dark", "gold"]: for q in a: if q.begins_with(k + "="): g[k] = float(q.get_slice("=", 1))
+	L.rig.genes = g; L.rig.set_age(6.5, true); await wait(30)
+	for q in [["front", Vector3(0.9, 0.95, -3.0)], ["side", Vector3(2.4, 0.95, -0.9)], ["back", Vector3(1.6, 1.5, 1.7)]]:
+		var p := L.position + L.global_basis * (q[1] as Vector3); C.fov = 34.0; C.global_position = p; C.look_at(L.position + L.global_basis * Vector3(0, 0.82, -0.75)); await wait(3); _snap(tag + q[0])
+	for i in 110: L.auto = {x = -sin(0.6), z = -cos(0.6), sprint = true}; await get_tree().physics_frame
+	var p := L.position + L.global_basis * Vector3(2.6, 0.9, -1.2); C.global_position = p; C.look_at(L.position + L.global_basis * Vector3(0, 0.75, -0.7)); await wait(1); _snap(tag + "run")
+
+## Every type, shade and age of mane, in the sun.
+func manes() -> void:
+	var L: Lion = M.lion; if M.hud: M.hud.visible = false
+	M.day.hour = 9.5; M.day.apply(); M.day.frozen = true; _at(Vector2(2, 2)); var sun: Vector3 = M.day.sun.global_basis.z; var h := atan2(-sun.x, -sun.z) + 0.7; L.heading = h; L.rotation.y = h; L.auto = {x = 0.0}; await wait(90); seed(5)
+	for q in [["1grey", 0, 0.8, 6.0, 0.6], ["2black", 1, 1.0, 7.0, 0.9], ["3brown_wild", 1, 0.5, 6.0, 0.5], ["4blond", 1, 0.05, 6.0, 0.5], ["5white", 2, 0.5, 6.0, 0.6], ["6darkbrown", 3, 0.8, 6.0, 0.7], ["7young", 1, 0.8, 2.6, 0.5], ["8old", 1, 0.9, 13.5, 0.7]]:
+		var g := Genes.wild(q[1]); g.dark = q[2]; g.reach = q[4]; g.fur = 0.6; g.shade = 0.0; L.rig.genes = g; L.rig.set_age(q[3], true); await wait(12)
+		var p := L.position + L.global_basis * Vector3(2.2, 0.95, -2.3); C.fov = 34.0; C.global_position = p; C.look_at(L.position + L.global_basis * Vector3(0, 0.80, -0.70)); await wait(2); _snap("kind_" + q[0])
+
+## A grown male beside a grown lioness, seen from the side at the same distance.
+func pair() -> void:
+	var L: Lion = M.lion; var she: Lion = M.mate.me if "me" in M.mate else M.mate.lion; if M.hud: M.hud.visible = false
+	M.day.hour = 9.5; M.day.apply(); M.day.frozen = true; _at(Vector2(2, 2)); L.heading = -PI / 2; L.rotation.y = -PI / 2; L.auto = {x = 0.0}; await wait(30)
+	L.set_male(true); L.set_size(Life.size_at(6.0, true)); L.rig.set_age(6.0, true); she.set_male(false); she.set_size(Life.size_at(6.0, false)); she.rig.set_age(6.0, false)
+	for i in 60: she.global_position = L.position + Vector3(-2.7, 0.0, 0.0); she.heading = -PI / 2; she.rotation.y = -PI / 2; she.velocity = Vector3.ZERO; she.visible = true; await get_tree().physics_frame
+	print("PAIR male %.2f pace %.2f, lioness %.2f pace %.2f" % [L.size, L.pace, she.size, she.pace])
+	C.fov = 40.0; C.global_position = L.position + Vector3(-1.4, 0.9, 6.0); C.look_at(L.position + Vector3(-1.4, 0.65, 0.0)); await wait(2); _snap("pair")

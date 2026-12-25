@@ -4,7 +4,7 @@ class_name Genes
 enum {GREY, BLACK_MANE, WHITE, BROWN}
 const COAT := [Color(0.93, 0.90, 0.85), Color(1.02, 0.95, 0.85), Color(1.68, 1.64, 1.55), Color(1.0, 0.86, 0.62)]
 const PALE := [0.92, 0.46, 0.94, 0.26]                                              # how far the warm colour is washed out of the coat
-const MANE := [["b5aca0", "8b837a", "675f58"], ["b98a52", "704a2c", "1b1618"], ["f7f0e0", "efe5cf", "e0d2b4"], ["b07c3c", "6f4a24", "35241a"]]      # around the face, between, outer edge
+const MANE := [["b5aca0", "8b837a", "675f58"], ["b8986c", "5f4b38", "1d1915"], ["f7f0e0", "efe5cf", "e0d2b4"], ["a5865c", "594835", "2c241b"]]      # around the face, between, outer edge
 const OWN := ["muzzle", "cheeks", "limbs", "belly", "ears", "head", "height"]      # its own face and body, -1 .. 1
 const FINE := ["spots", "lines", "nose", "eyes"]                                    # 0 .. 1
 ## build -1 lean .. 1 heavy; fur 0 thin .. 1 thick; reach: how far a mane covers shoulders and belly; shade: a touch lighter or darker than others of its type.
@@ -53,7 +53,7 @@ static func mane_colours(g: Dictionary) -> Array[Color]: var out: Array[Color] =
 ## The type in a word. Lionesses and cubs have no mane, so theirs is named by the coat.
 static func coat_word(g: Dictionary, maned := false) -> String: return ["greyish", mane_word(g) if maned else "sandy" if g.gold < 0.33 else "tawny" if g.gold < 0.7 else "golden", "white", "dark brown"][kind(g)]
 static func mane_word(g: Dictionary) -> String: return "blond-maned" if g.dark < 0.3 else "brown-maned" if g.dark < 0.68 else "black-maned"
-const BLOND := ["cfa468", "b08247", "8f6637"]
+const BLOND := ["d6bf95", "b99b6c", "967753"]
 static func _natural(g: Dictionary) -> Array:
 	var out := []
 	for i in 3: out.append("#" + Color(BLOND[i]).lerp(Color(MANE[BLACK_MANE][i]), smoothstep(0.0, 0.9, float(g.dark))).to_html(false))

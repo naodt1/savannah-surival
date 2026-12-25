@@ -6,7 +6,7 @@ uniform float mane_split = 0.42;     // where the dark hair begins
 uniform float reach = 0.5;           // how far over the shoulders and belly it grows, 0..1
 vec3 mane_colour(float zone, float n) {
 	float z = zone + (n - 0.5) * 0.30;
-	return mix(mix(mane_in, mane_mid, smoothstep(0.10, mane_split, z)), mane_out, smoothstep(mane_split - 0.07, mane_split + 0.17, z));
+	return mix(mix(mane_in, mane_mid, smoothstep(0.02, mane_split + 0.04, z)), mane_out, smoothstep(mane_split - 0.18, mane_split + 0.34, z));
 }
 
 // Even white fur gives back only part of the light: without this it glows in a low sun.
