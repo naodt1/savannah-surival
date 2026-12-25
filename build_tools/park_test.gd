@@ -10,6 +10,7 @@ func _ready() -> void:
 	if a.has("spears"): await spears(); get_tree().quit(); return
 	if a.has("pair"): await pair(); get_tree().quit(); return
 	if a.has("land"): await land(a[a.find("land") + 1]); get_tree().quit(); return
+	if a.has("front_page"): await front(); get_tree().quit(); return
 	if a.has("film"): await film(a.has("she")); get_tree().quit(); return
 	if a.has("manes"): await manes(); get_tree().quit(); return
 	if a.has("mane"): await mane(a); get_tree().quit(); return
@@ -239,14 +240,14 @@ func pair() -> void:
 
 ## The opening film from start to end at double speed, a picture every 1.6 seconds. park film [she] rivals
 func film(she: bool) -> void:
-	var U: Screens = M.screens; M.life.his_name = "Zuri" if she else "Jabari"; U._create(); await wait(20); M.life.male = not she; M.life.begin(); U._bring(); U._begin(); var n := 0; var next := 0.0; var all := 0.0; var worst := 0.0; Engine.time_scale = 2.0
+	var U: Screens = M.screens; M.life.his_name = "Zuri" if she else "Jabari"; U._create(); await wait(20); M.life.male = not she; M.life.begin(); U._bring(); U._begin(); var n := 0; var next := 0.0; var all := 0.0; var worst := 0.0; var on_bus := ""; Engine.time_scale = 2.0
 	M.cam.make_current()
 	while U.film:
 		var a := Time.get_ticks_usec(); await get_tree().process_frame; var ms := (Time.get_ticks_usec() - a) / 1000.0; worst = maxf(worst, ms); if ms > 60.0 and U.film: print("SLOW %d ms in %s cut %d t %.1f" % [ms, U.film.scenes[mini(U.film.i, U.film.scenes.size() - 1)].v, U.film._cut, U.film.t])
 		if U.film == null: break
-		all += get_process_delta_time()
+		all += get_process_delta_time(); on_bus = U.film._voice.bus
 		if all >= next: next += 1.6; _snap("film_%s%02d" % ["s" if she else "m", n]); print("FILM %02d %5.1f s scene %s cut %d fov %.0f" % [n, all, U.film.scenes[mini(U.film.i, U.film.scenes.size() - 1)].v, U.film._cut, M.cam.fov]); n += 1
-	Engine.time_scale = 1.0; await wait(40); _snap("film_%s99" % ["s" if she else "m"]); print("FILM done after %.1f s, page '%s', he stands %.1f m from home, longest frame %d ms, music under %.2f" % [all, U.page, M.lion.position.length(), worst, M.music.under if M.music else -1.0])
+	Engine.time_scale = 1.0; await wait(40); _snap("film_%s99" % ["s" if she else "m"]); print("FILM done after %.1f s, page '%s', he stands %.1f m from home, longest frame %d ms, music under %.2f, voice on bus %s" % [all, U.page, M.lion.position.length(), worst, M.music.under if M.music else -1.0, on_bus])
 
 ## The land from a lion's height and close up, always from the same places: park land <name>
 func land(tag: String) -> void:
@@ -269,3 +270,11 @@ func _shrub(from: Vector2) -> Vector2:
 	var best := Vector2.INF
 	for n: Node3D in get_tree().get_nodes_in_group("bush_near"): var q := Vector2(n.position.x, n.position.z); if not best.is_finite() or q.distance_to(from) < best.distance_to(from): best = q
 	return best
+
+## Pictures for the front page: the skyline from the fence, a pride on the plain, the bank of the pool.
+func front() -> void:
+	var L: Lion = M.lion; M.day.frozen = true; M.hud.visible = false; C.make_current()
+	for q in [["skyline", 17.9, Vector2(60, -930), 0.0, Vector3(2.6, 0, 6.2), 1.5, 50.0], ["morning", 7.4, Vector2(-128, 74), 2.4, Vector3(2.4, 0, -4.4), 0.95, 38.0]]:
+		M.day.hour = q[1]; M.day.apply(); var p: Vector2 = q[2]; _at(p); L.heading = q[3]; L.rotation.y = q[3]; L.velocity = Vector3.ZERO; L.auto = {x = 0.0}; L.rig.reset_pose(); M.world.lion = L; await wait(150)
+		var at := L.position + L.global_basis * (q[4] as Vector3); C.fov = q[6]; C.global_position = Vector3(at.x, M.world.ground(at.x, at.z) + float(q[5]), at.z); C.look_at(L.position + Vector3.UP * 1.0 + (L.global_basis * Vector3(0, 0, -9.0) if q[0] == "skyline" else Vector3.ZERO)); await wait(4); _snap("front_" + String(q[0]))
+	print("FRONT done")

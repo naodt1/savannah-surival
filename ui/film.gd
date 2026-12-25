@@ -83,12 +83,13 @@ func _g(p: Vector2, up := 0.0) -> Vector3: return Vector3(p.x, M.world.ground(p.
 
 # ---------------------------------------------------------------- where the camera stands
 ## The best side to see something from: nothing in between, the light on it, and its face rather than its tail. Gives the angle.
-func _side(at: Vector3, out: float, up: float, front: Vector2, tall: float) -> float:
+func _side(at: Vector3, out: float, up: float, front: Vector2, tall: float, drift := 0.12) -> float:
 	var c := Vector2(at.x, at.z); var sun: Vector3 = M.day.sun.global_basis.z; var s := Vector2(sun.x, sun.z).normalized(); var near: Array = (M.world.obstacles as Array).filter(func(o: Vector3) -> bool: return Vector2(o.x, o.y).distance_to(c) < out + 6.0); var best := 0.0; var most := -INF
 	for k in 36:
 		var u := Vector2.from_angle(k * TAU / 36.0); var from := c + u * out; var v := -absf(u.dot(s) - 0.6) - 1.2 * absf(u.dot(front) - 0.45)
 		for o: Vector3 in near:
 			var on := Geometry2D.get_closest_point_to_segment(Vector2(o.x, o.y), c + u * 0.7, from); if on.distance_to(Vector2(o.x, o.y)) < o.z + 0.9: v -= 3.0
+			for w: float in [-drift, 0.0, drift]: if (c + Vector2.from_angle(u.angle() + w) * out * (0.95 - 0.4 * w)).distance_to(Vector2(o.x, o.y)) < o.z + 2.4 + out * 0.06: v -= 5.0      # never through a tree
 		if Ripples.depth(_g(from)) > 0.0: v -= 2.0
 		var eye := M.world.ground(from.x, from.y) + up as float
 		for q in 7: var h := c.lerp(from, q / 7.0); if M.world.ground(h.x, h.y) + 0.25 > lerpf(at.y + tall, eye, q / 7.0): v -= 1.5
@@ -105,7 +106,7 @@ func _herd(kind: String, out: float, up: float, fov: float, drift: float) -> Dic
 	h.wake(); _cast = h.members.duplicate(); _star = hero
 	var tall: float = hero.rig.back_height * hero.scale.x * (1.45 if kind == "giraffe" else 0.62)
 	if kind != "wildebeest" and hero.state == Prey.GRAZE: hero.rig.graze = 0.0; hero._timer = 9.0; hero._goal = hero.p2()      # the one in the picture lifts its head
-	var a := _side(hero.position, out, up, hero.fwd(), tall); var c := hero.p2()
+	var a := _side(hero.position, out, up, hero.fwd(), tall, drift); var c := hero.p2()
 	if kind in ["zebra", "giraffe", "rhino"] and hero.state == Prey.GRAZE: var to := Vector2.from_angle(a + (0.95 if c.x > 0.0 else -0.95)); hero.heading = atan2(-to.x, -to.y); hero.rotation.y = hero.heading; hero.speed = 0.0; hero.rig.reset_pose()
 	var p1 := c + Vector2.from_angle(a - drift) * out; var p2 := c + Vector2.from_angle(a + drift) * out * 0.90
 	return {a = _g(p1, up), b = _g(p2, up), look = func() -> Vector3: return (hero.global_position if is_instance_valid(hero) else Vector3(c.x, 0, c.y)) + Vector3.UP * tall, fov = fov}

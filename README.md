@@ -11,11 +11,14 @@ Made by Gomobi Productions with Godot 4.7. The place is inspired by Nairobi Nati
 ## Versions
 
 ### 2.0, the edge of the city (branch `park`, in the making)
-- **A new land.** A long fence in the north, with Nairobi's skyline behind it that only comes into view when you get close to it; the park with its river, dam, forest and kopjes in the middle, and in the south no fence at all: across the Mbagathi river lie wild plains. The land is four times as large, with about 950 animals.
+- **A narrated opening.** A new life begins like a nature film: the sun comes up over the plains, the animals are introduced one by one, and at last you. It is filmed live among the herds, and is different for a lion and a lioness.
+- **A new land.** A long fence in the north, with Nairobi's skyline behind it that only comes into view when you get close to it; the park with its river, dam, forest and kopjes in the middle, and in the south no fence at all: across the Mbagathi river lie wild plains. The land is four times as large, with 965 animals.
 - **A goal, if you want one.** Start with no family, win a pride, take land after land until the whole park is yours, then the wild country beyond. Your family's story is told at the end, and life goes on.
 - **Allies, sons and daughters.** A lone male may join you. Sons stay to fight beside you, daughters settle on land you hold. Land you neglect loses your scent and slips away, slowly and with a warning.
-- **People.** A Maasai homestead with its cattle in the far south, safari cars on the tracks, visitors who stop to take pictures. They are not prey.
-- **Wild lions in natural colours.** The four types stay yours to choose, and your cubs inherit them.
+- **People.** A Maasai homestead with its cattle in the far south, safari cars on the tracks, visitors who stop to take pictures. They are not prey, but you can chase them: people scream and run, cars speed up or reverse away.
+- **Better land.** Matted straw, crumbly soil, clay that cracks in the dry season, mud with hoof prints by the water, bent grass that carries seed, and bushes with real leaves, silver, green or dried out.
+- **Living water.** It mirrors the land and ripples around you. Fur and mane get wet, and he shakes himself dry on the bank.
+- **Wild lions in natural colours.** The four types stay yours to choose, and your cubs inherit them. Manes are new: soft, in layers, right for every type and age. Lionesses are smaller than males, as in nature.
 - Trains cross the park on their bridge, the sun rises in the east, and the skyline lights up at night.
 - Lives saved in 1.0 stay where they are, but cannot go on in the new land.
 
@@ -23,6 +26,15 @@ Made by Gomobi Productions with Godot 4.7. The place is inspired by Nairobi Nati
 - The first release: hunting with your lionesses, hyenas, elephants, rhinos, leopards and cheetahs, four rival prides, ageing, cubs who inherit your looks, heirs, night eyes, a drawn map and journal, six save slots, music, and apps for Mac and Windows.
 
 ## Pictures
+
+From version 2.0.
+
+| | |
+|---|---|
+| ![Sunrise](pictures/v2_sunrise.jpg) | ![Morning on the plain](pictures/v2_morning.jpg) |
+| ![In the water](pictures/v2_water.jpg) | ![Chasing a safari car](pictures/v2_chase.jpg) |
+| ![Elephants](pictures/v2_elephants.jpg) | ![The city from the fence](pictures/v2_skyline.jpg) |
+| ![The homestead dances](pictures/v2_village_dance.jpg) | ![Round the fire](pictures/v2_village_fire.jpg) |
 
 From version 1.0.
 
@@ -64,7 +76,7 @@ From version 1.0.
 A gamepad works too.
 
 ## A lion's life
-The game opens on the title page and a short introduction (Space skips it). You are Jabari, three years old, at Simba Kopje, far from any fence.
+The game opens on the title page. A new life starts with the narrated opening, about a minute and a half (Space skips it). You are Jabari, three years old, at Simba Kopje, far from any fence.
 - **The paw print** at the lower left is his body. The pad is health; the toes are food, water, breath and how well hidden he is. Eating, drinking and lying down heal wounds.
 - **How long they last** follows real lions: a full belly lasts about 5 days and death from hunger comes after about 14; without water about 4. Cubs last a little over half as long. A day takes about 15 minutes, far less when he lies down. The lioness and cubs can die too; a new lioness joins two days later.
 - **Hyenas hunt lone cubs**: a cub with no grown lion within about 22 m can be chased and killed. Small cubs can only run; big ones may fight a hyena off. The den is safe, and cubs told to hide are hard to find. Rush or roar at hyenas to save a cub; the lioness defends them too.
@@ -99,7 +111,7 @@ Wildebeest outrun the lion over distance. Buffalo are slower but charge, and her
 | Guineafowl | long grass | burst out at your feet and warn nearby herds |
 | Vultures | the sky by day | circle over a kill |
 
-About 950 animals in 111 herds live on the map (`ROSTER` in `main.gd`; new herds only ever go at the end, because saves count on the order). Herds wander, so these places change. Prey sees less far at night. A full day lasts about 18 minutes (`DAY_MINUTES` in `world/daytime.gd`).
+965 animals in 111 herds live on the map (`ROSTER` in `main.gd`; new herds only ever go at the end, because saves count on the order). Herds wander, so these places change. Prey sees less far at night. A full day lasts about 18 minutes (`DAY_MINUTES` in `world/daytime.gd`).
 The game lowers its 3D resolution a little by itself when the computer is busy.
 
 ## Hunting with the lioness
@@ -115,6 +127,7 @@ Look towards a herd and press Q. She circles round it, crouches, and waits. Stal
 - `city/`: the skyline, houses, fence, road and railway in the north. `visitors/`: cars and tourists. `village/`: the homestead, its people and cattle.
 - `lion/hunt.gd`: pounce, grip, throat hold, eating, hunger. `prey/prey.gd`: `KIND` at the top holds each animal's speed, strength and courage. `prey/herd.gd`: herd behaviour. `prey/hyena.gd` and `prey/clan.gd`: hyenas. The herds and their sizes are listed in `main.gd`. `prey/prey_rig.gd`: hoofed-animal animation.
 - `lion/mate.gd`: the lioness's behaviour. Her strength (`power`) and stealth (`sneak`) are set in `main.gd`.
+- `ui/film.gd`: the narrated opening; each scene is cut to the lines in `audio/story/`. `world/tex/`: ground and leaf textures, painted by `build_tools/ground_tex.py`.
 - `build_tools/`: Blender scripts that made the rig and mane, and the scripted tests (add `--audio-driver Dummy` to keep them silent).
 
 ## Credits and licence
@@ -131,7 +144,7 @@ Leopard: "Leopard's Cough Isolated" by drobiumdesign, https://freesound.org/s/34
 Lion's breath: "Lion.wav" by GJ55GB, https://freesound.org/s/488348/, with "dog panting" by PanFlutist, https://freesound.org/s/724909/ (both CC0).
 From Pixabay (Pixabay Content License): "Hyena Laugh 1" and "3", "Deer Snort" (impala) and "Crocodile Hissing" by DRAGON-STUDIO; "Buffalo Call" by u_ckpn52p1rm (buffalo, and higher for the wildebeest); "Walk on dirt 1-3" and "Walk on grass 1, 3" by joentnt; "Footstep Grass Leaf" by freesound_community (paws in grass); "Djembe 3" by Adinkra_Audio; "Pig grunts, snorts, breathing, Hackney City Farm" (warthog), "Birds flapping wings", "Dragging", "Page turn 1" and "Kalimba African" by freesound_community. Cut by `build_tools/cut_web.py`.
 Visitors and guides: people and movements from the Microsoft Rocketbox Avatar Library, copyright Microsoft, MIT licence (`people/tourists/LICENSE.txt`), https://github.com/microsoft/Microsoft-Rocketbox. Made smaller here by `people/build_tourists.gd`, with camera poses added.
-People: the voices, the camera, the car and the sounds of the homestead were made with ElevenLabs. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal and nature sounds are recordings.
+Made with ElevenLabs: the narrator (voice "Magellan"), the voices and screams of people, the camera, the car, the sounds of the homestead with its cow bell, and the splashing, lapping and shaking dry. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal calls are recordings.
 
 ## The Mac app
 `build_tools/make_app.sh <folder>` builds "Savannah Survival.app" (Apple chips) from the installed Godot. The app and the project share the same saves and settings. Command F or F11 switches full screen.
@@ -168,7 +181,7 @@ Eight prides hold the park, and three more the wild land south of the river. The
 
 Land is held by scent. Walk through it, mark or roar there; land you do not visit fades, the compass warns you, and at last strangers settle on it. A grown daughter who settles there keeps it for you. Lone males pass through now and then: be calm near one, press B, and he may stay, fight beside you and share your kills. The strongest prides are hard to beat alone. The logic is in `life/realm.gd` and `life/ally.gd`; `Prides.LANDS` lists the lands.
 
-Silent tests: `-- --hunt rivals [border|pack|duel|roar|raid|cubs|chart]`, `create`, `breed`; `-- --hunt goal rules|company|fight|pics rivals`; `-- --hunt park borders|<places>`.
+Silent tests: `-- --hunt rivals [border|pack|duel|roar|raid|cubs|chart]`, `create`, `breed`; `-- --hunt goal rules|company|fight|pics rivals`; `-- --hunt park borders|<places>`; `-- --hunt park film [she] rivals` for the opening.
 
 ## Roles
 
