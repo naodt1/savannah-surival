@@ -181,8 +181,7 @@ var _round := 0.0
 var _way := 1.0
 func _physics_process(dt: float) -> void:
 	# never lose the lion: fall back to the last good footing
-	var e := Savanna.EDGE + 2.0
-	if absf(global_position.x) > e or absf(global_position.z) > e: global_position = Vector3(clampf(global_position.x, -e + 4.0, e - 4.0), 0, clampf(global_position.z, -e + 4.0, e - 4.0)); global_position.y = hunt.herds()[0].world.ground(global_position.x, global_position.z) + 0.3; velocity = Vector3.ZERO; speed = 0.0; rig.reset_pose()
+	var at2 := Vector2(global_position.x, global_position.z); if not Savanna.inside(at2, -2.5): at2 = Savanna.keep(at2, 2.0); global_position = Vector3(at2.x, hunt.herds()[0].world.ground(at2.x, at2.y) + 0.3, at2.y); velocity = Vector3.ZERO
 	if not global_position.is_finite() or global_position.y < _safe.y - 25.0: global_position = _safe + Vector3.UP * 0.3; velocity = Vector3.ZERO; speed = 0.0; rig.reset_pose()
 	elif is_on_floor(): _safe = global_position
 	_check_lock()

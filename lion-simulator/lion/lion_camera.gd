@@ -12,7 +12,7 @@ var _free := 9.0          # seconds since the player last moved the view
 var locked := false       # test runner drives the camera
 
 func _ready() -> void:
-	near = 0.05; far = 900.0; fov = 58.0; _focus = lion.global_position + Vector3.UP
+	near = 0.05; far = 3400.0; fov = 58.0; _focus = lion.global_position + Vector3.UP
 	process_physics_priority = 10
 
 func aim() -> Vector3: return Basis.from_euler(Vector3(pitch + 0.10, yaw, 0)) * Vector3.FORWARD

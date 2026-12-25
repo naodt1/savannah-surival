@@ -49,6 +49,8 @@ const TABS := [
 	["Living", [["need", "Hunger and thirst", "pick", ["Slow", "As in nature", "Fast"], "As in nature: a full belly lasts five days, water two and a half."],
 		["wounds", "Wounds", "pick", ["Light", "As in nature", "Heavy"], "How much blows and falls hurt you and your companions."],
 		["day", "A day lasts", "pick", ["10 min", "18 min", "30 min", "45 min"], "In real minutes. In a longer day you also age and hunger more slowly."],
+		["cars", "Cars and visitors", "pick", ["None", "Few", "More"], "People come to look at the animals. They keep to the tracks and leave at dusk."],
+		["natural", "Coats to choose", "pick", ["All four types", "Natural only"], "For your own lion, when you begin a new life. Wild lions always look as in nature."],
 		["tips", "Suggestions", "pick", ["Off", "On"], "Hints about what a lion would do. You never have to follow them."],
 		["save", "Save by itself", "pick", ["2 min", "4 min", "10 min", "Never"], "The game also saves when you leave."]]]]
 

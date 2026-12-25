@@ -6,7 +6,7 @@ const DEF := {
 	full = false, sharp = 0, shadows = 2, grass = 1, edges = 1, corners = true, fps = 1, bright = 1.0,
 	mouse = 1.0, stick = 1.0, flip = false, run_once = false, stalk_once = false, follow = true,
 	size = 1, colours = 0, compass = true, mini = true, paws = true, names = true, motion = true, prompts = true, shake = true, wide = 58.0, rate = false,
-	tips = true, need = 1, wounds = 1, day = 1, save = 1}
+	natural = false, cars = 1, tips = true, need = 1, wounds = 1, day = 1, save = 1}
 ## [action, name, its keys: the first can be changed, the others stay as spares]
 const KEYS := [["forward", "Walk forward", [KEY_W, KEY_UP]], ["back", "Walk back", [KEY_S, KEY_DOWN]], ["left", "Walk left", [KEY_A, KEY_LEFT]], ["right", "Walk right", [KEY_D, KEY_RIGHT]], ["sprint", "Run", [KEY_SHIFT]], ["jog", "Trot", [KEY_F]], ["stalk", "Stalk low", [KEY_CTRL, KEY_C]], ["jump", "Leap", [KEY_SPACE]], ["rest", "Sit, lie down", [KEY_X]],
 	["lock", "Choose an animal", [KEY_TAB]], ["attack", "Attack, eat, drink", [KEY_E]], ["carry", "Carry a kill", [KEY_G]], ["roar", "Roar", [KEY_R]], ["ask", "Ask for help", [KEY_Q]], ["stay", "Wait or follow", [KEY_T]], ["family", "Call the family", [KEY_Z]], ["cubs", "Cubs come or hide", [KEY_K]],
@@ -27,7 +27,7 @@ static func read() -> void:
 		_clamp()
 		for a in KEYS: var n: Variant = f.get_value("keys", a[0], 0); if n is int and n > 0: keys[a[0]] = n
 	bind()
-const LIMITS := {all = [0.0, 1.0], nature = [0.0, 1.0], lions = [0.0, 1.0], animals = [0.0, 1.0], steps = [0.0, 1.0], music = [0.0, 1.0], bright = [0.7, 1.4], mouse = [0.2, 3.0], stick = [0.2, 3.0], wide = [48.0, 75.0], sharp = [0, 3], shadows = [0, 3], grass = [0, 2], edges = [0, 2], fps = [0, 1], size = [0, 3], colours = [0, 1], need = [0, 2], wounds = [0, 2], day = [0, 3], save = [0, 3]}
+const LIMITS := {all = [0.0, 1.0], nature = [0.0, 1.0], lions = [0.0, 1.0], animals = [0.0, 1.0], steps = [0.0, 1.0], music = [0.0, 1.0], bright = [0.7, 1.4], mouse = [0.2, 3.0], stick = [0.2, 3.0], wide = [48.0, 75.0], cars = [0, 2], sharp = [0, 3], shadows = [0, 3], grass = [0, 2], edges = [0, 2], fps = [0, 1], size = [0, 3], colours = [0, 1], need = [0, 2], wounds = [0, 2], day = [0, 3], save = [0, 3]}
 static func _clamp() -> void: for k in LIMITS: v[k] = clamp(v[k], LIMITS[k][0], LIMITS[k][1])
 static func write() -> void:
 	dirty = false; var f := ConfigFile.new()

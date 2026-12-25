@@ -6,7 +6,7 @@ var mate: Mate
 var sister: Mate
 var day: Daytime
 var life: Life
-var prides: Prides
+var prides: Prides; var realm: Realm
 var world: Savanna
 var known := {}                   # places found so far
 var _frame: Control; var _tape: Control; var _sun: Control; var _paw: ColorRect; var _toes: Control
@@ -33,6 +33,7 @@ func _ready() -> void:
 	if mate: mate.note.connect(say)
 	if sister: sister.note.connect(say)
 	if life: life.note.connect(say)
+	if realm: realm.note.connect(say)
 	if prides: prides.note.connect(say); prides.ground.connect(announce)
 	lion.hunt.event.connect(say)
 # ---------------------------------------------------------------- a paw over each of the family
@@ -56,6 +57,7 @@ func _draw_family() -> void:
 	var all: Array[Lion] = []; var c := get_viewport().get_camera_3d()
 	for q in [mate, sister]: if q and not q.gone: all.append(q.me)
 	if life: for q in life.cubs: all.append(q.me)
+	if realm: for q in realm.brothers(): all.append(q.me)
 	if not Options.v.paws: all.clear()
 	var ally := all.size(); if prides and prides._near and (prides.hostile() or prides.fight_t > 0.0 or prides._near == prides._inside and not prides._near.yours): for b in prides._near.bodies: if b.me.health > 0.0: all.append(b.me)
 	while _paws.size() < all.size():
@@ -142,6 +144,9 @@ func _draw_tape() -> void:
 	var here := Vector2(lion.position.x, lion.position.z); var pool := Savanna.pool_at(here); var marks := [[Savanna.DEN, "Den", Color("f0c070"), "den"], [Vector2(pool.x, pool.y), "Water", Color("8fcbdc"), "water"]]
 	if mate and not mate.gone: marks.append([Vector2(mate.me.position.x, mate.me.position.z), life.her_name if life else "Companion", Color("f3b48c"), "paw"])
 	if sister and not sister.gone: marks.append([Vector2(sister.me.position.x, sister.me.position.z), life.sis_name, Color("f3b48c"), "paw"])
+	if realm:
+		var lone := realm.stranger(); if lone: marks.append([Vector2(lone.me.position.x, lone.me.position.z), "Young male", Look.OCHRE.lightened(0.3), "rival"])
+		for q: Pride in prides.list: if q.yours and q.scent < 0.35 and here.distance_to(q.centre) > q.radius: marks.append([q.centre, "Old scent", Color("c9b98c"), "leaf"])
 	var foes: Array = prides.shown() if prides else []; var ch: Pride = prides.chance() if prides and foes.is_empty() else null
 	if ch: marks.append([ch.at, ch.name, Color("c39be6"), "paw"])
 	for q in [mate, sister]: if q and q.own and q.mode == Mate.FEAST and q.me.hunt.prey: marks.append([q.me.hunt.prey.p2(), "Fresh meat", Color("ff9a7a"), "food"]); break
@@ -183,12 +188,13 @@ func _draw_mini() -> void:
 		for k in 6: Icons.draw(_dots, nm, q + Vector2.from_angle(TAU * k / 6.0) * 1.6, px, Look.PAPER)
 		Icons.draw(_dots, nm, q, px, col)
 	if prides:                                                          # borders that cross the circle
-		var lands := [[Prides.HOME, Prides.REACH, Look.EARTH]]; for q: Pride in prides.list: if not q.nomads and q.met: lands.append([q.centre, q.radius, Look.EARTH if q.yours else Color("6b3f93")])
+		var lands := [[Prides.HOME, Prides.REACH, Look.EARTH]]; for q: Pride in prides.list: if not q.nomads and q.met: lands.append([q.centre, q.radius, (Look.EARTH if q.scent >= 0.35 else Look.BLOOD) if q.yours else Color("6b3f93")])
 		for q in lands:
 			if absf(here.distance_to(q[0]) - q[1]) > FAR: continue
 			var n := int(TAU * q[1] / 9.0)
 			for i in n: var a: Vector2 = put.call(q[0] + Vector2.from_angle(TAU * i / n) * q[1]); var b: Vector2 = put.call(q[0] + Vector2.from_angle(TAU * (i + 0.55) / n) * q[1]); if a.distance_to(mid) < edge - 2.0 and b.distance_to(mid) < edge - 2.0: _dots.draw_line(a, b, Color(q[2], 0.85), 2.0, true)
 	sign.call("den", Savanna.DEN, 19.0, Look.EARTH)
+	if realm: for q in realm.allies: sign.call("rival", Vector2(q.me.position.x, q.me.position.z), 16.0, Color("7a3b1c") if q.joined else Look.OCHRE.darkened(0.15))
 	for h: Herd in M.herds: for p in h.members: if p.state == Prey.DEAD and p.meat > 0.05 and here.distance_to(p.p2()) < FAR: sign.call("food", p.p2(), 15.0, Look.BLOOD)
 	var foes: Array = prides.shown() if prides else []; var out := 0
 	for q in foes:
@@ -245,6 +251,7 @@ func _process(dt: float) -> void:
 		if bits.size(): does.append("%s: %s" % [(life.her_name if q == mate else life.sis_name) if life else "Companion", ", ".join(bits)])
 	_she.text = "\n".join(does); _she.visible = does.size() > 0
 	var p := h.prompt; if p == "" and life and life.can_court() and lion.lock == null: p = "B   stay with %s" % life.name_of(life.who(life.partner()))
+	elif p == "" and realm and realm.offer(): p = "B   go together"
 	elif p == "" and life and lion.speed < 0.4 and life.together < 0.0 and life.wild_one(): var w := life.wild_one(); p = "B   choose %s, %d years old" % [w.card.name, int(w.card.age)]
 	if p == "" and prides and lion.speed < 5.0 and prides.can_mark(): p = "L   mark the border"
 	if (p == "" or p.begins_with("B ") or p.begins_with("L ")) and prides and prides.hostile(): p = "E   strike     R   roar" if prides.rival_near(lion.position, 9.0) else "R   roar them down     Shift   run away"

@@ -24,7 +24,7 @@ func _process(dt: float) -> void:
 func wet() -> float: var y := fmod(days, Life.DAYS_PER_YEAR) / Life.DAYS_PER_YEAR; return smoothstep(0.10, 0.28, y) * (1.0 - smoothstep(0.68, 0.90, y))
 func apply() -> void:
 	RenderingServer.global_shader_parameter_set("wet", wet())
-	var a := (hour - 6.0) / 12.0 * PI; var az := deg_to_rad(210.0 - (hour - 6.0) * 11.0); var el := sin(a) * deg_to_rad(66.0)
+	var a := (hour - 6.0) / 12.0 * PI; var az := deg_to_rad(90.0 - (hour - 6.0) * 15.0); var el := sin(a) * deg_to_rad(66.0)
 	var d := Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el)); var up := rad_to_deg(el)
 	var day := smoothstep(-5.0, 11.0, up); var dusk := smoothstep(-9.0, 0.0, up) * (1.0 - smoothstep(4.0, 22.0, up)); var maz := az + 0.9; var mel := clampf(-el * 0.9, deg_to_rad(-20.0), deg_to_rad(58.0)); var m := Vector3(sin(maz) * cos(mel), sin(mel), cos(maz) * cos(mel))
 	Savanna.daylight = smoothstep(-6.0, 6.0, up)

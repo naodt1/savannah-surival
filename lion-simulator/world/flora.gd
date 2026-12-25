@@ -5,9 +5,9 @@ var world: Savanna
 var _r := RandomNumberGenerator.new()
 func _mat(n: String) -> ShaderMaterial: return world._shader(n)
 func _free(p: Vector2, gap: float) -> bool:
-	if p.length() < 12.0 or Savanna.pool_dist(p) < 13.0 or world.river(p.x, p.y) < 5.5 or p.distance_to(Savanna.DEN) < 12.0: return false
+	if p.length() < 12.0 or Savanna.pool_dist(p) < 13.0 or world.river(p.x, p.y) < 5.5 or p.distance_to(Savanna.DEN) < 12.0 or not Savanna.inside(p, 8.0) or Savanna.kept_clear(p): return false
 	return world.is_free(p, gap)
-func _spot(gap: float, span := 640.0) -> Vector2:
+func _spot(gap: float, span := 1330.0) -> Vector2:
 	for i in 60:
 		var p := Vector2(_r.randf_range(-span, span), _r.randf_range(-span, span))
 		if _free(p, gap): return p
@@ -22,51 +22,51 @@ func _put(m: Mesh, p: Vector2, s: float, sink := 0.0, far := 0.0, solid := 0.0) 
 ## Called by the land when it is ready for it, in small steps.
 func grow() -> void:
 	_r.seed = 77
-	# baobabs
-	var bao := [_baobab(1), _baobab(2)]
-	for q in [Vector2(-34, 30), Vector2(58, 52), Vector2(-92, -28), Vector2(118, -60), Vector2(-60, 120), Vector2(12, -128), Vector2(150, 95), Vector2(-150, 60), Vector2(-340, 330), Vector2(-318, 318), Vector2(-356, 352), Vector2(-330, 362), Vector2(-372, 322), Vector2(-305, 345), Vector2(-350, 296), Vector2(-388, 350), Vector2(210, 160), Vector2(400, -260), Vector2(-460, -90), Vector2(330, 520), Vector2(-250, -520), Vector2(540, 180), Vector2(120, -540), Vector2(-540, 480)]:
+	# wild figs
+	var bao := [_fig(1), _fig(2)]
+	for q in [Vector2(-34, 30), Vector2(58, 52), Vector2(-92, -28), Vector2(118, -60), Vector2(-60, 120), Vector2(12, -128), Vector2(150, 95), Vector2(-150, 60), Vector2(-340, 330), Vector2(-318, 318), Vector2(-356, 352), Vector2(-330, 362), Vector2(-372, 322), Vector2(-305, 345), Vector2(-350, 296), Vector2(-388, 350), Vector2(210, 160), Vector2(400, -260), Vector2(-460, -90), Vector2(330, 520), Vector2(-250, -520), Vector2(540, 180), Vector2(120, -540), Vector2(-540, 480), Vector2(-700, 420), Vector2(-1020, 330), Vector2(-240, 760), Vector2(420, 860), Vector2(700, 960), Vector2(-760, 1010), Vector2(-300, 1230), Vector2(60, 1270), Vector2(1100, 1000), Vector2(1010, 420), Vector2(-1080, -160), Vector2(620, -720), Vector2(300, -860), Vector2(-480, -930)]:
 		if _free(q, 3.0): var s := _r.randf_range(0.85, 1.25); _put(bao[_r.randi() % 2], q, s, 0.2, 0.0, 1.55 * s)
 	# termite mounds
 	var mounds := [_mound(1), _mound(2), _mound(3)]
-	for i in 260:
+	for i in 700:
 		await world._breathe()
 		var p := _spot(2.5)
 		if p.is_finite(): var s := _r.randf_range(0.6, 1.5); _put(mounds[i % 3], p, s, 0.05, 170.0, 0.62 * s)
 	# dead trees and fallen trunks
 	var dead := [_dead(5), _dead(9)]; var logs := [_log(3), _log(6)]
-	for i in 80:
+	for i in 210:
 		await world._breathe()
 		var p := _spot(4.0)
 		if p.is_finite(): _put(dead[i % 2], p, _r.randf_range(0.8, 1.25), 0.1, 260.0, 0.26)
-	for i in 80:
+	for i in 210:
 		await world._breathe()
 		var p := _spot(4.0)
 		if p.is_finite(): var n := _put(logs[i % 2], p, _r.randf_range(0.8, 1.2), 0.0, 150.0); world.add_obstacle(Vector3(p.x, p.y, 0.9)); n.rotation.x = 0.0
 	# bushes: loose on the plain, thick along the river
 	var bush := [_bush(1), _bush(2), _bush(3)]
-	for i in 950:
+	for i in 2500:
 		await world._breathe()
 		var p := _spot(1.2)
 		if p.is_finite(): _shrub(bush[i % 3], p, _r.randf_range(0.6, 1.5), 110.0)
-	for i in 420:
+	for i in 640:
 		await world._breathe()
-		var z := _r.randf_range(-600, 600); var p := Vector2(world.river_x(z) + _r.randf_range(7.5, 13.0) * (1.0 if _r.randf() < 0.5 else -1.0), z)
+		var z := _r.randf_range(-1040, 620); var p := Vector2(world.river_x(z) + _r.randf_range(7.5, 13.0) * (1.0 if _r.randf() < 0.5 else -1.0), z)
 		if _free(p, 1.0): _shrub(bush[i % 3], p, _r.randf_range(0.9, 1.9), 125.0)
 	await _groves(bush); _reeds(); await world._breathe(); _scrub(); await world._breathe(); await _far_bush()
 ## Clumps, the way they really stand: a few acacias together with bush under them, and thickets around old termite mounds. The Short Grass stays open.
 func _groves(bush: Array) -> void:
 	_r.seed = 4242
-	for g in 210:
+	for g in 520:
 		await world._breathe()
-		var c := _spot(6.0, 620.0); if not c.is_finite() or c.distance_to(Vector2(300, -330)) < 95.0: continue
+		var c := _spot(6.0, 1310.0); if not c.is_finite() or Savanna.plain(c) > 0.5 and _r.randf() < 0.72: continue
 		for i in _r.randi_range(3, 6):
 			var p := c + Vector2.from_angle(_r.randf() * TAU) * _r.randf_range(1.0, 15.0)
 			if _free(p, 4.2) and p.distance_to(Savanna.DEN) > 20.0 and world.river(p.x, p.y) > 9.0: world.plant(p, _r.randi() % 4, _r.randf_range(0.6, 1.4), _r.randf() * TAU)
 		for i in _r.randi_range(4, 8):
 			var p := c + Vector2.from_angle(_r.randf() * TAU) * _r.randf_range(1.0, 13.0); if _free(p, 0.9): _shrub(bush[i % 3], p, _r.randf_range(0.7, 1.9), 115.0)
-	for g in 330:
+	for g in 820:
 		await world._breathe()
-		var c := _spot(3.0, 635.0); if not c.is_finite() or c.distance_to(Vector2(300, -330)) < 95.0: continue
+		var c := _spot(3.0, 1320.0); if not c.is_finite() or Savanna.plain(c) > 0.5 and _r.randf() < 0.72: continue
 		for i in _r.randi_range(4, 9):
 			var p := c + Vector2.from_angle(_r.randf() * TAU) * _r.randf_range(0.5, 6.0); if _free(p, 0.7): _shrub(bush[i % 3], p, _r.randf_range(0.7, 2.1), 115.0)
 ## A bush, and the light version of it that is drawn once it is far away.
@@ -89,9 +89,9 @@ func _scrub() -> void:
 		var d := Vector3(_r.randfn(), absf(_r.randfn()) * 0.8, _r.randfn()).normalized(); var b := Basis.from_euler(Vector3(_r.randf_range(-1.3, 1.3), _r.randf() * TAU, _r.randf_range(-1.3, 1.3))) * _r.randf_range(0.42, 0.62); var col := Color(_r.randf(), clampf(d.y, 0, 1) * 0.8, 0)
 		for w in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: t.set_color(col); t.set_normal((d + Vector3.UP * 0.6).normalized()); t.set_uv(Vector2(w[0], w[1]) * 0.5 + Vector2(0.5, 0.5)); t.add_vertex(d * Vector3(0.75, 0.55, 0.75) + b * Vector3(w[0], 0, w[1]))
 	var s := t.commit(); s.surface_set_material(0, _mat("leaves")); _clump = s; var x := []
-	while x.size() < 3400:
-		var p := Vector2(_r.randf_range(-714, 714), _r.randf_range(-714, 714))
-		if maxf(absf(p.x), absf(p.y)) < 612.0 or world._n2.get_noise_2d(p.x * 0.35, p.y * 0.35) < _r.randf_range(-0.25, 0.25): continue
+	while x.size() < 4200:
+		var p := Vector2(_r.randf_range(-1434, 1434), _r.randf_range(-1434, 1434))
+		if maxf(absf(p.x), absf(p.y)) < 1320.0 or p.y < Savanna.mbagathi_z(p.x) + 20.0 or world._n2.get_noise_2d(p.x * 0.35, p.y * 0.35) < _r.randf_range(-0.25, 0.25): continue
 		x.append(Transform3D(Basis(Vector3.UP, _r.randf() * TAU).scaled(Vector3(_r.randf_range(0.7, 1.8), _r.randf_range(0.7, 1.5), _r.randf_range(0.7, 1.8))), Vector3(p.x, world.height(p.x, p.y) + 0.3, p.y)))
 	world._multi(s, x, self).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -110,14 +110,24 @@ func _bush(sd: int) -> ArrayMesh:
 	for i in 6:
 		var a := TAU * i / 6.0 + _r.randf(); var e := Vector3(cos(a) * _r.randf_range(0.3, 0.8), _r.randf_range(0.55, 1.15), sin(a) * _r.randf_range(0.3, 0.8)); world._tube(w, [Vector3(0, -0.1, 0), e * 0.5 + Vector3(0, 0.1, 0), e], [0.035, 0.024, 0.01]); _leafy(l, e * 0.85, 0.48, 44, 0.12)
 	return _two(w, l)
-func _baobab(sd: int) -> ArrayMesh:
-	_r.seed = sd * 97; var w := _st(); var l := _st(); var H := _r.randf_range(6.2, 7.4)
-	world._tube(w, [Vector3(0, -0.8, 0), Vector3(0, 0.2, 0), Vector3(0.05, H * 0.35, 0), Vector3(0, H * 0.72, 0.05), Vector3(0, H, 0)], [2.0, 1.62, 1.42, 1.36, 0.85])
-	for i in 9:
-		var a := TAU * i / 9.0 + _r.randf_range(-0.3, 0.3); var o := Vector3(cos(a) * 0.7, H * _r.randf_range(0.80, 0.97), sin(a) * 0.7); var R := _r.randf_range(2.0, 3.6); var e := o + Vector3(cos(a) * R, _r.randf_range(0.9, 2.4), sin(a) * R); var m := o.lerp(e, 0.5) + Vector3(0, -0.25, 0); world._tube(w, [o - Vector3(cos(a), 0.3, sin(a)) * 0.5, m, e], [0.50, 0.27, 0.10])
-		for k in 5:
-			var b := a + _r.randf_range(-1.0, 1.0); var t := e + Vector3(cos(b), _r.randf_range(0.2, 0.9), sin(b)) * _r.randf_range(0.7, 1.5); world._tube(w, [m.lerp(e, _r.randf_range(0.6, 1.0)), e.lerp(t, 0.5) + Vector3(0, 0.15, 0), t], [0.10, 0.055, 0.02]); _leafy(l, t, 0.95, 80, 0.0)
-	return _two(w, l, Color(1.55, 1.42, 1.36))
+## A wild fig, the mugumo: several stems grown into one, roots over the ground, and a low, wide, dark crown with roots hanging from it.
+func _fig(sd: int) -> ArrayMesh:
+	_r.seed = sd * 97; var w := _st(); var l := _st(); var H := _r.randf_range(7.0, 8.2); var stems := 5
+	for i in stems:
+		var a := TAU * i / stems + _r.randf_range(-0.3, 0.3); var d := Vector3(cos(a), 0, sin(a)); var top := d * _r.randf_range(1.2, 1.7) + Vector3(0, H * _r.randf_range(0.36, 0.46), 0)
+		world._tube(w, [d * 1.5 - Vector3(0, 0.6, 0), d * 0.95 + Vector3(0, 0.25, 0), d * 0.55 + Vector3(0, H * 0.18, 0), top], [0.72, 0.62, 0.52, 0.34])
+		world._tube(w, [d * 0.8 + Vector3(0, 0.55, 0), d * 1.9 + Vector3(0, 0.16, 0), d.rotated(Vector3.UP, 0.25) * _r.randf_range(2.8, 3.6) - Vector3(0, 0.2, 0)], [0.34, 0.20, 0.07])      # a root that runs out over the ground
+		for k in 3:
+			var b := a + (k - 1) * 0.62 + _r.randf_range(-0.2, 0.2); var o := Vector3(cos(b), 0, sin(b)); var R := _r.randf_range(4.0, 6.4); var e := o * R + Vector3(0, H * _r.randf_range(0.62, 0.86), 0); var m := top.lerp(e, 0.5) + Vector3(0, 0.45, 0)
+			world._tube(w, [top - Vector3(0, 0.2, 0), m, e], [0.27, 0.16, 0.06]); _crown(l, e, 1.75, 120, H); _crown(l, m + Vector3(0, 1.1, 0), 1.7, 90, H)
+			if k == 1 and i % 2 == 0: var g := top.lerp(m, 0.7); world._tube(w, [g, Vector3(g.x, g.y * 0.55, g.z) + o * 0.18 + Vector3(0.05, 0, 0.08), Vector3(g.x, 0.7, g.z) - o * 0.1, Vector3(g.x, -0.3, g.z)], [0.05, 0.035, 0.05, 0.13])      # a hanging root that has reached the earth
+	for i in 8: var a := TAU * i / 8.0; var c := _r.randf_range(0.6, 3.6); _crown(l, Vector3(cos(a) * c, H * _r.randf_range(0.84, 0.98) - c * 0.12, sin(a) * c), 1.9, 120, H)
+	var out := _two(w, l, Color(1.38, 1.27, 1.14)); var green := (out.surface_get_material(1) as ShaderMaterial).duplicate() as ShaderMaterial; green.set_shader_parameter("dark", 0.66); out.surface_set_material(1, green); return out
+func _crown(l: SurfaceTool, at: Vector3, big: float, n: int, H: float) -> void:
+	for k in n:
+		var d := Vector3(_r.randfn(), _r.randfn() * 0.8 + 0.12, _r.randfn()).normalized(); var c := at + d * big * pow(_r.randf(), 0.3) * Vector3(1.0, 0.68, 1.0)
+		var b := Basis.from_euler(Vector3(_r.randf_range(-1.1, 1.1), _r.randf() * TAU, _r.randf_range(-1.1, 1.1))) * _r.randf_range(0.34, 0.54); var col := Color(_r.randf(), clampf((c.y - H * 0.4) / (H * 0.75), 0, 1) * 0.55, 0)
+		for q in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: l.set_color(col); l.set_normal((d + Vector3.UP * 0.7).normalized()); l.set_uv(Vector2(q[0], q[1]) * 0.5 + Vector2(0.5, 0.5)); l.add_vertex(c + b * Vector3(q[0], 0, q[1]))
 func _dead(sd: int) -> ArrayMesh:
 	_r.seed = sd * 13; var w := _st(); var H := _r.randf_range(3.6, 4.8); var f := Vector3(_r.randf_range(-0.4, 0.4), H * 0.45, _r.randf_range(-0.4, 0.4)); world._tube(w, [Vector3(0, -0.5, 0), Vector3(0.05, 0.4, 0), f], [0.32, 0.22, 0.15])
 	for i in 5:

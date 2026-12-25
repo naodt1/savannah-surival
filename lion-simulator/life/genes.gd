@@ -9,12 +9,10 @@ const OWN := ["muzzle", "cheeks", "limbs", "belly", "ears", "head", "height"]   
 const FINE := ["spots", "lines", "nose", "eyes"]                                    # 0 .. 1
 ## build -1 lean .. 1 heavy; fur 0 thin .. 1 thick; reach: how far a mane covers shoulders and belly; shade: a touch lighter or darker than others of its type.
 ## marks -1 pale belly, legs and muzzle .. 1 dark back and dark legs.
-static func plain() -> Dictionary: return {kind = [BLACK_MANE, BLACK_MANE], shade = 0.0, build = 0.0, fur = 0.5, reach = 0.65, marks = 0.0, muzzle = 0.0, cheeks = 0.0, limbs = 0.0, belly = 0.0, ears = 0.0, head = 0.0, height = 0.0, spots = 0.25, lines = 0.3, nose = 0.7, eyes = 0.5, seed = 0.0}
-static func any_kind() -> int: var r := randf(); return BLACK_MANE if r < 0.38 else BROWN if r < 0.70 else GREY if r < 0.87 else WHITE
-## A lion from the wild.
-static func wild(k := -1) -> Dictionary:
-	if k < 0: k = any_kind()
-	var g := {kind = [k, any_kind() if randf() < 0.4 else k], shade = randf_range(-1.0, 1.0), build = clampf(randfn(0.0, 0.45), -1.0, 1.0), fur = clampf(randfn(0.5, 0.25), 0.0, 1.0), reach = clampf(randfn(0.45, 0.25), 0.0, 1.0), marks = randf_range(-1.0, 1.0)}
+static func plain() -> Dictionary: return {dark = 0.85, gold = 0.45, kind = [BLACK_MANE, BLACK_MANE], shade = 0.0, build = 0.0, fur = 0.5, reach = 0.65, marks = 0.0, muzzle = 0.0, cheeks = 0.0, limbs = 0.0, belly = 0.0, ears = 0.0, head = 0.0, height = 0.0, spots = 0.25, lines = 0.3, nose = 0.7, eyes = 0.5, seed = 0.0}
+## A lion from the wild. All of them are of the one natural type here, sandy to golden, with manes from blond to almost black.
+static func wild(k := BLACK_MANE) -> Dictionary:
+	var g := {kind = [k, k], dark = pow(randf(), 0.75), gold = randf(), shade = randf_range(-1.0, 1.0), build = clampf(randfn(0.0, 0.45), -1.0, 1.0), fur = clampf(randfn(0.5, 0.25), 0.0, 1.0), reach = clampf(randfn(0.45, 0.25), 0.0, 1.0), marks = randf_range(-1.0, 1.0)}
 	own(g); return g
 ## Gives it a face of its own.
 static func own(g: Dictionary) -> void:
@@ -24,7 +22,7 @@ static func own(g: Dictionary) -> void:
 ## A cub is of one parent's type, now and then of one that a parent only carried. Everything else lands between the two, usually nearer to one of them.
 static func mix(a: Dictionary, b: Dictionary) -> Dictionary:
 	var g := {}; a = read(a); b = read(b)
-	for k in ["build", "shade", "fur", "reach", "marks"]: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.16 if k in ["build", "marks"] else 0.08), 0.0 if k in ["fur", "reach"] else -1.0, 1.0)
+	for k in ["build", "shade", "fur", "reach", "marks", "dark", "gold"]: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.16 if k in ["build", "marks"] else 0.08), 0.0 if k in ["fur", "reach", "dark", "gold"] else -1.0, 1.0)
 	for k in OWN: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.22), -1.0, 1.0)
 	for k in FINE: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.12), 0.0, 1.0)
 	g.seed = randf() * 90.0
@@ -46,11 +44,20 @@ static func _was(d: Dictionary) -> int:
 	if b: return BLACK_MANE if b == 2 else BROWN
 	return BROWN if float(d.get("tone", 0.33)) > 0.5 else BLACK_MANE
 static func kind(g: Dictionary) -> int: return int(g.kind[0])
-static func tint(g: Dictionary) -> Color: var c: Color = COAT[kind(g)] * (1.0 + 0.06 * float(g.shade)); c.a = 1.0; return c
-static func pale(g: Dictionary) -> float: return PALE[kind(g)]
-static func mane_colours(g: Dictionary) -> Array[Color]: var out: Array[Color] = []; out.assign(MANE[kind(g)].map(func(q: String) -> Color: return Color(q).lightened(maxf(float(g.shade), 0.0) * 0.05).darkened(maxf(-float(g.shade), 0.0) * 0.08))); return out
+static func tint(g: Dictionary) -> Color:
+	var c: Color = COAT[kind(g)] * (1.0 + 0.06 * float(g.shade))
+	if kind(g) == BLACK_MANE: c *= Color(1.04, 1.03, 1.02).lerp(Color(1.03, 0.92, 0.74), float(g.gold))
+	c.a = 1.0; return c
+static func pale(g: Dictionary) -> float: return lerpf(0.62, 0.34, float(g.gold)) if kind(g) == BLACK_MANE else float(PALE[kind(g)])
+static func mane_colours(g: Dictionary) -> Array[Color]: var out: Array[Color] = []; out.assign((_natural(g) if kind(g) == BLACK_MANE else MANE[kind(g)]).map(func(q: String) -> Color: return Color(q).lightened(maxf(float(g.shade), 0.0) * 0.05).darkened(maxf(-float(g.shade), 0.0) * 0.08))); return out
 ## The type in a word. Lionesses and cubs have no mane, so theirs is named by the coat.
-static func coat_word(g: Dictionary, maned := false) -> String: return ["greyish", "black-maned" if maned else "tawny", "white", "dark brown"][kind(g)]
+static func coat_word(g: Dictionary, maned := false) -> String: return ["greyish", mane_word(g) if maned else "sandy" if g.gold < 0.33 else "tawny" if g.gold < 0.7 else "golden", "white", "dark brown"][kind(g)]
+static func mane_word(g: Dictionary) -> String: return "blond-maned" if g.dark < 0.3 else "brown-maned" if g.dark < 0.68 else "black-maned"
+const BLOND := ["cfa468", "b08247", "8f6637"]
+static func _natural(g: Dictionary) -> Array:
+	var out := []
+	for i in 3: out.append("#" + Color(BLOND[i]).lerp(Color(MANE[BLACK_MANE][i]), smoothstep(0.0, 0.9, float(g.dark))).to_html(false))
+	return out
 static func build_word(g: Dictionary) -> String: return "lean" if g.build < -0.33 else "heavy" if g.build > 0.33 else "medium"
 # ---- what it does
 static func speed(g: Dictionary, male := true) -> float: return (1.0 - 0.06 * g.build) * (1.0 if male else 1.04)

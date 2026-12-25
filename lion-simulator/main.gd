@@ -11,6 +11,8 @@ var birds: Birds
 var life: Life
 var music: Music
 var prides: Prides
+var realm: Realm
+var city: City
 var crocs: Array[Crocodile] = []
 
 func _enter_tree() -> void:
@@ -39,9 +41,15 @@ const ROSTER := [["wildebeest", 13, Vector2(-26, -66), 15.0], ["buffalo", 7, Vec
 	["rhino", 2, Vector2(-570, -130), 7.0], ["rhino", 1, Vector2(180, -500), 6.0], ["rhino", 2, Vector2(560, 200), 7.0], ["leopard", 1, Vector2(255, 440), 5.0], ["leopard", 1, Vector2(-385, -215), 5.0], ["leopard", 1, Vector2(455, -125), 5.0], ["leopard", 1, Vector2(15, -260), 5.0],
 	["cheetah", 3, Vector2(320, -300), 7.0], ["cheetah", 2, Vector2(-200, 340), 6.0], ["cheetah", 1, Vector2(560, -400), 5.0],
 	["zebra", 12, Vector2(-190, -40), 14.0], ["wildebeest", 18, Vector2(185, -75), 18.0], ["impala", 14, Vector2(-150, 255), 13.0], ["zebra", 12, Vector2(20, 210), 13.0], ["warthog", 4, Vector2(-150, -190), 4.0], ["impala", 13, Vector2(210, 90), 12.0],
-	["wildebeest", 20, Vector2(560, -230), 19.0], ["impala", 13, Vector2(550, 60), 12.0], ["buffalo", 13, Vector2(-560, 250), 13.0], ["zebra", 13, Vector2(170, -560), 14.0], ["wildebeest", 18, Vector2(-280, -540), 18.0], ["impala", 13, Vector2(-560, -300), 12.0], ["impala", 13, Vector2(340, 560), 12.0], ["warthog", 5, Vector2(-70, 570), 5.0], ["warthog", 4, Vector2(430, -500), 4.0], ["zebra", 11, Vector2(-560, 520), 13.0], ["hyena", 5, Vector2(190, 590), 7.0]]
+	["wildebeest", 20, Vector2(560, -230), 19.0], ["impala", 13, Vector2(550, 60), 12.0], ["buffalo", 13, Vector2(-560, 250), 13.0], ["zebra", 13, Vector2(170, -520), 14.0], ["wildebeest", 18, Vector2(-250, -470), 18.0], ["impala", 13, Vector2(-560, -300), 12.0], ["impala", 13, Vector2(340, 560), 12.0], ["warthog", 5, Vector2(-70, 570), 5.0], ["warthog", 4, Vector2(430, -500), 4.0], ["zebra", 11, Vector2(-560, 460), 13.0], ["hyena", 5, Vector2(190, 560), 7.0],
+	# the north and the forest
+	["wildebeest", 16, Vector2(-300, -820), 16.0], ["zebra", 12, Vector2(150, -900), 13.0], ["buffalo", 12, Vector2(-560, -930), 11.0], ["impala", 14, Vector2(-820, -420), 12.0], ["giraffe", 5, Vector2(-900, -300), 13.0], ["giraffe", 5, Vector2(320, -780), 13.0], ["rhino", 2, Vector2(-640, -520), 7.0], ["rhino", 2, Vector2(-1040, -520), 7.0], ["warthog", 4, Vector2(-480, -760), 4.0], ["impala", 13, Vector2(560, -640), 12.0], ["leopard", 1, Vector2(-960, -740), 5.0], ["leopard", 1, Vector2(-720, -640), 5.0], ["hyena", 5, Vector2(-120, -960), 7.0],
+	# the eastern plain and the far west
+	["zebra", 14, Vector2(770, -330), 15.0], ["wildebeest", 20, Vector2(920, -40), 19.0], ["cheetah", 3, Vector2(880, -170), 7.0], ["hyena", 5, Vector2(1060, 130), 7.0], ["impala", 13, Vector2(1100, 20), 12.0], ["wildebeest", 16, Vector2(720, 260), 16.0], ["zebra", 12, Vector2(830, 430), 13.0], ["giraffe", 5, Vector2(960, 330), 13.0], ["buffalo", 13, Vector2(540, 560), 12.0], ["impala", 13, Vector2(-790, 40), 12.0], ["zebra", 12, Vector2(-930, 200), 13.0], ["wildebeest", 15, Vector2(-1080, 60), 16.0], ["buffalo", 11, Vector2(-1060, 380), 11.0], ["impala", 13, Vector2(-820, 400), 12.0], ["warthog", 4, Vector2(-1010, -120), 4.0], ["leopard", 1, Vector2(420, 640), 5.0],
+	# the open land south of the river
+	["wildebeest", 24, Vector2(60, 980), 21.0], ["wildebeest", 22, Vector2(370, 1180), 20.0], ["wildebeest", 20, Vector2(690, 990), 19.0], ["zebra", 16, Vector2(-60, 1190), 16.0], ["zebra", 14, Vector2(470, 880), 15.0], ["zebra", 14, Vector2(760, 1240), 15.0], ["giraffe", 6, Vector2(250, 830), 14.0], ["giraffe", 5, Vector2(-930, 1130), 13.0], ["impala", 14, Vector2(-210, 850), 12.0], ["impala", 13, Vector2(1010, 910), 12.0], ["elephant", 8, Vector2(600, 1130), 13.0], ["elephant", 5, Vector2(-1090, 830), 11.0], ["cheetah", 2, Vector2(520, 1040), 6.0], ["hyena", 6, Vector2(140, 1260), 8.0], ["hyena", 5, Vector2(1120, 1230), 7.0], ["buffalo", 13, Vector2(1080, 960), 12.0], ["warthog", 5, Vector2(-330, 780), 5.0], ["warthog", 4, Vector2(850, 900), 4.0], ["leopard", 1, Vector2(960, 1150), 5.0]]
 static var CLANS := {hyena = Clan, elephant = Giants, rhino = Giants, leopard = Cats, cheetah = Cats}
-const CELLS := 64                 # the map remembers where he has walked, on a grid
+const CELLS := 128                 # the map remembers where he has walked, on a grid
 var walked := PackedByteArray()
 var map_changed := true
 func _ready() -> void:
@@ -78,9 +86,11 @@ func _build(i: Intro = null) -> void:
 	_sky(); await _step(i, 0.06)
 	world = Savanna.new(); world.gently = not testing; world.rest.connect(func() -> void: _stands(i, minf(_part + 0.03, 0.34))); add_child(world)
 	while not world.built: await get_tree().process_frame
+	if testing: print("LAND %d ms, %d trees, %d things" % [Time.get_ticks_msec(), world.trees.size(), world.obstacles.size()])
 	await _step(i, 0.35)
+	city = City.new(); city.world = world; city.day = day; city.fence = Savanna.FENCE; city.gates.assign(Savanna.GATES); city.rail = Savanna.RAIL; add_child(city); await city.build(); await _step(i, 0.38)
 	lion = Lion.new(); lion.position = Vector3(0, world.height(0, 0) + 0.05, 0); add_child(lion)
-	cam = LionCamera.new(); cam.lion = lion; cam.yaw = 0.6; add_child(cam); lion.cam = cam; world.lion = lion; Lion.grass = world.cover; await _step(i, 0.42)
+	cam = LionCamera.new(); cam.lion = lion; cam.yaw = 0.6; add_child(cam); lion.cam = cam; city.lion = lion; world.lion = lion; Lion.grass = world.cover; await _step(i, 0.42)
 	for h in ROSTER:
 		var herd: Herd = CLANS[h[0]].new() if CLANS.has(h[0]) else Herd.new(); herd.kind = h[0]; herd.count = h[1]; herd.home = h[2]; herd.spread = h[3]; herd.world = world; herd.lion = lion; herds.append(herd)
 		add_child(herd); await _step(i, 0.42 + 0.4 * herds.size() / float(ROSTER.size()))
@@ -93,13 +103,14 @@ func _build(i: Intro = null) -> void:
 			sister = Mate.new(); sister.second = true; sister.me = two; sister.boss = lion; sister.world = world; sister.herds = herds; sister.other = mate; mate.other = sister; add_child(sister)
 	for h in herds: h.lions.append(lion); if mate: h.lions.append(mate.me); if sister: h.lions.append(sister.me)
 	day.lion = lion; birds = Birds.new(); birds.world = world; birds.lions.append(lion); add_child(birds)
-	for a in [[0, 0.4], [0, 2.5], [0, 4.3], [1, 0.9], [1, 2.2], [1, 3.6], [1, 5.2], [3, 1.0], [3, 3.9]]:
+	for a in [[0, 0.4], [0, 2.5], [0, 4.3], [1, 0.9], [1, 2.2], [1, 3.6], [1, 5.2], [3, 1.0], [3, 3.9], [7, 0.8], [7, 2.3], [7, 4.0], [7, 5.4]]:
 		var c := Crocodile.new(); c.world = world; c.pool = a[0]; c.spot = a[1]; c.lions.append(lion); if mate: c.lions.append(mate.me); if sister: c.lions.append(sister.me)
 		add_child(c); crocs.append(c)
 	life = Life.new(); life.lion = lion; life.mate = mate; life.sister = sister; life.day = day; life.world = world; life.herds = herds; add_child(life)
 	prides = Prides.new(); prides.lion = lion; prides.mate = mate; prides.sister = sister; prides.life = life; prides.day = day; prides.world = world; prides.herds = herds; prides.crocs = crocs; life.prides = prides; if mate: mate.prides = prides; if sister: sister.prides = prides
-	if not args.has("--shots") and (not args.has("--hunt") or args.has("rivals")): add_child(prides)
-	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
+	if not args.has("--shots") and (not args.has("--hunt") or args.has("rivals")): add_child(prides); realm = Realm.new(); realm.prides = prides; realm.life = life; realm.lion = lion; realm.world = world; realm.herds = herds; realm.day = day; prides.realm = realm; life.realm = realm; add_child(realm)
+	if testing: print("ANIMALS %d ms, %d of them" % [Time.get_ticks_msec(), herds.reduce(func(n: int, h: Herd) -> int: return n + h.members.size(), 0)])
+	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
 	add_child(preload("res://world/dust.gd").new())
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
 	var veil := CanvasLayer.new(); veil.layer = 0; var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; var vm := ShaderMaterial.new(); vm.shader = load("res://ui/night.gdshader"); vr.material = vm; veil.add_child(vr); add_child(veil); day.veil = vm; day.apply()
@@ -111,7 +122,7 @@ func _build(i: Intro = null) -> void:
 	var tests := OS.get_cmdline_user_args(); day.frozen = testing
 	if day.frozen: AudioServer.set_bus_mute(0, true)      # test runs are silent
 	if tests.has("--shots"): add_child(load(ProjectSettings.globalize_path("res://build_tools/shots.gd")).new())
-	elif tests.has("--hunt"): add_child(load(ProjectSettings.globalize_path("res://build_tools/hunt_test.gd")).new())
+	elif tests.has("--hunt"): add_child(load(ProjectSettings.globalize_path("res://build_tools/%s.gd" % ("park_test" if tests.has("park") else "goal_test" if tests.has("goal") else "hunt_test"))).new())
 	elif tests.has("--perf"): add_child(load(ProjectSettings.globalize_path("res://build_tools/perf.gd")).new())
 
 func _sky() -> void:

@@ -186,7 +186,7 @@ func can_court() -> bool: return together < 0.0 and lion.speed < 0.4 and partner
 func wild_one() -> Rival:
 	if not male or prides == null or not prides.is_inside_tree() or prides._near == null or not prides._near.yours or not (mate and mate.gone or sister and sister.gone): return null
 	var best: Rival = null; var bd := 6.0
-	for b in prides._near.bodies: var d := b.me.position.distance_to(lion.position); if not b.card.male and b.card.age >= 2.8 and b.me.health > 0.0 and d < bd: bd = d; best = b
+	for b in prides._near.bodies: var d := b.me.position.distance_to(lion.position); if not b.card.male and not b.card.get("kin", false) and b.card.age >= 2.8 and b.me.health > 0.0 and d < bd: bd = d; best = b
 	return best
 func _choose(r: Rival) -> Mate:
 	var first := mate != null and mate.gone; var w := mate if first else sister; var at := r.me.global_position; var way := r.me.heading; var c: Dictionary = r.card; var hp := r.me.health; var from := r.group.name; prides.release(r)
@@ -199,6 +199,7 @@ func _choose(r: Rival) -> Mate:
 	return w
 func court(w: Mate = null) -> void:
 	if together >= 0.0: return
+	if w == null and realm and realm.offer(): realm.join(realm.offer()); return
 	if w == null: w = partner()
 	if w == null:
 		var r := wild_one()
@@ -259,7 +260,7 @@ func leap(months: int) -> void:
 		_family(s)
 		if age > span: break                     # his time is up: no skipping past it
 	_seen = day.days; day.hour = 7.2; day.apply(); lion.stamina = 1.0; lion.winded = false; overdue = 0.0
-	if prides and prides.is_inside_tree(): prides.leap(d)
+	if prides and prides.is_inside_tree(): prides.leap(d); if realm: realm.leap(d)
 	apply(); _gather(); leaping = false
 	if age > span: die("age"); return
 	skipped.emit(months, _changes(months, from, told))
@@ -308,7 +309,7 @@ func _comes(k: int, d: float) -> float:
 	var w := with(k); var left := maxf(due(k) - d, 0.0)
 	if left < 0.25 and not w.duty and w.me.hunt.state == Hunt.NONE and not w.court: w.to_den(); note.emit("%s goes to the den to have her cubs" % name_of(k))
 	return left
-var prides: Prides
+var prides: Prides; var realm: Realm
 ## Strange males have the den: she goes with them, as lionesses must, until he wins it back.
 func lose_pride() -> void:
 	expecting = -1.0; sis_exp = -1.0; _apart(); stolen.clear(); if mate and not mate.gone: mate.away(); alone = 0.0; stolen.append(1)
@@ -363,12 +364,17 @@ func _family(d: float) -> void:
 			cubs.erase(c); raised += 1
 			if not c.male and not male and sister and sister.gone and not (prides and prides.taken):      # daughters stay on the land they were born on
 				sis_name = c.called; sis_age = c.age; sis_genes = c.me.genes; sister.me.scars = c.me.scars; sister.revive(c.me.global_position); apply(); tell("%s is grown and stays with the pride." % c.called); note.emit("%s is grown. She stays and hunts with the pride" % c.called)
+			elif c.male and realm and realm.keep_son(c): tell("%s is grown and stays at his father's side." % c.called); note.emit("%s is grown. He stays, and fights beside you" % c.called)
 			elif c.male: tell("%s is grown and must leave, as sons do." % c.called); note.emit("%s is grown. Sons must leave and find their own land" % c.called)
+			elif realm and _settles(c): pass
 			else: tell("%s is grown and settles nearby with her own pride." % c.called); note.emit("%s is grown, and starts a pride of her own nearby" % c.called)
 			c.me.queue_free(); c.queue_free()
 	for k in [1, 2]:
 		var w := with(k); if w == null or w.gone or w.mode != Mate.NURSE or due(k) >= 0.0 or milks(k): continue
 		w.leave_den(); var grown := cubs.any(func(c: Cub) -> bool: return c.dam == k); note.emit("%s leaves the den. %s" % [name_of(k), "Her cubs are big enough to follow you now. They need meat" if grown else "She has no cubs to nurse"])
+func _settles(c: Cub) -> bool:
+	var p := realm.settle(c); if p == null: return false
+	tell("%s is grown and settles on the land of the %s." % [c.called, p.name]); note.emit("%s is grown. She lives on the land of the %s now, and keeps it for you" % [c.called, p.name]); return true
 func _in_den() -> bool: return Vector2(lion.position.x, lion.position.z).distance_to(Savanna.DEN) < 4.5
 func _birth(k: int) -> void:
 	if k == 2: sis_exp = -1.0
@@ -420,15 +426,16 @@ func carry_on(c: Cub) -> void:
 	var wait := maxf(3.0 - c.age, 0.0); var father := his_name; _past.append(father); generation += 1
 	lion.global_position = Vector3(Savanna.DEN.x, Savanna.DEN_FLOOR + 0.1, Savanna.DEN.y) + Vector3(Savanna.DEN_OUT.x, 0, Savanna.DEN_OUT.y) * 5.0; lion.heading = atan2(-Savanna.DEN_OUT.x, -Savanna.DEN_OUT.y); lion.rotation.y = lion.heading; lion.speed = 0.0; lion.velocity = Vector3.ZERO
 	male = c.male; his_name = c.called; genes = c.me.genes; lion.scars = c.me.scars; her_genes = Genes.wild(); age = maxf(c.age, 3.0)
+	var sons := cubs.filter(func(q: Cub) -> bool: return q != c and q.male and q.age > 1.8 and q.me.health > 0.0).map(func(q: Cub) -> Dictionary: return {name = q.called, age = maxf(q.age + wait, 3.0), genes = q.me.genes, scars = q.me.scars, son = true})
 	for q in cubs: q.me.queue_free(); q.queue_free()
 	cubs.clear(); day.advance(wait * DAYS_PER_YEAR); _seen = day.days; expecting = -1.0; sis_exp = -1.0; _apart(); health = 1.0; span = randf_range(13.0, 15.5); over = false
-	if prides: prides.from_dict({}); prides.next = day.days + 2.0
+	if prides: prides.inherit(wait); prides.next = day.days + 2.0; if realm: realm.inherit(wait, sons)
 	lion.held = false; lion.pose = 0; lion.stamina = 1.0; lion.hunt.food = 1.0; lion.hunt.water = 1.0; lion.rig.lie = 0.0
 	var old := her_name; her_name = (DAUGHTERS if male else SONS).filter(func(s: String) -> bool: return s != old and s != his_name).pick_random(); her_age = 3.2
 	stolen.clear()
 	if male:
 		for w in [mate, sister]: if w: w.away()
-		apply(); lion.rig.reset_pose(); tell("%s, son of %s, takes Simba Kopje. He is alone." % [his_name, father]); return
+		apply(); lion.rig.reset_pose(); tell("%s, son of %s, takes Simba Kopje. %s." % [his_name, father, "He is alone" if realm == null or realm.allies.is_empty() else "%s stands by him" % realm.allies[0].called]); return
 	if mate: mate.me.scars = Scars.wild(her_age, not male); mate.court = false; mate.revive(lion.global_position + Vector3(2.0, 0.2, 1.0))
 	if sister and sister.gone: sis_name = _girl(); sis_age = 3.2; sis_genes = Genes.wild(); sister.me.scars = Scars.wild(sis_age, false); sister.revive(lion.global_position + Vector3(-2.0, 0.2, 1.5))
 	apply(); lion.rig.reset_pose(); tell("%s, %s of %s, takes Simba Kopje. %s joins %s." % [his_name, "daughter", father, her_name, him()])

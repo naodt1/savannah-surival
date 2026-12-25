@@ -25,6 +25,7 @@ func mark_here() -> void:
 	if not is_inside_tree() or lion.hunt.state != Hunt.NONE or not lion.is_on_floor(): return
 	if lion.speed > 1.8: note.emit("Slow down to leave your scent"); return
 	var p := Vector2(lion.position.x, lion.position.z); lion.rig.mark = 1.0; lion.pose = 0
+	for q in list: if q.yours and p.distance_to(q.centre) < q.radius: q.scent = 1.0; note.emit("Your scent is fresh on the land of the %s" % q.name); return
 	if not on_border(p): note.emit("Your scent is left. Your border is further %s" % ("out" if p.distance_to(HOME) < REACH else "back")); return
 	var i := stretch(p); marks[i] = 1.0; var n := marks.filter(func(m: float) -> bool: return m > 0.5).size()
 	note.emit("Border marked. Fresh stretches: %d of 8" % n)
@@ -48,14 +49,33 @@ func _ready() -> void:
 	if list.is_empty(): _settle()
 func _park(l: Lion) -> void: l.remove_from_group("lions"); l.visible = false; l.process_mode = Node.PROCESS_MODE_DISABLED; l.collision_layer = 0; l.global_position = Vector3(0, -200, 0); _spare.append(l)
 func _settle() -> void:
-	var looks := [Genes.GREY, Genes.GREY, Genes.GREY, Genes.WHITE, Genes.WHITE, Genes.BROWN, Genes.BROWN, Genes.BROWN, Genes.BROWN, Genes.BROWN, Genes.BLACK_MANE, Genes.BLACK_MANE, Genes.BLACK_MANE, Genes.BLACK_MANE, Genes.BLACK_MANE]; looks.shuffle(); var sons := Life.SONS.duplicate(); sons.shuffle(); var girls := Life.DAUGHTERS.duplicate(); girls.shuffle()      # no two prides look alike
-	for q in [["Ziwa pride", Vector2(330, 60), 205.0, [[true, 6.0], [true, 7.5], [false, 5.0], [false, 8.0], [false, 3.5]]], ["Miombo pride", Vector2(-380, -250), 190.0, [[true, 5.2], [false, 6.0], [false, 4.0]]], ["Kusini pride", Vector2(60, 440), 185.0, [[true, 9.6], [false, 7.0], [false, 5.0], [false, 3.2]]], ["Kaskazi pride", Vector2(120, -470), 175.0, [[true, 4.6], [true, 4.9], [false, 6.5]]]]:
-		var p := Pride.new(); p.land = self; p.id = list.size() + 1; p.name = q[0]; p.centre = q[1]; p.radius = q[2]; p.at = p.centre + Vector2.from_angle(randf() * TAU) * 50.0; p.goal = p.at
-		for c in q[3]: p.cards.append({male = c[0], age = c[1], hp = 1.0, genes = Genes.wild(looks.pop_back()), name = (sons if c[0] else girls).pop_back()})
+	var sons := Life.SONS.duplicate(); sons.shuffle(); var girls := Life.DAUGHTERS.duplicate(); girls.shuffle(); var n := 0
+	for q in LANDS:
+		var p := Pride.new(); n += 1; p.land = self; p.id = n; p.rank = q[4]; p.park = n <= PARK; p.name = q[0]; p.centre = q[1]; p.radius = q[2]; p.at = p.centre + Vector2.from_angle(randf() * TAU) * 50.0; p.goal = p.at
+		for c in q[3]:
+			var g := Genes.wild(); if c[0]: g.dark = clampf(g.dark * 0.6 + 0.12 * p.rank, 0.0, 1.0); g.build = clampf(g.build * 0.6 + 0.12 * (p.rank - 2), -1.0, 1.0)      # the strongest have the darkest manes
+			if (sons if c[0] else girls).is_empty(): (sons if c[0] else girls).append_array(Life.SONS if c[0] else Life.DAUGHTERS)
+			p.cards.append({male = c[0], age = c[1], hp = 1.0, genes = g, name = (sons if c[0] else girls).pop_back()})
 		list.append(p)
+## Every pride: name, middle of its land, how far it reaches, [male, age] of each lion, and how hard it is to beat. First those of the park, then the wild ones.
+const PARK := 8
+const LANDS := [
+	["Kusini pride", Vector2(60, 430), 185.0, [[true, 9.6], [false, 7.0], [false, 5.0], [false, 3.2]], 1],                              # one old male
+	["Magharibi pride", Vector2(-640, 170), 205.0, [[true, 5.2], [false, 6.0], [false, 4.0]], 2],                                     # the west: one in his prime
+	["Croton pride", Vector2(-400, -270), 180.0, [[true, 3.3], [true, 3.5], [false, 5.5], [false, 3.4]], 2],                           # two young brothers in thick bush
+	["Ziwa pride", Vector2(330, 60), 205.0, [[true, 6.0], [true, 7.5], [false, 5.0], [false, 8.0], [false, 3.5]], 3],                  # the great dam
+	["Jiji pride", Vector2(80, -760), 235.0, [[true, 5.4], [true, 6.2], [false, 4.4], [false, 6.5], [false, 3.3]], 3],                 # along the city fence
+	["Msitu pride", Vector2(-870, -620), 250.0, [[true, 7.0], [true, 6.4], [false, 6.0], [false, 4.5], [false, 3.6]], 4],              # the forest
+	["Tambarare pride", Vector2(870, -190), 245.0, [[true, 4.8], [true, 5.0], [true, 5.3], [false, 5.0], [false, 4.0]], 4],            # the open plain
+	["Mbagathi brothers", Vector2(650, 510), 215.0, [[true, 6.0], [true, 6.2], [true, 6.5], [false, 5.0], [false, 6.0]], 5],           # three great males by the river
+	["Kitengela pride", Vector2(190, 1050), 245.0, [[true, 6.2], [true, 5.8], [true, 7.0], [false, 5.0], [false, 4.2]], 5],
+	["Olosho pride", Vector2(-930, 940), 240.0, [[true, 7.4], [true, 5.6], [false, 6.0], [false, 4.4], [false, 3.4]], 5],               # neighbours of the village
+	["Athi pride", Vector2(900, 1100), 250.0, [[true, 6.0], [true, 6.4], [true, 6.6], [false, 5.4], [false, 4.0]], 6]]
+var realm: Realm
 func ours() -> Array[Lion]:
 	var a: Array[Lion] = []; if life == null or not life.over: a.append(lion)
 	for m in [mate, sister]: if m and not m.gone and m.me.health > 0.0: a.append(m.me)
+	if realm: for q in realm.brothers(): a.append(q.me)
 	return a
 func cub_bodies() -> Array[Lion]:
 	var a: Array[Lion] = []; for c in life.cubs: if c.me.health > 0.0: a.append(c.me)
@@ -116,7 +136,7 @@ func chance() -> Pride:
 	if life == null or not life.male or life.here(1) or life.here(2): return null
 	var here := Vector2(lion.position.x, lion.position.z); var best: Pride = null; var bd := INF
 	for p in list:
-		if p.nomads or not p.cards.any(func(c: Dictionary) -> bool: return not c.male): continue
+		if p.nomads or not p.park or not p.cards.any(func(c: Dictionary) -> bool: return not c.male and not c.get("kin", false)): continue
 		var d := p.at.distance_to(here) + 260.0 * maxf(p.males() - 1, 0.0); if d < bd: bd = d; best = p
 	return best
 ## A new life as a male begins in sight of one: three lionesses, and a worn old male who cannot hold them much longer.
@@ -159,10 +179,10 @@ func release(r: Rival) -> void:
 	var p := r.group; p.cards = p.cards.filter(func(c: Dictionary) -> bool: return not is_same(c, r.card)); p.bodies.erase(r); r.me.mind = null; for h in herds: h.lions.erase(r.me)
 	_park(r.me); r.queue_free()
 func _won(p: Pride) -> void:
-	p.yours = true; p.cowed = 0.0; p._turn_to(Pride.CALM); p.goal = p.at; p.moving = false; fight_t = 0.0; for b in p.bodies: if b.card.male: b.card.out = true
+	p.yours = true; p.scent = 1.0; p.shaken = false; p.cowed = 0.0; p._turn_to(Pride.CALM); p.goal = p.at; p.moving = false; fight_t = 0.0; for b in p.bodies: if b.card.male: b.card.out = true
 	p.cards = p.cards.filter(func(c: Dictionary) -> bool: return not c.male or p.bodies.any(func(b: Rival) -> bool: return is_same(b.card, c)))
 	if life.male and p.cards.any(func(c: Dictionary) -> bool: return not c.male): get_tree().create_timer(4.0, false).timeout.connect(func() -> void: note.emit("Its lionesses are watching you. Walk up to one and press B to choose her"))
-	life.tell("%s takes the land of the %s." % [life.his_name, p.name]); note.emit("The %s's land is yours now" % p.name)
+	life.tell("%s takes the land of the %s." % [life.his_name, p.name]); note.emit("The land of the %s is yours. %s" % [p.name, "%d of %d in the park" % [realm.held(), realm.total()] if realm and p.park else "Out here there is no fence"])
 
 # ---------------------------------------------------------------- what you see and hear of it
 ## While you stand on another pride's land: every lion of it, where it is now, males first. Empty anywhere else.
@@ -184,7 +204,7 @@ func _borders(here: Vector2) -> void:
 		var m := now.males(); var f := now.cards.filter(func(c: Dictionary) -> bool: return not c.male and c.hp > 0.0).size(); var who := []
 		if m: who.append("%d male%s" % [m, "" if m == 1 else "s"])
 		if f: who.append("%d lioness%s" % [f, "" if f == 1 else "es"])
-		ground.emit(now.name, "%s. The violet marks show where they are" % " and ".join(who))
+		ground.emit(now.name, "%s. %s" % [" and ".join(who), realm.odds(now) if realm else "The violet marks show where they are"])
 func meet(p: Pride) -> void:
 	var m := p.males(); var f := p.cards.filter(func(c: Dictionary) -> bool: return not c.male and c.hp > 0.0).size(); note.emit("%s! %s" % ["Strange males" if p.nomads else "The " + p.name, "They have seen you. Roar (R), fight (E), or leave" if p.cowed <= 0.0 else "They remember you, and give way"])
 	if life.story.is_empty() or not life.story[-1].contains(p.name): life.tell("Met %s: %d male%s, %d lioness%s." % ["strange males" if p.nomads else "the " + p.name, m, "" if m == 1 else "s", f, "" if f == 1 else "es"])
@@ -192,6 +212,7 @@ func fighting(_p: Pride) -> void: fight_t = 8.0; note.emit("They attack!")
 func let_go(p: Pride) -> void: if not p.nomads: note.emit("The %s let you go" % p.name)
 func beaten(p: Pride) -> void:
 	var weak := p.might() * 1.25 < our_might(lion.position)
+	if not life.male and not p.nomads and not p.shaken and Vector2(lion.position.x, lion.position.z).distance_to(p.centre) < p.radius: p.shaken = true; life.tell("%s drives back the %s. A grown daughter could settle there." % [life.his_name, p.name])
 	fresh(0.25); note.emit("They give way" if p.bodies.size() else "The strangers fall silent and turn away")
 	life.tell("%s drives off %s." % [life.his_name, "strange males" if p.nomads else "the " + p.name])
 	if p.bodies.is_empty() and p.nomads: driven_off(p)
@@ -207,6 +228,7 @@ func driven_off(p: Pride) -> void:
 	if taken: taken = false; life.lioness_back()
 func roar_from(l: Lion) -> void:
 	if l.side != 0 or l.cub: return
+	for q in list: if q.yours and Vector2(l.position.x, l.position.z).distance_to(q.centre) < q.radius: q.scent = minf(q.scent + (0.35 if l == lion else 0.12), 1.0)
 	if l == lion and at_home(Vector2(l.position.x, l.position.z)): fresh(0.08)
 	elif l.male and at_home(Vector2(l.position.x, l.position.z)): fresh(0.03)
 	var helped := false; for m in [mate, sister]: if m and not m.gone and m.me.position.distance_to(lion.position) < 60.0: helped = true
@@ -262,6 +284,11 @@ func is_gone(l: Lion) -> bool:
 	for m in [mate, sister]: if m and m.gone and m.me == l: return true
 	return false
 func called(l: Lion) -> String: return life.his_name if l == lion else l.get_meta("called", life.her_name)
+## The next generation: what the father held is still held, at first.
+func inherit(years: float) -> void:
+	if _near: _unload(_near); _near = null
+	_inside = null; _seen = day.days; bearing_t = 0.0; fight_t = 0.0; taken = false; marks.fill(0.6); list = list.filter(func(p: Pride) -> bool: return not p.nomads); _grow_old(years * Life.DAYS_PER_YEAR)
+	for p in list: p._turn_to(Pride.CALM); p.cowed = 0.0
 func to_dict() -> Dictionary: return {marks = marks, next = next, taken = taken, list = list.map(func(p: Pride) -> Dictionary: return p.to_dict())}
 func from_dict(d: Dictionary) -> void:
 	for p in list: if p.bodies.size(): _unload(p)

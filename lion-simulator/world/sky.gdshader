@@ -5,6 +5,7 @@ uniform vec3 moon_dir = vec3(0.0,-1.0,0.0);
 uniform float day = 1.0;      // 0 night .. 1 day
 uniform float dusk = 0.0;     // 1 when the sun is on the horizon
 uniform float cloud = 0.45;
+uniform vec4 town = vec4(0.0,-1.0,0.3,0.0);      // where the town lies, how wide it seems, how bright its lamps are; set by City
 float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float h3(vec3 p){ p=fract(p*vec3(0.1031,0.1030,0.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
@@ -37,13 +38,15 @@ void sky(){
 			}
 			float md=dot(d,moon_dir); float disc=smoothstep(0.99955,0.99965,md); c+=(vec3(0.95,0.93,0.85)*disc*(0.75+0.35*fbm(d.xy*60.0))+vec3(0.20,0.24,0.32)*pow(max(md,0.0),260.0)*0.35)*(1.0-day*0.85);
 			float sd=dot(d,sun_dir); c+=vec3(1.0,0.86,0.62)*smoothstep(0.99955,0.9998,sd)*7.0*step(0.0,d.y+0.03);
-			// a snow-capped volcano beyond the hills
-			float az=atan(d.x,-d.z)-0.55; az=az-6.28318*floor(az/6.28318+0.5); float ht=d.y/max(length(d.xz),0.01); float x=abs(az);
-			float ridge=0.245*exp(-pow(x*2.15,1.45))+0.020*(vn(vec2(az*22.0,1.0))-0.5)*smoothstep(0.02,0.15,x)+0.006*vn(vec2(az*80.0,4.0)); ridge=min(ridge,0.212+0.006*vn(vec2(az*40.0,2.0))); float far=0.115+0.030*vn(vec2(az*5.0,7.0))+0.012*vn(vec2(az*19.0,3.0));
-			vec3 haze=air(normalize(vec3(d.x,0.05,d.z)));
-			if(ht<ridge){ float sn=smoothstep(0.158,0.182,ht+0.030*(vn(vec2(az*55.0,ht*60.0))-0.5)+0.012*(vn(vec2(az*150.0,ht*30.0))-0.5)); float sh=clamp(0.6+0.6*sign(sun_dir.x*cos(0.55)+sun_dir.z*sin(0.55))*sign(az)*smoothstep(0.0,0.10,x),0.2,1.1); vec3 lt=mix(vec3(0.03,0.04,0.07),vec3(0.85,0.86,0.90),day)+vec3(0.8,0.30,0.18)*dusk*0.5; vec3 rock=lt*vec3(0.24,0.25,0.31)*sh; vec3 snow=lt*sh*0.95; c=mix(mix(rock,snow,sn),haze,mix(0.94,0.34,smoothstep(0.10,0.20,ht))); }
+			// the lights of the town against the haze above it
+			float turn=acos(clamp(dot(normalize(d.xz+0.0001),town.xy),-1.0,1.0))/max(town.z,0.05); float glow=town.w*(exp(-turn*turn*0.9)*exp(-max(d.y,0.0)*13.0)+0.40*exp(-turn*turn*0.16)*exp(-max(d.y,0.0)*5.0)); vec3 lamp=vec3(0.150,0.074,0.032)*glow; c+=lamp;
+			// Kilimanjaro on a clear day, two hundred kilometres to the south-south-east: only its top stands out of the haze, with the broken crag of Mawenzi to its left
+			float az=atan(d.x,-d.z)-2.88; az=az-6.28318*floor(az/6.28318+0.5); float ht=d.y/max(length(d.xz),0.01); float x=abs(az);
+			float ridge=min(0.056*exp(-pow(x*6.4,1.55)),0.0475+0.0012*vn(vec2(az*90.0,2.0))); ridge=max(ridge,0.034*exp(-pow(abs(az+0.150)*17.0,1.3))+0.0022*vn(vec2(az*260.0,4.0))*smoothstep(0.07,0.02,abs(az+0.150))); ridge+=0.0008*vn(vec2(az*140.0,1.0)); float far=0.004+0.004*vn(vec2(az*7.0,7.0));
+			vec3 haze=air(normalize(vec3(d.x,0.02,d.z)));
+			if(ht<ridge&&x<0.9){ float sn=smoothstep(0.0375,0.0425,ht+0.006*(vn(vec2(az*150.0,ht*300.0))-0.5)+0.005*(vn(vec2(az*420.0,ht*160.0))-0.5))*smoothstep(0.10,0.07,x); float sh=clamp(0.75+0.35*sign(sun_dir.x*cos(2.88)+sun_dir.z*sin(2.88))*clamp(az*14.0,-1.0,1.0),0.3,1.1); vec3 lt=mix(vec3(0.03,0.04,0.07),vec3(0.80,0.83,0.90),day)+vec3(0.8,0.30,0.18)*dusk*0.5; c=mix(c,mix(mix(lt*vec3(0.30,0.36,0.48)*sh,lt*sh*1.05,sn),haze,0.45),smoothstep(0.006,0.034,ht)*0.75); }
 			if(ht<far) c=haze*vec3(0.90,0.92,0.96);
-			vec4 cl=HALF_RES_COLOR; c=mix(c,cl.rgb,cl.a*smoothstep(far,far+0.09,ht));
+			vec4 cl=HALF_RES_COLOR; c=mix(c,cl.rgb+lamp*0.8,cl.a*smoothstep(far,far+0.09,ht));
 		} else { c=mix(c,mix(vec3(0.02),vec3(0.66,0.68,0.72),day),0.22); }
 		COLOR=c;
 	}

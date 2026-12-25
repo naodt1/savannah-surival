@@ -47,6 +47,7 @@ func _ready() -> void:
 	add_to_group("herds"); centre = home; anchor = home; room = {elephant = 2.3, rhino = 1.9, giraffe = 1.7}.get(kind, 1.0)
 	for i in 40: if Savanna.pool_dist(home) < 24.0 + spread: home += Vector2.from_angle(i * 0.9) * (4.0 + i)
 	centre = home; anchor = home
+	home = Savanna.keep(home, 90.0); centre = home; anchor = home
 	for i in count: _spawn(home + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * spread)
 func _spawn(at: Vector2) -> void:
 	var p := _make(); p.kind = kind; p.herd = self; at = unblock(null, at); p.position = Vector3(at.x, world.ground(at.x, at.y), at.y); add_child(p); members.append(p)
@@ -91,7 +92,7 @@ func _physics_process(dt: float) -> void:
 	if alive() < count:
 		_respawn += dt
 		if _respawn > 75.0:
-			_respawn = 0.0; var away := (centre - Vector2(lion.position.x, lion.position.z)).normalized(); var at := (centre + away * 35.0).clamp(Vector2.ONE * -600.0, Vector2.ONE * 600.0)
+			_respawn = 0.0; var away := (centre - Vector2(lion.position.x, lion.position.z)).normalized(); var at := Savanna.keep(centre + away * 35.0, 60.0)
 			if at.distance_to(Vector2(lion.position.x, lion.position.z)) > 70.0: _spawn(at)
 ## One startled animal sets off the rest, nearest first.
 func alarm(from: Prey, lag := 0.05) -> void:
@@ -125,8 +126,7 @@ func steer(m: Prey, want: Vector2) -> Vector2:
 		if l < clear: s -= (side / maxf(l, 0.05)) * (1.0 - l / clear) * 1.8 * (1.3 - a / look)
 	var w0 := Savanna.pool_at(p); var q := (p - Vector2(w0.x, w0.y)) / w0.w
 	if q.length() < 17.0: s += q.normalized() * (17.0 - q.length()) * 0.30
-	var o2 := maxf(absf(p.x), absf(p.y)) - (Savanna.EDGE - 80.0)
-	if o2 > 0.0: s -= (Vector2(signf(p.x), 0) if absf(p.x) > absf(p.y) else Vector2(0, signf(p.y))) * o2 * 0.08
+	if p.length_squared() > 90000.0: var o2 := p.length() - Savanna.reach(p) + 70.0; if o2 > 0.0: s -= p.normalized() * o2 * 0.08
 	return s
 func unblock(m: Prey, p: Vector2) -> Vector2:
 	for o: Vector3 in world.near(p):

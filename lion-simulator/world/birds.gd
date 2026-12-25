@@ -11,8 +11,8 @@ var _t := 0.0
 var _snd: AudioStreamPlayer3D
 func _ready() -> void:
 	var gm: Mesh = load("res://world/guineafowl.res"); var r := RandomNumberGenerator.new(); r.seed = 8
-	for i in 44:
-		var p := Vector2(r.randf_range(-560, 560), r.randf_range(-560, 560)); if i < 7: p *= 0.2
+	for i in 130:
+		var p := Vector2(r.randf_range(-1200, 1200), r.randf_range(-1000, 1280)); if i < 7: p *= 0.12
 		if p.length() < 16.0 or Savanna.pool_dist(p) < 15.0: p += Vector2(35, 35)
 		_flocks.append({at = p, wait = 0.0})
 	for i in 14: var n := MeshInstance3D.new(); n.mesh = gm; n.visible = false; n.extra_cull_margin = 1.0; add_child(n); n.set_instance_shader_parameter("beat", r.randf_range(0.0, 6.0)); _air.append({n = n, v = Vector3.ZERO, t = -1.0, f = 0})

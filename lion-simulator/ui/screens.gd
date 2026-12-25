@@ -140,12 +140,17 @@ func _draw_title(c: Control) -> void:
 	edge.append(Vector2(0, h)); var sh := PackedVector2Array(); for p in edge: sh.append(p + (Vector2(9, 0) if p.x > 0 else Vector2.ZERO))
 	c.draw_colored_polygon(sh, Color(0, 0, 0, 0.25)); c.draw_colored_polygon(edge, Look.PAPER); _contours(c, Vector2(150, h * 0.92), 330.0, 0.13)
 	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; c.draw_texture_rect(preload("res://logo/logo.png"), Rect2(44, 22, 430, 430), false)
-	c.draw_string(Look.font("ital"), Vector2(78, 468), "One lion's life on the Serengeti", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Look.INK); c.draw_line(Vector2(78, 494), Vector2(440, 494), Look.EARTH, 3.0)
+	c.draw_string(Look.font("ital"), Vector2(78, 468), "One lion's life at the edge of the city", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Look.INK); c.draw_line(Vector2(78, 494), Vector2(440, 494), Look.EARTH, 3.0)
 
 # ---------------------------------------------------------------- the opening
 # ---------------------------------------------------------------- making your lion
 var _turn := 0.9; var _hold_turn := 0.0; var _bars: Control
 ## the coat, the mane's outer edge; and the name of a lioness of that type
+## With "natural only": what grows wild around Nairobi. The numbers are how dark the mane is and how golden the coat.
+const NATURAL := [["Blond", Color("c9ab80"), Color("b08247"), "Sandy", 0.08, 0.15], ["Brown", Color("b3946c"), Color("704a2c"), "Tawny", 0.5, 0.45], ["Black", Color("ba8f55"), Color("1b1618"), "Golden", 0.95, 0.75]]
+static func _pick_type(g: Dictionary, i: int) -> void:
+	if Options.v.natural: g.kind = [Genes.BLACK_MANE, Genes.BLACK_MANE]; g.dark = NATURAL[i][4]; g.gold = NATURAL[i][5]
+	else: g.kind = [i, i]; g.dark = 0.85; g.gold = 0.45
 const COATS := [["Greyish", Color("a59c91"), Color("675f58"), "Greyish"], ["Black mane", Color("b3946c"), Color("1b1618"), "Tawny"], ["White", Color("f4efe2"), Color("d8c7a4"), "White"], ["Dark brown", Color("b07a35"), Color("35241a"), "Dark brown"]]
 var _first: Pride; var _grown := false
 var _when: Panel; var _coats: Control
@@ -156,6 +161,7 @@ func _mark_lion() -> void:
 	M.lion.scars = l
 func _create() -> void:
 	if float(M.life.genes.get("seed", 0.0)) == 0.0: Genes.own(M.life.genes)      # a face of its own
+	if Options.v.natural and Genes.kind(M.life.genes) != Genes.BLACK_MANE: _pick_type(M.life.genes, 1)
 	if page != "create": M.lion.pose = 0; M.lion.rig.settle(0); _marks = 0; _grown = false; M.lion.scars = []
 	var again := page == "create"; var r := _open("create"); var F: Life = M.life; if not again: _turn = 4.75
 	M.day.hour = 8.6; M.day.apply(); for q in [M.mate, M.sister]: if q: q.me.visible = false
@@ -175,7 +181,7 @@ func _create() -> void:
 		if own: F.his_name = (Life.SONS if F.male else Life.DAUGHTERS).pick_random(); nm.text = F.his_name
 	_row(r, "Sex", y); _choice(r, y, ["Lion", "Lioness"], 0 if F.male else 1, sex); y += 58
 	_row(r, "Build", y); _choice(r, y, ["Lean", "Medium", "Heavy"], 0 if F.genes.build < -0.33 else 2 if F.genes.build > 0.33 else 1, func(i: int) -> void: F.genes.build = i - 1.0); y += 58
-	_row(r, "Type", y); _coats = _swatches(r, y, COATS, Genes.kind(F.genes), func(i: int) -> void: F.genes.kind = [i, i]); y += 86
+	_row(r, "Type", y); _coats = _swatches(r, y, NATURAL if Options.v.natural else COATS, (0 if F.genes.dark < 0.3 else 1 if F.genes.dark < 0.7 else 2) if Options.v.natural else Genes.kind(F.genes), func(i: int) -> void: _pick_type(F.genes, i)); y += 86
 	_row(r, "Fur", y); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = F.genes.fur; s.position = Vector2(196, y + 2); s.size = Vector2(300, 30); _slider(s); r.add_child(s); s.value_changed.connect(func(q: float) -> void: F.genes.fur = q; F.genes.reach = clampf(q * 1.1, 0.05, 1.0); _shown())
 	for e in [["thin", 196.0], ["thick", 462.0]]: var l := Look.label(e[0], "ital", 17, Look.FADED); l.position = Vector2(e[1], y + 28); r.add_child(l)
 	y += 66
@@ -183,7 +189,7 @@ func _create() -> void:
 	_bars = Control.new(); _bars.position = Vector2(64, y); _bars.size = Vector2(460, 170); _bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(_bars); _bars.draw.connect(_draw_bars)
 	var row := HBoxContainer.new(); row.position = Vector2(58, _view().y - 82); row.add_theme_constant_override("separation", 26); r.add_child(row)
 	var go := Look.button("Begin", 30, func() -> void: _through(func() -> void: _grown = false; F.begin(); _bring(); _begin(), Color.BLACK, 0.1)); row.add_child(go)
-	row.add_child(Look.button("Surprise me", 24, func() -> void: F.male = randf() < 0.5; F.his_name = (Life.SONS if F.male else Life.DAUGHTERS).pick_random(); var g := Genes.wild(); g.build = [-1.0, 0.0, 1.0].pick_random(); var kd := randi() % 4; g.kind = [kd, kd]; g.reach = clampf(g.fur * 1.1, 0.05, 1.0); F.genes = g; _create()))
+	row.add_child(Look.button("Surprise me", 24, func() -> void: F.male = randf() < 0.5; F.his_name = (Life.SONS if F.male else Life.DAUGHTERS).pick_random(); var g := Genes.wild(); g.build = [-1.0, 0.0, 1.0].pick_random(); _pick_type(g, randi() % (3 if Options.v.natural else 4)); g.reach = clampf(g.fur * 1.1, 0.05, 1.0); F.genes = g; _create()))
 	row.add_child(Look.button("Back", 24, title)); var hint := Look.label("Drag to turn.", "ital", 19, Color(1, 1, 1, 0.75)); r.add_child(hint); hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 30); _card = Control.new(); _card.size = Vector2(390, 470); _card.position = Vector2(_view().x - 420, 30); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(_card); _card.draw.connect(_draw_card); hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); hint.add_theme_constant_override("shadow_outline_size", 6); hint.add_theme_color_override("font_color", Color("f6ecd4"))
 	_when = Panel.new(); _when.add_theme_stylebox_override("panel", Look.paper()); _when.size = Vector2(404, 54); _when.position = Vector2(620, _view().y - 84); r.add_child(_when); _choice(_when, 17, ["Now, at three", "Grown, at five"], 1 if _grown else 0, func(i: int) -> void: _grown = i == 1); (_when.get_child(-1) as Control).position = Vector2(14, 9)
 	_shown(); go.grab_focus()
@@ -249,16 +255,19 @@ func _news() -> Array:
 		var u := -1.0; for c in F.cubs: if c.dam == 0 and c.age < Cub.DEN_AGE: u = maxf(u, c._unfed)
 		if u >= 0.0: out.append("Cubs last nursed %d hours ago" % int(u * 24.0) if u > 0.04 else "The cubs are nursed")
 		if F.expecting >= 0.0: out.append("Your cubs come in %.1f days" % F.expecting)
+	if P.is_inside_tree() and M.realm:
+		var R: Realm = M.realm; out.append("Land held: %d of %d in the park%s" % [R.held(), R.total(), ", %d of %d beyond the river" % [R.held(false), R.total(false)] if R.held(false) or R.crowned else ""])
+		for a in R.brothers(): out.append("%s, %s, %d years old, goes with you" % [a.called, "your son" if a.son else "your ally", int(a.age)])
 	return out
 func _bring() -> void: for q in [M.mate, M.sister]: if q: q.me.visible = not q.gone
 func _begin() -> void:
 	M.day.hour = 6.75; M.day.apply(); _first = M.prides.first_chance() if M.life.male and M.prides else null
 	page = "reel"; _open("reel"); _mouse(false); var L: Vector3 = M.lion.global_position; var o := Vector3(Savanna.DEN_OUT.x, 0, Savanna.DEN_OUT.y)
 	if _first: o = Vector3(_first.at.x - L.x, 0, _first.at.y - L.z).normalized()
-	var s := Vector3(-o.z, 0, o.x); var pool := Vector3(Savanna.POND.x, 0, Savanna.POND.y); var herd: Herd = M.herds[0]; var hc := Vector3(herd.centre.x, M.world.ground(herd.centre.x, herd.centre.y), herd.centre.y); var lake := Vector3(320, Savanna.pools[1].z, 70)
+	var s := Vector3(-o.z, 0, o.x); var pool := Vector3(Savanna.POND.x, 0, Savanna.POND.y); var herd: Herd = M.herds[0]; var hc := Vector3(herd.centre.x, M.world.ground(herd.centre.x, herd.centre.y), herd.centre.y)
 	_reel = [
-		[7.0, lake + Vector3(-190, 44, 60), lake + Vector3(-150, 34, 40), lake, "The Serengeti", "Northern Tanzania, the end of the dry season."],
-		[7.0, pool + Vector3(34, 7, 30), pool + Vector3(24, 4.5, 26), pool + Vector3(0, -1, 0), "The rivers have turned to sand", "Everything that lives here comes to the last water."],
+		[7.0, Vector3(20, M.world.ground(20, -560) + 26, -560), Vector3(60, M.world.ground(60, -640) + 20, -640), Vector3(120, M.world.ground(120, -1130) + 34, -1130), "Nairobi, Kenya", "Where the city ends, the savannah begins."],
+		[7.0, pool + Vector3(34, 7, 30), pool + Vector3(24, 4.5, 26), pool + Vector3(0, -1, 0), "The dry season", "Everything that lives here comes to the last water."],
 		[7.0, hc + Vector3(26, 5.5, 24), hc + Vector3(16, 3.4, 21), hc + Vector3(0, 0.8, 0), "Wildebeest, zebra, buffalo", "They are always moving, and always watching."],
 		[7.0, L + o * 4.2 + s * 1.6 + Vector3.UP * 1.1, L + o * 2.7 + s * 0.9 + Vector3.UP * 1.05, L + Vector3.UP * 0.95 + o * 0.5, "You are a lion" if M.life.male else "You are a lioness", ("%s. Three years old, driven out of your father's pride." if M.life.male else "%s. Three years old, looking for a pride of your own.") % M.life.his_name],
 		[7.5, L - o * 1.0 + s * 7.5 + Vector3.UP * 1.9, L - o * 3.4 + s * 4.2 + Vector3.UP * 2.0, L + Vector3.UP * 0.8 + o * 3.0, "This is Simba Kopje", "%s guards it, and he has chosen you.\nHunt. Drink. Raise cubs. Be heard." % M.life.her_name]]
@@ -353,7 +362,7 @@ func _chart(back := "") -> void:
 	var c := ColorRect.new(); c.size = Vector2(sz, sz); c.position = Vector2(12, 12); var m := ShaderMaterial.new(); m.shader = load("res://ui/chart.gdshader"); c.material = m; board.add_child(c)
 	m.set_shader_parameter("land", M.world.map_height); m.set_shader_parameter("paint", M.world.map_paint); m.set_shader_parameter("pools", PackedVector4Array(Savanna.pools)); m.set_shader_parameter("walked", ImageTexture.create_from_image(Image.create_from_data(M.CELLS, M.CELLS, false, Image.FORMAT_L8, M.walked)))
 	var d := Control.new(); d.size = c.size; d.position = c.position; d.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.add_child(d); d.draw.connect(_draw_chart.bind(d, sz))
-	var p := Panel.new(); p.add_theme_stylebox_override("panel", Look.paper()); p.size = Vector2(270, 484); p.position = board.position + Vector2(sz + 44, 40); r.add_child(p); var v := _column(p, Vector2(24, 20), 6); v.add_child(Look.label("Map", "head", 32, Look.INK, 2)); v.add_child(Look.label("%d of %d places found" % [M.hud.known.size(), Savanna.PLACES.size()], "ital", 20, Look.EARTH))
+	var p := Panel.new(); p.add_theme_stylebox_override("panel", Look.paper()); p.size = Vector2(270, 512); p.position = board.position + Vector2(sz + 44, 40); r.add_child(p); var v := _column(p, Vector2(24, 20), 6); v.add_child(Look.label("Map", "head", 32, Look.INK, 2)); v.add_child(Look.label("%d of %d places found" % [M.hud.known.size(), Savanna.PLACES.size()], "ital", 20, Look.EARTH)); if M.prides.is_inside_tree(): v.add_child(Look.label("%d of %d lands held" % [M.realm.held(), M.realm.total()], "ital", 20, Look.EARTH))
 	for k in [["You", Look.EARTH, "go"]] + ([[M.life.her_name, Color("7a3b1c"), "paw"]] if M.life.here(1) else []) + ([[M.life.sis_name, Color("b3693a"), "paw"]] if M.life.here(2) else []) + [["Den", Look.EARTH, "den"], ["Meat", Look.BLOOD, "food"], ["Water", Look.RIVER, "water"], ["Cubs", Look.OCHRE, "cub"], ["Other prides", Color("6b3f93"), "rival"], ["Fresh scent", Look.LEAF, "leaf"], ["Old scent", Color("a39274"), "leaf"]]:
 		var row := HBoxContainer.new(); var dot := Icons.rect(k[2], 20, k[1]); if k[2] == "go": dot.pivot_offset = Vector2(10, 10); dot.set_deferred("rotation", -PI / 2)
 		row.add_theme_constant_override("separation", 10); row.add_child(dot); row.add_child(Look.label(k[0], "", 20)); v.add_child(row)
@@ -364,6 +373,21 @@ func _seen(p: Vector2) -> bool: var c := Vector2i((p / Savanna.SIZE + Vector2(0.
 func _mark(d: Control, nm: String, at: Vector2, px: float, col: Color) -> void:
 	for k in 8: Icons.draw(d, nm, at + Vector2.from_angle(TAU * k / 8.0) * 1.8, px, Look.PAPER)
 	Icons.draw(d, nm, at, px, col)
+## Made by people: dirt tracks, the railway on its bridge, and the city fence.
+func _ways(d: Control, sz: float) -> void:
+	for t in Savanna.tracks():
+		var a := _at(t[0], sz)
+		for i in range(4, t.size(), 4):
+			var b := _at(t[i], sz); if _seen(t[i]): d.draw_line(a, b, Color("8a5a33"), 2.2, true)
+			a = b
+	var r: Array = Savanna.RAIL; var n: float = (r[1] - r[0]).length() / 40.0; var side: Vector2 = (r[1] - r[0]).normalized().orthogonal() * 4.0
+	for i in int(n):
+		var w: Vector2 = r[0].lerp(r[1], i / n); if not _seen(w): continue
+		var a := _at(w, sz); d.draw_line(a, _at(r[0].lerp(r[1], (i + 1) / n), sz), Color(Look.INK, 0.8), 1.8, true); d.draw_line(a - side, a + side, Color(Look.INK, 0.8), 1.4, true)
+	for i in Savanna.FENCE.size() - 1:
+		var a: Vector2 = Savanna.FENCE[i]; var b: Vector2 = Savanna.FENCE[i + 1]; var m := int(a.distance_to(b) / 26.0)
+		for k in m: var p := _at(a.lerp(b, float(k) / m), sz); var q := _at(a.lerp(b, (k + 1.0) / m), sz); d.draw_line(p, q, Color(Look.INK, 0.75), 1.4, true); d.draw_line(p - Vector2(0, 5), p + Vector2(0, 2), Color(Look.INK, 0.75), 1.4, true)
+	d.draw_string(Look.font("head"), _at(Vector2(60, -1230), sz) - Vector2(50, 0), "NAIROBI", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(Look.INK, 0.65))
 func _draw_chart(d: Control, sz: float) -> void:
 	var f := Look.font("ital"); var ink := Look.INK
 	for i in range(0, M.world.obstacles.size(), 2):                      # trees and stones, as a naturalist would dot them in
@@ -371,16 +395,26 @@ func _draw_chart(d: Control, sz: float) -> void:
 		var q := _at(p, sz)
 		if o.z < 0.6: d.draw_line(q, q - Vector2(0, 4), Color(ink, 0.6), 1.0); d.draw_arc(q - Vector2(0, 3.5), 3.0, PI, TAU, 6, Color(ink, 0.6), 1.3)
 		elif o.z > 1.6: d.draw_arc(q, 1.4 + o.z * 0.45, PI * 0.95, TAU * 1.02, 6, Color(ink, 0.75), 1.4)
+	_ways(d, sz)
+	var taken: Array[Rect2] = []; var said := []      # every name finds a free spot
+	for q in Savanna.PLACES:
+		var t: String = q[0] if M.hud.known.has(q[0]) else "?"; said.append([t, _at(q[1], sz), 14.0 if t != "?" else -6.0, 18, ink])
 	if M.prides.is_inside_tree():                                        # whose land is whose
 		var lands := [[Prides.HOME, Prides.REACH, Look.EARTH, "Taken" if M.prides.taken else "Your land"]]
-		for q: Pride in M.prides.list: if not q.nomads and q.met: lands.append([q.centre, q.radius, Look.EARTH if q.yours else Color("6b3f93"), q.name + (", yours" if q.yours else "")])
+		for q: Pride in M.prides.list: if not q.nomads and q.met: lands.append([q.centre, q.radius, (Look.EARTH if q.scent >= 0.35 else Look.BLOOD) if q.yours else Color("6b3f93"), q.name + ("" if not q.yours else ", scent is old" if q.scent < 0.35 else ", kept by " + q.kin if q.kin != "" else ", yours")])
 		for q in lands:
 			var c := _at(q[0], sz); var r: float = q[1] / Savanna.SIZE * sz
 			for i in 40: var a0 := TAU * i / 40.0; var a1 := a0 + TAU / 66.0; var w0 := r * (1.0 + 0.05 * sin(a0 * 3.0 + q[1])); var w1 := r * (1.0 + 0.05 * sin(a1 * 3.0 + q[1])); d.draw_line(c + Vector2.from_angle(a0) * w0, c + Vector2.from_angle(a1) * w1, Color(q[2], 0.85), 2.6, true)
-			var w := f.get_string_size(q[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x; var o := c + Vector2(-w * 0.5, -r * 0.62); d.draw_string_outline(f, o, q[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(Look.PAPER, 0.85)); d.draw_string(f, o, q[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, q[2])
-	for q in Savanna.PLACES:
-		var p := _at(q[1], sz); var t: String = q[0] if M.hud.known.has(q[0]) else "?"; var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x; var up := -14.0 if t != "?" else 6.0
-		d.draw_string_outline(f, p + Vector2(-w * 0.5, up), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color(Look.PAPER, 0.85)); d.draw_string(f, p + Vector2(-w * 0.5, up), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, ink)
+			said.append([q[3], c, r * 0.62, 17, q[2]])
+	for q in said:
+		var w := f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[3]).x; var best := Rect2(); var least := INF
+		for k: Vector2 in [Vector2(0, -1), Vector2(0, 1), Vector2(0, -1.7), Vector2(0, 1.7), Vector2(0.55, -1.2), Vector2(-0.55, -1.2), Vector2(0.55, 1.2), Vector2(-0.55, 1.2), Vector2(0, -2.6), Vector2(0, 2.6), Vector2(0.7, 0), Vector2(-0.7, 0)]:
+			var b := Rect2(q[1] + Vector2(k.x * (w + 16.0) - w * 0.5, -k.y * -maxf(absf(q[2]), 10.0) - 9.0), Vector2(w, 17.0)); b.position.x = clampf(b.position.x, 6.0, sz - w - 6.0); var over := 0.0
+			for o in taken: if o.intersects(b): over += o.intersection(b).get_area() + 30.0
+			if over < least: least = over; best = b
+			if over == 0.0: break
+		taken.append(best); var at := best.position + Vector2(0, 14); d.draw_string_outline(f, at, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[3], 5, Color(Look.PAPER, 0.85)); d.draw_string(f, at, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[3], q[4])
+	if M.realm: for a in M.realm.allies: _mark(d, "rival", _at(Vector2(a.me.position.x, a.me.position.z), sz), 16.0, Color("7a3b1c") if a.joined else Look.OCHRE)
 	_mark(d, "den", _at(Savanna.DEN, sz), 22.0, Look.EARTH)
 	for h: Herd in M.herds: for m in h.members: if m.state == Prey.DEAD and m.meat > 0.05 and _seen(m.p2()): _mark(d, "food", _at(m.p2(), sz), 17.0, Look.BLOOD)
 	if M.prides.is_inside_tree() and not M.prides.taken:                    # scent on each stretch of the border
@@ -392,8 +426,8 @@ func _draw_chart(d: Control, sz: float) -> void:
 	if M.mate and not M.mate.gone: _mark(d, "paw", _at(Vector2(M.mate.me.position.x, M.mate.me.position.z), sz), 18.0, Color("7a3b1c"))
 	var L: Lion = M.lion; var g := _at(Vector2(L.position.x, L.position.z), sz); var n := Vector2(-sin(L.heading), -cos(L.heading)); var s := Vector2(-n.y, n.x); var tri := PackedVector2Array([g + n * 15, g - n * 9 + s * 9, g - n * 4, g - n * 9 - s * 9]); d.draw_colored_polygon(tri, Look.EARTH); tri.append(tri[0]); d.draw_polyline(tri, Look.PAPER, 1.5, true)
 	var o := Vector2(sz - 62, 66); d.draw_arc(o, 26, 0, TAU, 40, ink, 1.4, true); d.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -34), o + Vector2(7, 0), o + Vector2(-7, 0)]), Look.EARTH); d.draw_polyline(PackedVector2Array([o + Vector2(-7, 0), o + Vector2(0, 34), o + Vector2(7, 0)]), ink, 1.4, true); d.draw_string(Look.font("head"), o + Vector2(-7, -38), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, ink)
-	var k := Vector2(34, sz - 34); var len := 250.0 / Savanna.SIZE * sz; d.draw_line(k, k + Vector2(len, 0), ink, 2.0); for i in 3: d.draw_line(k + Vector2(len * i * 0.5, -5), k + Vector2(len * i * 0.5, 5), ink, 2.0)
-	d.draw_string(f, k + Vector2(0, -10), "250 metres", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
+	var k := Vector2(34, sz - 34); var len := 500.0 / Savanna.SIZE * sz; d.draw_line(k, k + Vector2(len, 0), ink, 2.0); for i in 3: d.draw_line(k + Vector2(len * i * 0.5, -5), k + Vector2(len * i * 0.5, 5), ink, 2.0)
+	d.draw_string(f, k + Vector2(0, -10), "500 metres", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
 
 # ---------------------------------------------------------------- journal and guide
 func _journal(back := "") -> void:
@@ -430,7 +464,7 @@ func _guide(back: String) -> void:
 	for g in GUIDE:
 		var v := _column(p, Vector2(x, 122), 9); v.add_child(Look.label(g[0], "head", 27, Look.EARTH)); x += 386.0
 		for l in g[1]: var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); var k := Look.label(_caps(l[0]), "bold", 20); k.custom_minimum_size.x = 142; row.add_child(k); row.add_child(Look.label(l[1], "", 20)); v.add_child(row)
-	var t := Look.label(Options.words("The paw print is your body: the pad is health, the toes are food, water, breath, and how well hidden you are.\nThe paws over your family fill the same way, with health in the last toe. The pad goes green, amber, red.\nHeavy prey costs more breath to hold and to drag. Meat laid in the den keeps. Your young carry on after you.\nFresh scent on your border (L) and roars keep strange males away. How you live is up to you.\nOn another pride's land, violet marks show each of its lions. A face with a mane is a male.\nElephants and rhinos warn you once, then charge. Giraffes kick. Leopards and cheetahs give up their kill to a lion."), "ital", 20); t.position = Vector2(48, 466); p.add_child(t)
+	var t := Look.label(Options.words("The paw print is your body: the pad is health, the toes are food, water, breath, and how well hidden you are.\nThe paws over your family fill the same way, with health in the last toe. The pad goes green, amber, red.\nHeavy prey costs more breath to hold and to drag. Meat laid in the den keeps. Your young carry on after you.\nDrive the males off a land and it is yours. Mark it (L) and roar there now and then, or strangers settle. A lone male may join you (B).\nOn another pride's land, violet marks show each of its lions. A face with a mane is a male.\nElephants and rhinos warn you once, then charge. Giraffes kick. Leopards and cheetahs give up their kill to a lion."), "ital", 20); t.position = Vector2(48, 466); p.add_child(t)
 	var key := HBoxContainer.new(); key.position = Vector2(48, 424); key.add_theme_constant_override("separation", 7); p.add_child(key)
 	for q in [["food", Look.BLOOD], ["water", Look.RIVER], ["breath", Look.OCHRE], ["hidden", Look.LEAF]]: key.add_child(Icons.rect(q[0], 22, q[1])); key.add_child(Look.label(q[0] + "  ", "", 19))
 	var k := _out(back); k.position = Vector2(42, 632); p.add_child(k); _focus(p)
@@ -450,6 +484,16 @@ func ending(cause: String, heir: Cub) -> void:
 	else: v.add_child(Look.label("%s left no cub to follow %s." % [F.he().capitalize(), F.him()], "", 22))
 	var s := Look.button("Load game", 25, func() -> void: _saves(false, "end")); s.disabled = Save.newest() == ""; v.add_child(s); v.add_child(Look.button("Main menu", 25, _reload)); _focus(p); _end = [cause, heir]
 var _end := []
+## The whole park, and later the wild land too, belongs to the family: its story so far. Then life simply goes on.
+func crowned(all: bool) -> void:
+	await get_tree().create_timer(5.0, false).timeout
+	while not _playing(): await get_tree().create_timer(1.0).timeout
+	_snap(); get_tree().paused = true; _mouse(true); _open("crown", 0.62); _from = ""; var F: Life = M.life; var p := _sheet(860, 660, "The wild land is yours" if all else "The whole park is yours"); var v := _column(p, Vector2(48, 124), 8)
+	v.add_child(Look.label("%s, %d years old, holds every land %s." % [F.his_name, int(F.age), "from the city to the last hills" if all else "from the city fence to the river"], "ital", 25, Look.EARTH))
+	var n: int = M.realm.brothers().size(); v.add_child(Look.label("%s generation. %d cubs raised. %s." % [["First", "Second", "Third", "Fourth", "Fifth", "Sixth"][clampi(F.generation - 1, 0, 5)], F.raised, "Nobody stood beside " + F.him() if n == 0 else M.realm.brothers()[0].called + " stood beside " + F.him() if n == 1 else "%s and %s stood beside %s" % [M.realm.brothers()[0].called, M.realm.brothers()[1].called, F.him()]], "", 22)); v.add_child(Look.label("How it came to this", "head", 26))
+	var big: Array = F.story.filter(func(t: String) -> bool: return " takes " in t or " settles " in t or " together" in t or " falls " in t or " grown and stays" in t or "belongs" in t)
+	for t in big.slice(-10): var l := Look.label(t, "hand", 20); l.custom_minimum_size.x = 760; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+	var go := Look.button("Live on", 29, func() -> void: _resume(); M.hud.announce("Yours", "Keep it, or go south of the river" if not all else "Keep it as long as you can")); go.position = Vector2(42, 594); p.add_child(go); _focus(p)
 ## Six months at one press. The moment before is kept as the automatic save, in case it was a slip.
 var _leapt := false
 var _far := 0                     # months skipped in one go of presses
@@ -484,7 +528,9 @@ func _fit() -> void:
 func _flash() -> void:
 	if not _moves(): return
 	_cover(Color.BLACK, 0.75); _veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := _veil; var t := create_tween(); t.tween_property(v, "color:a", 0.0, 0.18); t.tween_callback(v.queue_free)
-func hook() -> void: M.life.chapter.connect(chapter); M.life.skipped.connect(_skipped); M.life.died.connect(ending)
+func hook() -> void:
+	if M.realm: M.realm.crown.connect(crowned)
+	M.life.chapter.connect(chapter); M.life.skipped.connect(_skipped); M.life.died.connect(ending)
 
 func _process(dt: float) -> void:
 	if M == null: return

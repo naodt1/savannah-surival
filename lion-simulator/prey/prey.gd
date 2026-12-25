@@ -187,7 +187,7 @@ func _move(dt: float, want: Vector2, goal: float) -> void:
 	speed = move_toward(speed, 0.0 if down() else goal, (k.accel if goal > speed else (2.0 if rig.fall < PreyRig.HIT else 9.0) if down() else 4.5) * dt); breath = clampf(breath + (-dt / 14.0 if speed > 7.0 else dt / 25.0), 0.0, 1.0)
 	var p := p2() + fwd() * speed * dt
 	if not down() and (speed > 0.05 or _tick % 10 == 0): p = herd.unblock(self, p)
-	p = p.clamp(Vector2.ONE * -(Savanna.EDGE - 4.0), Vector2.ONE * (Savanna.EDGE - 4.0))
+	p = Savanna.keep(p, 4.0)
 	var up := 0.0
 	if _hop >= 0.0:
 		_hop += dt; var q := _hop / _hop_len; up = 4.9 * _hop_len * _hop_len * q * (1.0 - q) * 0.95

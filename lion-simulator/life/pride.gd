@@ -10,6 +10,11 @@ var radius := 170.0
 var nomads := false
 var yours := false                # you drove out its males
 var met := false
+var park := true                  # inside the park, or in the wild land beyond the river
+var rank := 1                     # how hard its land is to win, 1 the easiest
+var scent := 1.0                  # yours: how fresh your family's scent is there
+var kin := ""                     # a daughter of yours who lives there
+var shaken := false               # driven back once by a lioness: a daughter could settle here
 var cards: Array = []             # {male, age, hp, name}
 var at := Vector2.ZERO            # where the group is
 var goal := Vector2.ZERO
@@ -118,9 +123,9 @@ func heard(p: Vector3, strength: float) -> void:
 	if mood in [WARN, ADVANCE] or nomads: doubt += 0.45 * strength * (1.0 if d < 150.0 else 0.6)
 	if nomads and mood == CALM and edge() < 0.72: _give_way()                       # they think better of it before you ever see them
 	elif not nomads and not yours and mood == CALM and here.distance_to(centre) < radius and cowed <= 0.0: goal = here + (at - here).limit_length(30.0); moving = true
-func to_dict() -> Dictionary: return {id = id, name = name, x = at.x, y = at.y, cx = centre.x, cy = centre.y, r = radius, nomads = nomads, yours = yours, met = met, cards = cards, cowed = cowed, claim = claim}
+func to_dict() -> Dictionary: return {id = id, name = name, x = at.x, y = at.y, cx = centre.x, cy = centre.y, r = radius, nomads = nomads, yours = yours, met = met, cards = cards, cowed = cowed, claim = claim, park = park, rank = rank, scent = scent, kin = kin, shaken = shaken}
 static func from_dict(d: Dictionary, l: Prides) -> Pride:
-	var p := Pride.new(); p.land = l; p.id = int(d.id); p.name = d.name; p.at = Vector2(d.x, d.y); p.goal = p.at; p.centre = Vector2(d.cx, d.cy); p.radius = d.r; p.nomads = d.nomads; p.yours = d.yours; p.met = d.met; p.cards = d.cards.filter(func(c: Dictionary) -> bool: return c.hp > 0.0); p.cowed = d.cowed; p.claim = d.claim
+	var p := Pride.new(); p.land = l; p.id = int(d.id); p.name = d.name; p.at = Vector2(d.x, d.y); p.goal = p.at; p.centre = Vector2(d.cx, d.cy); p.radius = d.r; p.nomads = d.nomads; p.yours = d.yours; p.met = d.met; p.cards = d.cards.filter(func(c: Dictionary) -> bool: return c.hp > 0.0); p.cowed = d.cowed; p.claim = d.claim; p.park = d.get("park", true); p.rank = int(d.get("rank", 1)); p.scent = d.get("scent", 1.0); p.kin = d.get("kin", ""); p.shaken = d.get("shaken", false)
 	if p.nomads: p.goal = Prides.GATE
 	if p.yours: p.cards = p.cards.filter(func(c: Dictionary) -> bool: return not c.male)
 	for c in p.cards: if not (c.get("genes") is Dictionary and (c.genes.has("kind") or c.genes.has("black"))): var g := Genes.wild(); g.build = Genes.read(c.get("genes")).build; c.genes = g      # from before lions came in many colours
