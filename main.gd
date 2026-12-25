@@ -122,7 +122,7 @@ func _build(i: Intro = null) -> void:
 	var tests := OS.get_cmdline_user_args(); day.frozen = testing
 	if day.frozen: AudioServer.set_bus_mute(0, true)      # test runs are silent
 	if tests.has("--shots"): add_child(load(ProjectSettings.globalize_path("res://build_tools/shots.gd")).new())
-	elif tests.has("--hunt"): add_child(load(ProjectSettings.globalize_path("res://build_tools/%s.gd" % ("park_test" if tests.has("park") else "goal_test" if tests.has("goal") else "hunt_test"))).new())
+	elif tests.has("--hunt"): add_child(load(ProjectSettings.globalize_path("res://build_tools/%s.gd" % ("park_test" if tests.has("park") else "people_test" if tests.has("people") else "goal_test" if tests.has("goal") else "hunt_test"))).new())
 	elif tests.has("--perf"): add_child(load(ProjectSettings.globalize_path("res://build_tools/perf.gd")).new())
 
 func _sky() -> void:

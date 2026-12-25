@@ -130,6 +130,7 @@ Elephant: "G12-17-Elephant Trumpeting" by craigsmith, https://freesound.org/s/43
 Leopard: "Leopard's Cough Isolated" by drobiumdesign, https://freesound.org/s/346402/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), repeated and filtered. Cheetah: "Cheetah Sound Effect" by Engyclick, from Pixabay (Pixabay Content License).
 Lion's breath: "Lion.wav" by GJ55GB, https://freesound.org/s/488348/, with "dog panting" by PanFlutist, https://freesound.org/s/724909/ (both CC0).
 From Pixabay (Pixabay Content License): "Hyena Laugh 1" and "3", "Deer Snort" (impala) and "Crocodile Hissing" by DRAGON-STUDIO; "Buffalo Call" by u_ckpn52p1rm (buffalo, and higher for the wildebeest); "Walk on dirt 1-3" and "Walk on grass 1, 3" by joentnt; "Footstep Grass Leaf" by freesound_community (paws in grass); "Djembe 3" by Adinkra_Audio; "Pig grunts, snorts, breathing, Hackney City Farm" (warthog), "Birds flapping wings", "Dragging", "Page turn 1" and "Kalimba African" by freesound_community. Cut by `build_tools/cut_web.py`.
+Visitors and guides: people and movements from the Microsoft Rocketbox Avatar Library, copyright Microsoft, MIT licence (`people/tourists/LICENSE.txt`), https://github.com/microsoft/Microsoft-Rocketbox. Made smaller here by `people/build_tourists.gd`, with camera poses added.
 People: the voices, the camera, the car and the sounds of the homestead were made with ElevenLabs. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal and nature sounds are recordings.
 
 ## The Mac app
