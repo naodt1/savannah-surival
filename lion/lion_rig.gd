@@ -364,7 +364,9 @@ func _swing(f: Dictionary, land: Vector3, yaw: float, lift: float) -> void:
 
 # ==================================================================== legs
 static func _frame(d: Vector3, side: Vector3) -> Basis:
-	var y := d.normalized(); var x := (side - y * side.dot(y)).normalized()
+	var y := d.normalized() if d.length_squared() > 1e-10 else Vector3.UP; var x := side - y * side.dot(y)
+	if x.length_squared() < 1e-8: x = y.cross(Vector3.RIGHT if absf(y.x) < 0.8 else Vector3.UP)      # pointing exactly along its own side: any level direction will do
+	x = x.normalized()
 	return Basis(x, y, x.cross(y))
 func _aim(i: int, tip: int, to: Vector3, side: Vector3) -> void:
 	_bas[i] = _frame(to - _pos[i], side) * _frame(_rest[tip] - _rest[i], Vector3.RIGHT).transposed()
