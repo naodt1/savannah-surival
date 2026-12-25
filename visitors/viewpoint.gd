@@ -1,13 +1,14 @@
 class_name Viewpoint
 extends Node3D
 ## A parked car and a few people beside it, by day. When a lion comes near they walk to the car and get in, the guide last.
-enum {NOBODY, OUTSIDE, GOING_IN, INSIDE}
+enum {NOBODY, OUTSIDE, GOING_IN, INSIDE, AWAY}
 var V: Visitors
 var number := 0
 var car: SafariCar
 var state := NOBODY
 var at := Vector2.ZERO; var heading := 0.0
 var folk: Array[Dictionary] = []      # {n, i (seat), who, spot, p, h, t, thing, in_}
+var scared := false; var _spot := []      # where the car stands
 var _safe := 0.0; var _tick := 0; var _there := false
 func place(p: Vector2, h: float) -> void:
 	at = p; heading = h; var f := Vector2(-sin(h), -cos(h)); var best := p - f * 3.0; var room := -INF
@@ -15,15 +16,22 @@ func place(p: Vector2, h: float) -> void:
 		for side: float in [0.0, 3.0, -3.0, 6.0, -6.0]:
 			var q := p - f * back + Vector2(-f.y, f.x) * side; var r := 3.0; for o: Vector3 in V.world.near(q): r = minf(r, Vector2(o.x, o.y).distance_to(q) - o.z - 2.2)
 			r -= absf(side) * 0.05 + back * 0.02; if r > room: room = r; best = q
-	car = SafariCar.new(); car.V = V; car.number = number + 1; V.add_child(car); car.park(best, h + PI / 2.0); car.out = false
+	car = SafariCar.new(); car.V = V; car.number = number + 1; V.add_child(car); car.park(best, h + PI / 2.0); car.out = false; _spot = [best, h + PI / 2.0]
 ## Local to the car: x is towards the view.
 func _world(l: Vector2) -> Vector2: var f := car.fwd(); return car.middle() + Vector2(-f.y, f.x) * l.x - f * l.y
 func step(dt: float, jumped: bool) -> void:
 	_tick += 1; var far := car.position.distance_to(V.eye()); var unseen := far > Visitors.FAR or jumped or _tick < 60 or V.hidden_from_view(car.position) and far > 90.0
 	var want := V.open() and V.day.hour > Visitors.OPENS + 0.5 + number * 0.3 and V.day.hour < Visitors.CLOSES - 0.4
-	if want != _there and (unseen or V.share() <= 0.0): _there = want; car.out = want; if not want: _leave(); car._show(false)
+	if want != _there and (unseen or V.share() <= 0.0): 
+		_there = want; if state == AWAY: _return()
+		car.out = want
+		if not want: _leave(); car._show(false)
 	if not _there: return
-	car.step(dt); car._mark(car.real)
+	car.step(dt)
+	if state == AWAY:                                          # back again when nobody is there to see it
+		if not car.real and at.distance_to(Vector2(V.eye().x, V.eye().z)) > Visitors.FAR + 20.0: _return()
+		return
+	car._mark(car.real)
 	if far > Visitors.CROWD * 1.25:
 		if state != NOBODY: _leave()
 	elif state == NOBODY and far < Visitors.CROWD: _arrive()
@@ -33,7 +41,20 @@ func step(dt: float, jumped: bool) -> void:
 func _leave() -> void:
 	for p in folk: if p.n and not p.in_: V.give_back(p.n)
 	folk.clear(); car._empty(); state = NOBODY
+func _return() -> void: car._show(false); car.park(_spot[0], _spot[1]); state = NOBODY; folk.clear(); scared = false
+## He comes running, or roars close by: everybody screams and runs for the car, and it drives off.
+func panic() -> void:
+	if scared or state == NOBODY or state == AWAY: return
+	scared = true
+	if state == INSIDE: _drive_off(); return
+	var k := 0
+	for p in folk: p.go = randf_range(0.05, 0.45); if p.n and p.i > 0 and k < 2: k += 1; V.cried.emit(p.n, p.n is Tourist and p.n.woman, false)
+	V.cried.emit(car, true, true); state = GOING_IN
+func _drive_off() -> void:
+	var w := V.way_on(car.middle(), car.fwd()); if w.is_empty(): state = INSIDE; _safe = 0.0; return
+	folk.clear(); state = AWAY; scared = false; car._mark(false); car.ring = w[0]; car.at = w[1]; car.lane = 0.0; car.speed = 0.0; car._temper = 1.0; car.state = SafariCar.DRIVE; car.scare()
 func _arrive() -> void:
+	scared = false
 	var r := RandomNumberGenerator.new(); r.seed = number * 77 + int(V.day.days) * 13; var many := r.randi_range(2, 5); state = OUTSIDE; var spots := [Vector2(2.3, -1.5), Vector2(3.7, 0.5), Vector2(4.3, 1.35), Vector2(3.4, -2.2), Vector2(2.5, 2.3)]
 	for i in many:
 		var l: Vector2 = spots[i] + Vector2(r.randf_range(-0.25, 0.25), r.randf_range(-0.25, 0.25)); folk.append({n = null, i = i, who = "guide" if i == 0 else ["tourist_f", "tourist_m"][(i + number) % 2], spot = l, p = _world(l), h = heading + r.randf_range(-0.4, 0.4), t = 0.0, thing = "binoculars" if i == 0 else ["camera", "phone", "camera", "binoculars"][(i + number) % 4], in_ = false, wait = i * 0.12, go = 0.0, up = i > 1, k = 0.0, yaw = 0.0})
@@ -45,12 +66,17 @@ func _lion() -> float:
 	return Vector2(l.position.x, l.position.z).distance_to(car.middle())
 func _watch() -> void:
 	var dt := 10.0 / 60.0; var d := _lion(); var l := V.nearest_lion(car.middle()); var hurry := l.speed * 3.0 if l else 0.0; car.subject = V.sight(car.middle(), 95.0)
+	var sees := 45.0 + hurry                                   # a lion in the grass is seen late
+	if l and l.pose > 0: sees = 32.0
+	elif l and l.rig.stalk > 0.5: sees = lerpf(28.0, 11.0, V.world.cover(l.position.x, l.position.z))
+	if V.frightful(car.middle(), 60.0): panic()
 	match state:
 		OUTSIDE:
-			if d < 60.0 + hurry:
+			if d < sees:
 				state = GOING_IN; var k := 0; for p in folk: p.go = randf_range(0.2, 0.9) + k * 0.25 if p.i > 0 else 0.0; k += 1
 		GOING_IN:
-			if folk.all(func(p: Dictionary) -> bool: return p.in_): state = INSIDE; _safe = 0.0
+			if folk.all(func(p: Dictionary) -> bool: return p.in_):
+				state = INSIDE; _safe = 0.0; if scared: _drive_off()
 		INSIDE:
 			_safe = _safe + dt if d > 110.0 else 0.0
 			if _safe > 20.0: state = OUTSIDE; for p in folk: _get_out(p)
@@ -64,9 +90,9 @@ func _one(p: Dictionary, dt: float) -> void:
 		p.n = V.someone(p.who); p.n.reparent(V, false)
 	var to: Vector2 = p.p; var pace := 0.0; var seen: Node3D = car.subject if is_instance_valid(car.subject) else null; p.t -= dt
 	if state == GOING_IN:
-		p.go -= dt; var last: bool = p.i > 0 or folk.all(func(o: Dictionary) -> bool: return o.i == 0 or o.in_); var goal := _world(_door(p) if last else Vector2(1.7, 1.5))      # the guide holds the door until everyone is in
+		p.go -= dt; var last: bool = scared or p.i > 0 or folk.all(func(o: Dictionary) -> bool: return o.i == 0 or o.in_); var goal := _world(_door(p) if last else Vector2(1.7, 1.5))      # the guide holds the door until everyone is in
 		if p.go <= 0.0:
-			if p.p.distance_to(goal) > 0.15: to = goal; pace = 3.4 if _near else 2.1
+			if p.p.distance_to(goal) > 0.15: to = goal; pace = 4.8 if scared else 3.4 if _near else 2.1
 			elif last: _get_in(p); return
 	elif p.p.distance_to(_world(p.spot)) > 0.25: to = _world(p.spot); pace = 1.25
 	if pace > 0.0:
@@ -76,6 +102,7 @@ func _one(p: Dictionary, dt: float) -> void:
 		var face: float = heading if seen == null else atan2(-(seen.position.x - p.p.x), -(seen.position.z - p.p.y)); if p.get("doing", "") in ["talk", "listen"] and p.get("with", null): face = atan2(-(p.with.p.x - p.p.x), -(p.with.p.y - p.p.y))
 		p.h = lerp_angle(p.h, face, 1.0 - exp(-1.8 * dt))
 		if p.get("doing", "") == "walk" or p.t <= 0.0: _busy(p, seen)
+	var by: Vector2 = p.p - Vector2(V.lion.position.x, V.lion.position.z); if by.length() < 1.5 and not V.lion.cub: p.p += (by.normalized() if by.length() > 0.05 else Vector2.RIGHT) * minf(1.5 - by.length(), 5.0 * dt)      # out of his way
 	p.n.pace = pace; p.n.position = Vector3(p.p.x, V.world.ground(p.p.x, p.p.y), p.p.y); p.n.rotation.y = p.h; if _tick % 6 == 0: p.n.feet(V.world); _near = _lion() < 22.0
 var _near := false
 func _busy(p: Dictionary, seen: Node3D) -> void:

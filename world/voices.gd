@@ -3,11 +3,21 @@ extends Node3D
 ## What people are heard saying and doing. All of it is made with ElevenLabs and lies in audio/people/. One thing at a time, and never the same line twice in a row.
 const DIR := "res://audio/people/"
 var village: Village; var visitors: Visitors; var lion: Lion; var day: Daytime
+var _cries: Array[AudioStreamPlayer3D] = []; var _whose: Array = []
 var spoken := {}                        # line -> how often: for the tests
 var _yard: AudioStreamPlayer3D; var _hum: AudioStreamPlayer3D; var _murmur: AudioStreamPlayer3D; var _line: AudioStreamPlayer3D; var _t := 0.0
 var _rest := 6.0; var _whistle := 12.0; var _was := 0; var _left: Array = []; var _answer := ""; var _by: Node3D; var _seen: SafariCar; var _told := 0.0; var _last := ""
 func _ready() -> void:
 	_yard = _loop("village", -7.0, 11.0, 170.0); _hum = _loop("hum", -5.0, 10.0, 150.0); _murmur = _loop("murmur", -5.0, 9.0, 170.0); _line = _voice(null, 0.0, 7.0, 110.0)
+	for i in 4: _cries.append(_voice(null, 0.0, 13.0, 260.0)); _whose.append(null)
+	if village: village.cried.connect(cry)
+	if visitors: visitors.cried.connect(cry)
+## A scream out of fright. Never more than four at once.
+func cry(who: Node3D, woman: bool, many: bool) -> void:
+	for i in _cries.size():
+		if _cries[i].playing: continue
+		var f: String = "panic" if many else ["scream_f1", "scream_f2", "scream_f3"].pick_random() if woman else ["scream_m1", "scream_m2"].pick_random()
+		var p := _cries[i]; p.stream = load(DIR + f + ".wav"); p.pitch_scale = randf_range(0.94, 1.07); p.volume_db = -5.0 if many else 0.0; _whose[i] = who; p.global_position = who.global_position + Vector3.UP * 1.5; p.play(); spoken[f] = spoken.get(f, 0) + 1; return
 func _voice(s: AudioStream, db: float, near: float, far: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = db; p.unit_size = near; p.max_distance = far; p.attenuation_filter_cutoff_hz = 7000.0; p.bus = "Animals"; add_child(p); return p
 func _loop(f: String, db: float, near: float, far: float) -> AudioStreamPlayer3D:
@@ -22,6 +32,7 @@ func say(f: String, who: Node3D, db := 0.0, pitch := 1.0) -> void:
 	_line.stream = load(DIR + f + ".wav"); _line.volume_db = db; _line.pitch_scale = pitch; _by = who; _line.global_position = who.global_position + Vector3.UP * 1.5; _line.play(); spoken[f] = spoken.get(f, 0) + 1
 func _process(dt: float) -> void:
 	if _line.playing and is_instance_valid(_by): _line.global_position = _by.global_position + Vector3.UP * 1.5
+	for i in _cries.size(): if _cries[i].playing and is_instance_valid(_whose[i]): _cries[i].global_position = (_whose[i] as Node3D).global_position + Vector3.UP * 1.5
 	_t += dt; if _t < 0.25 or lion == null: return
 	var step := _t; _t = 0.0; _rest -= step; _whistle -= step
 	if village and village.home: _home(village)
@@ -56,6 +67,7 @@ func _guests() -> void:
 	_level(_murmur, not out.is_empty(), (out[0].n.global_position if not out.is_empty() else Vector3.ZERO) + Vector3.UP * 1.5)
 	_told -= 0.25
 	if best == null: _seen = null; return
+	if best.state == SafariCar.FLEE: _told = 12.0; return
 	var crew := best.crew.filter(func(p: Dictionary) -> bool: return p.n != null and p.n.is_inside_tree()); var guide := crew.filter(func(p: Dictionary) -> bool: return p.i == 0); var guests := crew.filter(func(p: Dictionary) -> bool: return p.i > 0)
 	if _line.playing or _told > 0.0 or guests.is_empty(): return
 	if _seen != best: _seen = best; if not guide.is_empty(): say(["guide1", "guide2"].pick_random(), guide[0].n, -1.0); _told = randf_range(9.0, 14.0); return

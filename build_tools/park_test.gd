@@ -8,6 +8,7 @@ func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
 	if a.has("spears"): await spears(); get_tree().quit(); return
+	if a.has("scare"): await scare(a); get_tree().quit(); return
 	if a.has("guests"): await guests(); get_tree().quit(); return
 	if a.has("voices"): await voices(); get_tree().quit(); return
 	if a.has("people_there"): await people_there(); get_tree().quit(); return
@@ -84,3 +85,44 @@ func guests() -> void:
 			for i in 60 * 9: await get_tree().physics_frame
 			out.append("%d m: state %d, people %d, murmur %d dB, said %s" % [far, v.state, v.folk.size(), Q._murmur.volume_db, Q.spoken])
 		print("GUESTS at viewpoint %d: %s" % [k, " | ".join(out)])
+
+## Chases. scare back|front|roar k=<ring>, scare point k=<viewpoint>, scare village [out]
+func _run_at(p: Vector2, on := true) -> void:
+	var L: Lion = M.lion; var v := p - Vector2(L.position.x, L.position.z); L.auto = {x = 0.0, y = -1.0, yaw = atan2(-v.x, -v.y), sprint = true, flat = true} if on else {x = 0.0}; C.global_position = L.position + Vector3(0, 4, 0) - Vector3(v.x, 0, v.y).normalized() * 6.0; C.look_at(Vector3(p.x, L.position.y + 1.0, p.y))
+func _at(p: Vector2) -> void: var L: Lion = M.lion; L.global_position = Vector3(p.x, M.world.ground(p.x, p.y) + 0.1, p.y); L._safe = L.global_position; L.speed = 0.0; L.velocity = Vector3.ZERO; L.pose = 0; L.stamina = 1.0
+func _hits(c: SafariCar) -> int:
+	var n := 0; for o: Vector3 in M.world.near(c.middle()): if not c._marks.has(o) and Vector2(o.x, o.y).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(o.x, o.y), c.rear - c.fwd() * 0.7, c.rear + c.fwd() * 3.8)) < o.z + 0.95: n += 1
+	return n
+func scare(a: PackedStringArray) -> void:
+	var L: Lion = M.lion; var V: Visitors = M.visitors; var Q: Voices = M.voices; var k := 0; for q in a: if q.begins_with("k="): k = int(q.substr(2))
+	M.day.hour = 10.0; M.day.apply(); M.day.frozen = true; L.auto = {x = 0.0}; Q.spoken = {}
+	if a.has("village"):
+		var W: Village = M.village; if a.has("out"): M.day.hour = 11.5; M.day.apply(); W.forget()
+		var g: Vector2 = W.graze if a.has("out") else W.home.gates[0].outer; var way := (g - W.centre).normalized(); if a.has("out"): g = W.folk[1].at; way = (g - W.centre).normalized()
+		_at(W.home.gates[0].inner if a.has("inside") else g + way * 75.0); _run_at(g, false); await wait(40)
+		var most := 0; var top := 0.0; var near := INF; var said := 0.0; W.note.connect(func(t: String) -> void: print("   note: ", t))
+		for i in 60 * 22:
+			var up := W.folk.filter(func(d: Dictionary) -> bool: return d.scared > 0.0 and d.n.visible); most = maxi(most, up.size()); for d in up: top = maxf(top, d.v)
+			var seen := W.folk.filter(func(d: Dictionary) -> bool: return d.n.visible); for d in seen: near = minf(near, (d.at as Vector2).distance_to(Vector2(L.position.x, L.position.z)))
+			_run_at(up[0].at if not up.is_empty() and i < 60 * 9 else (g if a.has("out") else W.home.shade) if i < 60 * 9 else g + way * 400.0); await get_tree().physics_frame
+			if i % 180 == 0: print("  %4.1f s: state %d, out in the open %d, running scared %d, lion %.0f m from the fence, health %.2f" % [i / 60.0, W.state, seen.size(), up.size(), W._off(Vector2(L.position.x, L.position.z)), M.life.health])
+		print("SCARE village: %d ran, fastest %.1f m/s, nearest %.1f m, cries %s, health %.2f" % [most, top, near, Q.spoken, M.life.health]); return
+	var c: SafariCar; var v: Viewpoint = null
+	if a.has("point"):
+		v = V.points[k]; c = v.car; var f := Vector2(-sin(v.heading), -cos(v.heading)); _at(c.middle() + f * 95.0); _run_at(c.middle(), false); await wait(150); print("  before: state %d, people %d" % [v.state, v.folk.size()])
+	else:
+		c = V.cars[0]; var r: Dictionary = V.rings[k]; var i := 0; for q in 400: i = randi() % r.p.size(); if V.world.is_free(r.p[i], 3.0) and r.v[i] > 6.0: break
+		for o in V.cars: if o != c: o.go_home(); o.pause = 1e9
+		c.start(r, i); c._tired = 1e9; var side := 46.0 if a.has("front") else -46.0; _at(c.middle() + c.fwd() * side); _run_at(c.middle(), false); await wait(60 if a.has("front") else 20)
+	var fast := 0.0; var slow := 0.0; var near := INF; var hits := 0; var far := 0.0; var t0 := -1.0; var line := []; var off := 0.0; var secs := 40
+	for i in 60 * secs:
+		var p := Vector2(L.position.x, L.position.z); var d := p.distance_to(c.middle()); near = minf(near, d); fast = maxf(fast, c.speed); slow = minf(slow, c.speed); far = maxf(far, d)
+		if c.real and c.state == SafariCar.FLEE: hits += _hits(c); off = maxf(off, (c.rear - c._point(c.at)).length() if i > 60 * 8 else 0.0); if t0 < 0.0: t0 = i / 60.0
+		if a.has("roar"): L.auto = {x = 0.0, roar = i == 5}
+		else: _run_at(c.middle(), L.stamina > 0.05 and i < 60 * 24)
+		if a.has("roar"): C.global_position = L.position + Vector3.UP * 4.0; C.look_at(c.position)
+		await get_tree().physics_frame
+		if i % 240 == 0: line.append("%ds car %.1f lion %.1f gap %.0f st%d%s" % [i / 60, c.speed, L.speed, d, c.state, " v%d" % v.state if v else ""])
+	print("SCARE %s: fled after %.1f s, fastest %.1f, backwards %.1f, nearest %.1f m, furthest %.0f m, off the line %.1f m, touched %d, cries %s\n     %s" % [" ".join(a), t0, fast, slow, near, far, off, hits, Q.spoken, ", ".join(line)])
+	if v: _at(c.middle() * 0.0 + v.at + Vector2(600, 0)); C.global_position = L.position + Vector3.UP * 4.0; await wait(30); print("SCARE when he has gone: state %d, car %.1f m from its place" % [v.state, c.middle().distance_to(v._spot[0])])
+func wait(n: int) -> void: for i in n: await get_tree().physics_frame

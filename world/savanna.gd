@@ -242,7 +242,7 @@ func _finish(job: int) -> void:
 ## The land itself comes ready-made from world/land.bin. When this script has changed since, it is worked out again on all processor cores and stored.
 const LAND := "res://world/land.bin"
 func _terrain() -> void:
-	var n := int(SIZE / STEP) + 1; var tiles := (n - 1) / TILE; var key := FileAccess.get_file_as_string("res://world/savanna.gd").get_slice("# ---- acacias", 0).md5_text() if OS.has_feature("editor") else ""; var f := FileAccess.open(LAND, FileAccess.READ)
+	var n := int(SIZE / STEP) + 1; var tiles := (n - 1) / TILE; var key := FileAccess.get_file_as_string("res://world/savanna.gd").get_slice("# ---- acacias", 0).md5_text() if FileAccess.file_exists("res://world/savanna.gd") and OS.has_feature("editor") else ""; var f := FileAccess.open(LAND, FileAccess.READ)
 	if f == null or key != "" and f.get_pascal_string() != key: f = null; await _bake(n, tiles, key); f = FileAccess.open(LAND, FileAccess.READ)
 	f.seek(0); f.get_pascal_string(); var parts: Array[PackedByteArray] = []
 	for i in 3: var full := f.get_32(); var size := f.get_32(); parts.append(f.get_buffer(size).decompress(full, FileAccess.COMPRESSION_ZSTD)); await _breathe()

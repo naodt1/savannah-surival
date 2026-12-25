@@ -51,6 +51,11 @@ var winded := false
 var flat_out := false      # running for all he is worth, not just covering ground
 var _rush := 0.0
 ## A run is an easy one, until there is something to catch or to get away from.
+## People and cars that run from him, by who looks after them: he goes flat out after these too.
+static var runners := {}
+## He runs straight at this place.
+func rushing(p: Vector2, reach: float) -> bool:
+	var v := p - Vector2(position.x, position.z); var d := v.length(); return speed > 5.5 and d < reach and Vector2(-sin(heading), -cos(heading)).dot(v / maxf(d, 0.1)) > lerpf(0.4, 0.9, smoothstep(4.0, 35.0, d))
 func _in_earnest(dt: float) -> bool:
 	if cam == null: return not auto.get("easy", false)
 	if lock != null or springing or auto.get("flat", false): return true
@@ -63,6 +68,7 @@ func _in_earnest(dt: float) -> bool:
 				if m.down(): continue
 				var v: Vector2 = m.p2() - here; var d := v.length()
 				if d < 28.0 and fwd.dot(v / maxf(d, 0.1)) > 0.5 or m.state == Prey.CHARGE and d < 40.0: _rush = 1.5
+		for l: Array in runners.values(): for q: Vector2 in l: if q.distance_to(here) < 55.0 and fwd.dot((q - here).normalized()) > 0.4: _rush = 1.5
 		var p: Prides = get_tree().get_first_node_in_group("prides")
 		if p and p.hostile() and p.rival_near(position, 40.0): _rush = 1.5
 	return _rush > 0.0
@@ -125,7 +131,7 @@ func _roar_now(still: bool) -> void:
 	if not rig.roar(n): return
 	if _bout: _bout.kill()
 	var p: AudioStreamPlayer3D = _sfx[n]; p.volume_db = 0.0; p.pitch_scale = 1.0; p.play()
-	get_tree().create_timer(LionRig.ROARS[n].hit).timeout.connect(func() -> void: if rig.is_roaring(): get_tree().call_group("herds", "roar_heard", global_position); get_tree().call_group("prides", "roar_from", self))
+	get_tree().create_timer(LionRig.ROARS[n].hit).timeout.connect(func() -> void: if rig.is_roaring(): get_tree().call_group("herds", "roar_heard", global_position); get_tree().call_group("prides", "roar_from", self); if cam: get_tree().call_group("people", "roar_heard", global_position))
 func _hush() -> void:
 	if not _sfx.bout.playing or not rig.is_roaring(): return
 	rig.stop_roar(); _bout = create_tween(); _bout.tween_property(_sfx.bout, "volume_db", -50.0, 0.5); _bout.tween_callback(_sfx.bout.stop)

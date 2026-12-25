@@ -20,8 +20,30 @@ var cars: Array[SafariCar] = []
 var points: Array[Viewpoint] = []
 var kit := CarKit.new()
 var built := false
+signal cried(who: Node3D, woman: bool, many: bool)      # somebody screams
 var _beat := 0; var _seen := -1.0; var _idle := {}
 
+func _ready() -> void: add_to_group("people")
+## He charges, or walks right up to them. Someone who only passes by, or lies there, frightens nobody.
+func frightful(p: Vector2, reach := 45.0) -> bool:
+	if lion == null or not lion.visible: return false
+	if lion.rushing(p, reach): return true
+	var v := p - Vector2(lion.position.x, lion.position.z); return lion.pose == 0 and lion.speed > 0.8 and v.length() < 11.0 and Vector2(-sin(lion.heading), -cos(lion.heading)).dot(v.normalized()) > 0.3
+func roar_heard(from: Vector3) -> void:
+	for c in traffic(): if c.real and c.position.distance_to(from) < 55.0: c.scare()
+	for v in points: if v.state != Viewpoint.NOBODY and v.car.position.distance_to(from) < 60.0: v.panic()
+## Every car that may be met on a track.
+func traffic() -> Array[SafariCar]:
+	var l := cars.duplicate(); for v in points: if v.state == Viewpoint.AWAY: l.append(v.car)
+	return l
+## The place on a track where a car that stands beside it can best drive on: [the route, where].
+func way_on(p: Vector2, f: Vector2) -> Array:
+	var best := []; var bs := INF
+	for r in rings:
+		for k: int in r.p.size():
+			var d: float = r.p[k].distance_to(p + f * 6.0); if d > 40.0: continue
+			var s := d + 9.0 * (1.0 - f.dot((r.p[(k + 1) % r.p.size()] - r.p[k]).normalized())); if s < bs: bs = s; best = [r, k]
+	return best
 func build() -> void:
 	kit.load_all(); await world._breathe()
 	for t in tracks:
@@ -50,6 +72,7 @@ func _physics_process(dt: float) -> void:
 		if c.out and not want and (jumped or share() <= 0.0 or c.real == false or c.position.distance_to(eye()) > 120.0 and hidden_from_view(c.position)): c.go_home()
 		c.step(dt)
 	for v in points: v.step(dt, jumped)
+	if _beat % 10 == 0: Lion.runners.cars = traffic().filter(func(c: SafariCar) -> bool: return c.real and c.state == SafariCar.FLEE).map(func(c: SafariCar) -> Vector2: return c.middle()) + points.filter(func(v: Viewpoint) -> bool: return v.scared and v.state == Viewpoint.GOING_IN).map(func(v: Viewpoint) -> Vector2: return v.car.middle())
 ## Puts a car somewhere on a track, out of the player's sight and away from the others.
 func _send(c: SafariCar) -> void:
 	if rings.is_empty(): return
@@ -136,7 +159,10 @@ func _ring(t: PackedVector2Array) -> Dictionary:
 		var d1 := p[i] - p[(i - 3 + n) % n]; var d2 := p[(i + 3) % n] - p[i]; var bend := absf(d1.angle_to(d2)) / maxf((d1.length() + d2.length()) * 0.5, 0.5)
 		var hill := absf(world.ground(p[(i + 2) % n].x, p[(i + 2) % n].y) - world.ground(p[i].x, p[i].y)) / 4.0; v[i] = clampf(sqrt(1.5 / maxf(bend, 0.001)), 2.2, 8.3) * lerpf(1.0, 0.55, smoothstep(0.10, 0.35, hill))
 	for lap in 2: for k in n: var i := (n * 2 - 1 - k) % n; v[i] = minf(v[i], sqrt(v[(i + 1) % n] ** 2 + 2.0 * 0.9 * STEP))
-	return {p = p, v = v, closed = round_trip}
+	var w := PackedFloat32Array(); w.resize(n)                # and how fast in a fright
+	for i in n: var d1 := p[i] - p[(i - 3 + n) % n]; var d2 := p[(i + 3) % n] - p[i]; w[i] = clampf(sqrt(3.4 / maxf(absf(d1.angle_to(d2)) / maxf((d1.length() + d2.length()) * 0.5, 0.5), 0.001)), 3.0, 12.5)
+	for lap in 2: for k in n: var i := (n * 2 - 1 - k) % n; w[i] = minf(w[i], sqrt(w[(i + 1) % n] ** 2 + 2.0 * 2.6 * STEP))
+	return {p = p, v = v, w = w, closed = round_trip}
 ## The place near the end of a line where a car can turn round: [how many points before the end, the loop].
 func _loop(line: PackedVector2Array) -> Array:
 	const R := 7.0; var n := line.size(); var best := [mini(10, n / 3), PackedVector2Array()]; var bs := -INF

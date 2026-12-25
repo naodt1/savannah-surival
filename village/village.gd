@@ -3,6 +3,7 @@ extends Node3D
 ## A Maasai homestead and its day. Everybody has a place for every hour; near the player they walk there, far away they simply are there.
 ## People are never hurt here, and they only answer a lion: first with shouts, then with raised spears, and a lion who leaves is left alone.
 signal note(text: String)
+signal cried(who: Node3D, woman: bool, many: bool)
 var world: Savanna; var lion: Lion; var lions: Array[Lion] = []; var day: Daytime; var centre: Vector2; var graze: Vector2
 var herd: Herd: 
 	set(v): herd = v; _lead()
@@ -14,10 +15,11 @@ enum {CALM, SEEN, SPEARS}
 var folk: Array[Dictionary] = []; var state := CALM; var foe: Lion
 var _hour := -1.0; var _awake := false; var _tick := 0.0; var _notice := 0.0; var _press := 0.0; var _warn := 0.0; var _gone := 0.0; var _pause := 0.0; var _said := -1000.0; var _beat := 0.0; var _dance := 0.0; var _took := false
 var _fly: Array[Dictionary] = []; var _spear: ArrayMesh
+func _ready() -> void: add_to_group("people")
 func build() -> void:
 	home = Homestead.new(); home.world = world; home.centre = centre; home.graze = graze; add_child(home); await home.build(); _lead()
 	for i in FOLK.size():
-		var p := Person.make(FOLK[i], 400 + i * 7); add_child(p); p.visible = false; folk.append({n = p, i = i, goal = _house(i).door, at = Vector2.ZERO, face = centre, act = "stand", thing = "", run = false, inside = true, path = [], v = 0.0, herds = false, fresh = true, there = true, aim = 0.0, spears = 2, stuck = 0.0, wait = 0.0, turn = 0, act_now = "", thing_now = "-"})
+		var p := Person.make(FOLK[i], 400 + i * 7); add_child(p); p.visible = false; folk.append({n = p, i = i, goal = _house(i).door, at = Vector2.ZERO, face = centre, act = "stand", thing = "", run = false, inside = true, path = [], v = 0.0, herds = false, fresh = true, there = true, aim = 0.0, spears = 2, stuck = 0.0, wait = 0.0, turn = 0, act_now = "", thing_now = "-", scared = 0.0})
 		p.released.connect(_thrown.bind(folk[-1])); await world._breathe()
 	_spear = _make_spear(); forget()
 func _lead() -> void:
@@ -31,7 +33,7 @@ func forget() -> void:
 	for s in _fly: s.n.queue_free()
 	_fly.clear(); if folk.is_empty(): return
 	_hour = day.hour; home.close(_want_shut()); home.burn(day.hour)
-	for d in folk: d.spears = 2; d.wait = 0.0; d.aim = 0.0; d.turn = -1; d.herds = false; _daily(d); _put(d)
+	for d in folk: d.spears = 2; d.scared = 0.0; d.wait = 0.0; d.aim = 0.0; d.turn = -1; d.herds = false; _daily(d); _put(d)
 # ------------------------------------------------ the day
 func _out() -> bool: return herd is Cattle and not (herd as Cattle).at_home()
 func _want_shut() -> float: var h := day.hour; return 0.0 if _out() or h > 6.0 and h < 18.6 else 1.0
@@ -138,7 +140,7 @@ func _walk(d: Dictionary, dt: float) -> void:
 	var left := p.distance_to(goal); var top := 4.6 if d.run else 1.4 if left < 3.0 or not d.herds else 2.2; var w := (to - p).normalized(); w = (w + world.avoid(p, w, d.v) * 0.8).normalized(); d.v = move_toward(d.v, top * clampf(left * 0.9, 0.35, 1.0), dt * 4.0)
 	var q: Vector2 = p + w * (d.v as float) * dt; d.stuck = d.stuck + dt if q.distance_to(to) > p.distance_to(to) - (d.v as float) * dt * 0.25 else 0.0
 	if d.stuck > 4.0: d.stuck = 0.0; if d.path.size() > 1: d.path.pop_front()
-	d.at = q; n.position = home.v3(q); n.rotation.y = lerp_angle(n.rotation.y, atan2(-w.x, -w.y), 1.0 - exp(-7.0 * dt)); n.pace = d.v; _show(d, "run" if d.v > 2.4 else "herd" if d.herds else "walk", d.thing)
+	d.at = _apart(q); n.position = home.v3(d.at); n.rotation.y = lerp_angle(n.rotation.y, atan2(-w.x, -w.y), 1.0 - exp(-7.0 * dt)); n.pace = d.v; _show(d, "run" if d.v > 2.4 else "herd" if d.herds else "walk", d.thing)
 # ------------------------------------------------ the lion
 func _p(l: Lion) -> Vector2: return Vector2(l.position.x, l.position.z)
 func _all() -> Array:
@@ -173,7 +175,7 @@ func _watch(dt: float) -> void:
 		return
 	_gone = 0.0; if worst != foe and (not is_instance_valid(foe) or _off(_p(foe)) > LEAVE or _has_cow(worst)): foe = worst
 	var took := _has_cow(foe); if took and not _took: wary = minf(wary + 0.25, 1.0)
-	_took = took; _press = minf(_press, 9.0); var close := _off(_p(foe)) < (24.0 if _out() and _p(foe).distance_to(herd.centre) < 70.0 else 6.0); _press = _press + dt * (4.0 if took else 2.0 if fear else 1.0) if took or close and not _leaving(foe) else maxf(_press - dt * 0.7, 0.0)
+	_took = took; _press = minf(_press, 9.0); var close := _off(_p(foe)) < (24.0 if _out() and _p(foe).distance_to(herd.centre) < 70.0 else 6.0); var hunts := foe == lion and folk.any(func(d: Dictionary) -> bool: return d.scared > 0.0); _press = _press + dt * (4.0 if took else 2.0 if fear or hunts else 1.0) if took or close and (hunts or not _leaving(foe)) else maxf(_press - dt * 0.7, 0.0)
 	if state == SEEN and _press > 5.0: state = SPEARS; _warn = 0.0
 	elif state == SPEARS and _press <= 0.0 and _off(_p(foe)) > 45.0: state = SEEN
 func _stand_down() -> void:
@@ -183,6 +185,31 @@ func _leaving(l: Lion) -> bool:
 	if l.speed < 1.4: return false
 	var to := (_p(l) - (herd.centre if _out() and _p(l).distance_to(herd.centre) < _p(l).distance_to(centre) else centre)).normalized(); return Vector2(-sin(l.heading), -cos(l.heading)).dot(to) > 0.25
 func _say(t: String) -> void: var now := Time.get_ticks_msec() / 1000.0; if foe == lion and now - _said > 45.0: _said = now; note.emit(t)
+## He runs at someone, or roars beside them: those without a spear run, screaming. Nobody is hurt.
+func _frighten(d: Dictionary) -> void:
+	if d.scared <= 0.0: cried.emit(d.n, FOLK[d.i] in ["woman", "old_woman", "girl", "boy"], false)
+	d.scared = 2.2 if d.i in MORANI else 8.0; _notice = 1.0
+func _fears(dt: float) -> void:
+	for d in folk:
+		if d.scared > 0.0: d.scared -= dt
+		if not d.n.visible: continue
+		if lion.rushing(d.at, 11.0 if d.i in MORANI else 38.0): _frighten(d)      # the young men stand until he is almost on them
+	Lion.runners.village = folk.filter(func(d: Dictionary) -> bool: return d.scared > 0.0 and d.n.visible).map(func(d: Dictionary) -> Vector2: return d.at)
+func roar_heard(from: Vector3) -> void:
+	if not _awake: return
+	for d in folk: if d.n.visible and not d.i in MORANI and (d.at as Vector2).distance_to(Vector2(from.x, from.z)) < 55.0: _frighten(d)
+## They leap out of his way: he never runs through anybody.
+func _apart(p: Vector2) -> Vector2:
+	var v := p - _p(lion); var r := 1.5 * lion.size; if lion.cub or v.length() > r or absf(lion.position.y - home.v3(p).y) > 2.0: return p
+	var f := Vector2(-sin(lion.heading), -cos(lion.heading)); var out := f.orthogonal() * (1.0 if v.dot(f.orthogonal()) >= 0.0 else -1.0); return p.lerp(_p(lion) + (v.normalized() * 0.3 + out).normalized() * r, 0.35)
+func _run_off(d: Dictionary) -> bool:
+	if d.scared <= 0.0: return false
+	var p: Vector2 = d.at; var from := p - _p(lion)
+	if d.i in MORANI: _go(d, home._clear(p + from.normalized().rotated((d.i - 4) * 0.4) * 11.0), _p(lion), "stand", "spear" if d.spears > 0 else "stick"); d.herds = false; d.run = true; return true
+	if p.distance_to(centre) < Homestead.R + 70.0 and (_in(p) or from.dot(centre - p) > -8.0 * from.length()): _sleep(d)      # home, unless he stands in between
+	else:
+		var to := p + from.normalized().rotated((d.i - 1) * 0.35) * 30.0; if d.there or d.fresh or (d.goal as Vector2).distance_to(p) < 9.0 or not d.run: _go(d, home._clear(to), to + from, "stand", "stick")
+	d.herds = false; d.run = true; return true
 ## Who answers, and where he stands: between the lion and what he looks after, together with the others.
 func _answer(d: Dictionary) -> bool:
 	if state == CALM or not is_instance_valid(foe): return false
@@ -261,16 +288,17 @@ func _physics_process(dt: float) -> void:
 		_awake = true
 		for d in folk: d.n.process_mode = Node.PROCESS_MODE_INHERIT
 		forget()
-	_beat += dt * 1.12; _dance += dt; var step := _tick; if slow: _tick = 0.0; _watch(step)
+	_beat += dt * 1.12; _dance += dt; var step := _tick; if slow: _tick = 0.0; _fears(step); _watch(step)
 	var want := _want_shut(); if home.shut != want: home.close(move_toward(home.shut, want, dt / 9.0))
 	var cam := get_viewport().get_camera_3d(); var eye := cam.global_position if cam else lion.position
 	for d in folk:
 		var n: Person = d.n
 		if slow:
 			d.herds = false
-			if not _answer(d): _daily(d)
+			if not _run_off(d) and not _answer(d): _daily(d)
 		n.beat = _beat; var gap := n.position.distance_to(eye)
 		if gap > 130.0 and (d.at as Vector2).distance_to(d.goal) > 30.0 and slow and not d.run and herd and not herd.on_screen(n.position): _put(d); continue
 		if gap > 200.0 and Engine.get_physics_frames() % 4 != d.i % 4: continue
+		if (d.at as Vector2).distance_to(me) < 1.4: d.at = _apart(d.at); n.position = home.v3(d.at)
 		_walk(d, dt * (4.0 if gap > 200.0 else 1.0)); if n.visible and gap > 330.0: n.visible = false
 	_spears(dt); _flight(dt)
