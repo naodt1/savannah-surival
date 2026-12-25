@@ -1,0 +1,11 @@
+class_name CarDust
+## The dust a car leaves behind on a dry track.
+static func make() -> GPUParticles3D:
+	var q := QuadMesh.new(); q.size = Vector2(1.0, 1.0); var m := StandardMaterial3D.new(); m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.vertex_color_use_as_albedo = true; m.roughness = 1.0; m.metallic_specular = 0.0; m.proximity_fade_enabled = true; m.proximity_fade_distance = 0.6; m.billboard_keep_scale = true
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8); var nz := FastNoiseLite.new(); nz.seed = 3; nz.frequency = 0.06; nz.fractal_octaves = 3      # a ragged puff, not a round ball
+	for y in 64: for x in 64: var d := Vector2(x - 31.5, y - 31.5).length() / 31.5; img.set_pixel(x, y, Color(1, 1, 1, clampf((smoothstep(1.0, 0.15, d)) * (0.55 + nz.get_noise_2d(x, y) * 0.9), 0.0, 1.0)))
+	m.albedo_texture = ImageTexture.create_from_image(img); q.material = m
+	var p := ParticleProcessMaterial.new(); p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(0.85, 0.05, 0.15); p.direction = Vector3(0, 0.6, 1); p.spread = 28.0; p.initial_velocity_min = 0.4; p.initial_velocity_max = 2.2; p.gravity = Vector3(0.3, 0.16, 0.1); p.damping_min = 0.6; p.damping_max = 1.2; p.angle_min = -180.0; p.angle_max = 180.0; p.angular_velocity_min = -14.0; p.angular_velocity_max = 14.0; p.scale_min = 0.8; p.scale_max = 1.5; p.color = Color(0.70, 0.56, 0.43, 0.42)
+	var g := CurveTexture.new(); var c := Curve.new(); c.max_value = 5.0; c.add_point(Vector2(0, 0.7)); c.add_point(Vector2(0.3, 2.4)); c.add_point(Vector2(1, 4.6)); g.curve = c; p.scale_curve = g
+	var a := CurveTexture.new(); var ac := Curve.new(); ac.add_point(Vector2(0, 0.0)); ac.add_point(Vector2(0.08, 1.0)); ac.add_point(Vector2(0.4, 0.5)); ac.add_point(Vector2(1, 0.0)); a.curve = ac; p.alpha_curve = a
+	var n := GPUParticles3D.new(); n.amount = 80; n.lifetime = 4.2; n.local_coords = false; n.process_material = p; n.draw_pass_1 = q; n.emitting = false; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visibility_range_end = 260.0; n.visibility_aabb = AABB(Vector3(-15, -3, -8), Vector3(30, 12, 45)); return n

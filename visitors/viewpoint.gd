@@ -1,0 +1,90 @@
+class_name Viewpoint
+extends Node3D
+## A parked car and a few people beside it, by day. When a lion comes near they walk to the car and get in, the guide last.
+enum {NOBODY, OUTSIDE, GOING_IN, INSIDE}
+var V: Visitors
+var number := 0
+var car: SafariCar
+var state := NOBODY
+var at := Vector2.ZERO; var heading := 0.0
+var folk: Array[Dictionary] = []      # {n, i (seat), who, spot, p, h, t, thing, in_}
+var _safe := 0.0; var _tick := 0; var _there := false
+func place(p: Vector2, h: float) -> void:
+	at = p; heading = h; var f := Vector2(-sin(h), -cos(h)); var best := p - f * 3.0; var room := -INF
+	for back: float in [3.0, 4.5, 6.0]:                        # the car stands crosswise a little behind, its right side to the view
+		for side: float in [0.0, 3.0, -3.0, 6.0, -6.0]:
+			var q := p - f * back + Vector2(-f.y, f.x) * side; var r := 3.0; for o: Vector3 in V.world.near(q): r = minf(r, Vector2(o.x, o.y).distance_to(q) - o.z - 2.2)
+			r -= absf(side) * 0.05 + back * 0.02; if r > room: room = r; best = q
+	car = SafariCar.new(); car.V = V; car.number = number + 1; V.add_child(car); car.park(best, h + PI / 2.0); car.out = false
+## Local to the car: x is towards the view.
+func _world(l: Vector2) -> Vector2: var f := car.fwd(); return car.middle() + Vector2(-f.y, f.x) * l.x - f * l.y
+func step(dt: float, jumped: bool) -> void:
+	_tick += 1; var far := car.position.distance_to(V.eye()); var unseen := far > Visitors.FAR or jumped or _tick < 60 or V.hidden_from_view(car.position) and far > 90.0
+	var want := V.open() and V.day.hour > Visitors.OPENS + 0.5 + number * 0.3 and V.day.hour < Visitors.CLOSES - 0.4
+	if want != _there and (unseen or V.share() <= 0.0): _there = want; car.out = want; if not want: _leave(); car._show(false)
+	if not _there: return
+	car.step(dt); car._mark(car.real)
+	if far > Visitors.CROWD * 1.25:
+		if state != NOBODY: _leave()
+	elif state == NOBODY and far < Visitors.CROWD: _arrive()
+	if state == NOBODY: return
+	if _tick % 10 == 0: _watch()
+	for p in folk: if not p.in_: _one(p, dt)
+func _leave() -> void:
+	for p in folk: if p.n and not p.in_: V.give_back(p.n)
+	folk.clear(); car._empty(); state = NOBODY
+func _arrive() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = number * 77 + int(V.day.days) * 13; var many := r.randi_range(2, 5); state = OUTSIDE; var spots := [Vector2(2.3, -1.5), Vector2(3.7, 0.5), Vector2(4.3, 1.35), Vector2(3.4, -2.2), Vector2(2.5, 2.3)]
+	for i in many:
+		var l: Vector2 = spots[i] + Vector2(r.randf_range(-0.25, 0.25), r.randf_range(-0.25, 0.25)); folk.append({n = null, i = i, who = "guide" if i == 0 else ["tourist_f", "tourist_m"][(i + number) % 2], spot = l, p = _world(l), h = heading + r.randf_range(-0.4, 0.4), t = 0.0, thing = "binoculars" if i == 0 else ["camera", "phone", "camera", "binoculars"][(i + number) % 4], in_ = false, wait = i * 0.12, go = 0.0, up = i > 1, k = 0.0, yaw = 0.0})
+	if V.nearest_lion(at) and _lion() < 75.0:                   # someone is already near: they are in the car
+		for p in folk: p.n = V.someone(p.who); _get_in(p)
+		state = INSIDE
+func _lion() -> float:
+	var l := V.nearest_lion(car.middle()); if l == null: return INF
+	return Vector2(l.position.x, l.position.z).distance_to(car.middle())
+func _watch() -> void:
+	var dt := 10.0 / 60.0; var d := _lion(); var l := V.nearest_lion(car.middle()); var hurry := l.speed * 3.0 if l else 0.0; car.subject = V.sight(car.middle(), 95.0)
+	match state:
+		OUTSIDE:
+			if d < 60.0 + hurry:
+				state = GOING_IN; var k := 0; for p in folk: p.go = randf_range(0.2, 0.9) + k * 0.25 if p.i > 0 else 0.0; k += 1
+		GOING_IN:
+			if folk.all(func(p: Dictionary) -> bool: return p.in_): state = INSIDE; _safe = 0.0
+		INSIDE:
+			_safe = _safe + dt if d > 110.0 else 0.0
+			if _safe > 20.0: state = OUTSIDE; for p in folk: _get_out(p)
+func _get_in(p: Dictionary) -> void: p.in_ = true; car.crew.append(p); p.up = p.i > 1 and randf() < 0.6; car.take_in(p); p.t = randf_range(1.0, 3.0)
+func _get_out(p: Dictionary) -> void:
+	p.in_ = false; car.crew.erase(p); p.n.reparent(V, false); p.p = _world(_door(p)); p.h = heading; p.go = 0.0; p.t = 0.0
+func _door(p: Dictionary) -> Vector2: return Vector2(1.25, -0.35 if p.i < 2 else 0.60)
+func _one(p: Dictionary, dt: float) -> void:
+	if p.n == null:
+		p.wait -= dt; if p.wait > 0.0: return
+		p.n = V.someone(p.who); p.n.reparent(V, false)
+	var to: Vector2 = p.p; var pace := 0.0; var seen: Node3D = car.subject if is_instance_valid(car.subject) else null; p.t -= dt
+	if state == GOING_IN:
+		p.go -= dt; var last: bool = p.i > 0 or folk.all(func(o: Dictionary) -> bool: return o.i == 0 or o.in_); var goal := _world(_door(p) if last else Vector2(1.7, 1.5))      # the guide holds the door until everyone is in
+		if p.go <= 0.0:
+			if p.p.distance_to(goal) > 0.15: to = goal; pace = 3.4 if _near else 2.1
+			elif last: _get_in(p); return
+	elif p.p.distance_to(_world(p.spot)) > 0.25: to = _world(p.spot); pace = 1.25
+	if pace > 0.0:
+		var v: Vector2 = (to - p.p).limit_length(pace * dt); p.p += v; p.h = lerp_angle(p.h, atan2(-v.x, -v.y), 1.0 - exp(-8.0 * dt))
+		if p.get("doing", "") != "walk": p.doing = "walk"; p.n.act("run" if pace > 3.0 else "walk", 0.25); p.n.look_away()
+	else:
+		var face: float = heading if seen == null else atan2(-(seen.position.x - p.p.x), -(seen.position.z - p.p.y)); if p.get("doing", "") in ["talk", "listen"] and p.get("with", null): face = atan2(-(p.with.p.x - p.p.x), -(p.with.p.y - p.p.y))
+		p.h = lerp_angle(p.h, face, 1.0 - exp(-1.8 * dt))
+		if p.get("doing", "") == "walk" or p.t <= 0.0: _busy(p, seen)
+	p.n.pace = pace; p.n.position = Vector3(p.p.x, V.world.ground(p.p.x, p.p.y), p.p.y); p.n.rotation.y = p.h; if _tick % 6 == 0: p.n.feet(V.world); _near = _lion() < 22.0
+var _near := false
+func _busy(p: Dictionary, seen: Node3D) -> void:
+	p.t = randf_range(4.0, 11.0); var what := "stand"; var r := randf(); p.with = null; p.n.hold(p.thing)
+	if state == GOING_IN: what = "stand"
+	elif r < (0.7 if seen else 0.4): what = {camera = "photo", binoculars = "binoculars", phone = "phone"}[p.thing]
+	elif r < (0.8 if seen else 0.5): what = "point"
+	elif r < 0.92:
+		var o: Dictionary = folk.pick_random(); if o != p and not o.in_ and o.p.distance_to(p.p) < 3.5: what = "talk"; p.with = o; if o.get("doing", "") == "stand": o.with = p; o.doing = "listen"; o.t = p.t; if o.n: o.n.act("listen", 0.4)
+	p.doing = what; p.n.act(what, 0.45); if what == "photo" and car._click and randf() < 0.6: car._click.play()
+	if seen: p.n.look_at_point(seen.global_position + Vector3.UP * 0.8)
+	else: p.n.look_away()

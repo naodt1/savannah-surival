@@ -2,10 +2,10 @@ class_name Voices
 extends Node3D
 ## What people are heard saying and doing. All of it is made with ElevenLabs and lies in audio/people/. One thing at a time, and never the same line twice in a row.
 const DIR := "res://audio/people/"
-var village: Village; var visitors: Node; var lion: Lion; var day: Daytime
+var village: Village; var visitors: Visitors; var lion: Lion; var day: Daytime
 var spoken := {}                        # line -> how often: for the tests
 var _yard: AudioStreamPlayer3D; var _hum: AudioStreamPlayer3D; var _murmur: AudioStreamPlayer3D; var _line: AudioStreamPlayer3D; var _t := 0.0
-var _rest := 6.0; var _whistle := 12.0; var _was := 0; var _left: Array = []; var _answer := ""; var _by: Node3D
+var _rest := 6.0; var _whistle := 12.0; var _was := 0; var _left: Array = []; var _answer := ""; var _by: Node3D; var _seen: SafariCar; var _told := 0.0; var _last := ""
 func _ready() -> void:
 	_yard = _loop("village", -7.0, 11.0, 170.0); _hum = _loop("hum", -5.0, 10.0, 150.0); _murmur = _loop("murmur", -9.0, 5.0, 60.0); _line = _voice(null, 0.0, 7.0, 110.0)
 func _voice(s: AudioStream, db: float, near: float, far: float) -> AudioStreamPlayer3D:
@@ -44,4 +44,21 @@ func _home(v: Village) -> void:
 	if _rest > 0.0 or h < 6.5 or h > 11.0: return                    # "Good morning. Where are the cattle today?"
 	var close := men.filter(func(d: Dictionary) -> bool: return d.n.position.distance_to(lion.position) < 60.0)
 	if v._out() and close.size() > 1: close.shuffle(); say("talk1", close[0].n, 2.0); _by = close[1].n; _answer = "talk2"
-func _guests() -> void: pass
+## People at a car who can see him: they whisper, the guide keeps them quiet. Nothing is said far away.
+func _guests() -> void:
+	var best: SafariCar = null; var bd := 70.0; var out: Array = []; var all := visitors.cars.duplicate()
+	for v in visitors.points: all.append(v.car)
+	for c: SafariCar in all:
+		if not c.real: continue
+		var d := c.position.distance_to(lion.position); if d < bd: bd = d; best = c
+	for v in visitors.points:
+		var o := v.folk.filter(func(p: Dictionary) -> bool: return p.n != null and not p.in_); if o.size() > 1 and v.state == Viewpoint.OUTSIDE and v.car.position.distance_to(lion.position) < 130.0: out = o
+	_level(_murmur, not out.is_empty(), (out[0].n.global_position if not out.is_empty() else Vector3.ZERO) + Vector3.UP * 1.5)
+	_told -= 0.25
+	if best == null: _seen = null; return
+	var crew := best.crew.filter(func(p: Dictionary) -> bool: return p.n != null and p.n.is_inside_tree()); var guide := crew.filter(func(p: Dictionary) -> bool: return p.i == 0); var guests := crew.filter(func(p: Dictionary) -> bool: return p.i > 0)
+	if _line.playing or _told > 0.0 or guests.is_empty(): return
+	if _seen != best: _seen = best; if not guide.is_empty(): say(["guide1", "guide2"].pick_random(), guide[0].n, -1.0); _told = randf_range(9.0, 14.0); return
+	var l: Array = ["guest1", "guest3"]; if bd < 30.0: l.append("guest2")
+	if _last in ["guest1", "guest2", "guest3"]: l.append("guest4")      # only once there was something to photograph
+	l.erase(_last); _last = l.pick_random(); say(_last, guests.pick_random().n, -2.0); _told = randf_range(22.0, 50.0)
