@@ -1,0 +1,50 @@
+shader_type sky;
+render_mode use_half_res_pass;
+uniform vec3 sun_dir = vec3(0.0,1.0,0.0);
+uniform vec3 moon_dir = vec3(0.0,-1.0,0.0);
+uniform float day = 1.0;      // 0 night .. 1 day
+uniform float dusk = 0.0;     // 1 when the sun is on the horizon
+uniform float cloud = 0.45;
+float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float h3(vec3 p){ p=fract(p*vec3(0.1031,0.1030,0.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ float a=0.5,s=0.0; for(int i=0;i<5;i++){ s+=a*vn(p); p=mat2(vec2(1.6,1.2),vec2(-1.2,1.6))*p+3.1; a*=0.5; } return s; }
+vec3 air(vec3 d){
+	float up=max(d.y,0.0); float s=max(dot(d,sun_dir),0.0);
+	vec3 top=mix(vec3(0.004,0.007,0.018),vec3(0.085,0.21,0.50),day); vec3 hor=mix(vec3(0.014,0.021,0.040),vec3(0.62,0.58,0.50),day);
+	vec3 c=mix(hor,top,pow(1.0-exp(-up*4.2),0.85));
+	vec3 warm=vec3(0.95,0.36,0.10)*exp(-up*5.0)*(0.25+0.95*pow(s*0.5+0.5,5.0))+vec3(0.42,0.13,0.20)*exp(-abs(up-0.22)*5.0)*0.45; c=mix(c,warm+c*0.35,dusk*0.85*exp(-up*1.6));
+	c+=vec3(1.0,0.75,0.45)*pow(s,24.0)*0.16*max(day,dusk*0.6)+vec3(1.0,0.85,0.6)*pow(s,320.0)*0.5*max(day,dusk);
+	if(d.y<0.0) c=mix(c,vec3(0.30,0.23,0.15)*(0.03+0.5*day),smoothstep(0.0,-0.25,d.y)); return c;
+}
+void sky(){
+	vec3 d=EYEDIR; vec3 c=air(d);
+	if(AT_HALF_RES_PASS){
+		vec4 o=vec4(0.0);
+		if(d.y>0.015){
+			vec2 p=d.xz/(d.y+0.10); vec2 w=vec2(TIME*0.004,TIME*0.0015); float big=fbm(p*0.42+w); float n=fbm(p*1.15+w*2.0)*0.62+big*0.55; float a=smoothstep(1.02-cloud,1.24-cloud,n+0.10);
+			float m=fbm((p+normalize(sun_dir.xz+0.001)*0.16)*1.15+w*2.0)*0.62+big*0.55; float lit=clamp(0.62+(n-m)*3.2,0.15,1.25);
+			vec3 light=mix(vec3(0.030,0.038,0.060),vec3(1.0,0.97,0.92),day); light=mix(light,vec3(1.0,0.46,0.22),dusk*0.8); vec3 shade=mix(vec3(0.012,0.016,0.028),vec3(0.46,0.50,0.58),day); shade=mix(shade,vec3(0.34,0.17,0.22),dusk*0.7);
+			float ci=smoothstep(0.50,0.85,fbm(vec2(p.x*0.35,p.y*1.5)+w*0.6+9.0))*0.30; o=vec4(mix(shade,light,lit)*(0.72+0.10*day),a*0.92); o.rgb=mix(light*0.8,o.rgb,o.a/(o.a+ci+0.001)); o.a=max(o.a,ci); o.a*=smoothstep(0.015,0.16,d.y);
+		}
+		COLOR=o.rgb; ALPHA=o.a;
+	} else {
+		if(!AT_CUBEMAP_PASS){
+			float night=1.0-smoothstep(0.0,0.35,day);
+			if(night>0.0&&d.y>0.0){
+				vec3 q=d*210.0; vec3 i=floor(q); float r=h3(i); vec3 f=fract(q)-0.5; float tw=0.75+0.25*sin(TIME*3.0+r*90.0); float st=smoothstep(0.35,0.0,length(f))*step(0.986,r)*(0.3+2.2*fract(r*733.0))*tw;
+				float band=exp(-pow(dot(d,normalize(vec3(0.5,0.35,-0.8)))*4.0,2.0)); float mw=band*(0.35+fbm(d.xz*5.0+d.y*3.0))*0.034; c+=(vec3(0.85,0.90,1.0)*st*0.9+vec3(0.75,0.78,1.0)*mw)*night*smoothstep(0.0,0.2,d.y);
+			}
+			float md=dot(d,moon_dir); float disc=smoothstep(0.99955,0.99965,md); c+=(vec3(0.95,0.93,0.85)*disc*(0.75+0.35*fbm(d.xy*60.0))+vec3(0.20,0.24,0.32)*pow(max(md,0.0),260.0)*0.35)*(1.0-day*0.85);
+			float sd=dot(d,sun_dir); c+=vec3(1.0,0.86,0.62)*smoothstep(0.99955,0.9998,sd)*7.0*step(0.0,d.y+0.03);
+			// a snow-capped volcano beyond the hills
+			float az=atan(d.x,-d.z)-0.55; az=az-6.28318*floor(az/6.28318+0.5); float ht=d.y/max(length(d.xz),0.01); float x=abs(az);
+			float ridge=0.245*exp(-pow(x*2.15,1.45))+0.020*(vn(vec2(az*22.0,1.0))-0.5)*smoothstep(0.02,0.15,x)+0.006*vn(vec2(az*80.0,4.0)); ridge=min(ridge,0.212+0.006*vn(vec2(az*40.0,2.0))); float far=0.115+0.030*vn(vec2(az*5.0,7.0))+0.012*vn(vec2(az*19.0,3.0));
+			vec3 haze=air(normalize(vec3(d.x,0.05,d.z)));
+			if(ht<ridge){ float sn=smoothstep(0.158,0.182,ht+0.030*(vn(vec2(az*55.0,ht*60.0))-0.5)+0.012*(vn(vec2(az*150.0,ht*30.0))-0.5)); float sh=clamp(0.6+0.6*sign(sun_dir.x*cos(0.55)+sun_dir.z*sin(0.55))*sign(az)*smoothstep(0.0,0.10,x),0.2,1.1); vec3 lt=mix(vec3(0.03,0.04,0.07),vec3(0.85,0.86,0.90),day)+vec3(0.8,0.30,0.18)*dusk*0.5; vec3 rock=lt*vec3(0.24,0.25,0.31)*sh; vec3 snow=lt*sh*0.95; c=mix(mix(rock,snow,sn),haze,mix(0.94,0.34,smoothstep(0.10,0.20,ht))); }
+			if(ht<far) c=haze*vec3(0.90,0.92,0.96);
+			vec4 cl=HALF_RES_COLOR; c=mix(c,cl.rgb,cl.a*smoothstep(far,far+0.09,ht));
+		} else { c=mix(c,mix(vec3(0.02),vec3(0.66,0.68,0.72),day),0.22); }
+		COLOR=c;
+	}
+}

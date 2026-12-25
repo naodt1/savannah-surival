@@ -1,0 +1,13 @@
+.DS_Store
+.godot/
+__pycache__/
+*.blend1
+# pictures and logs from tests, and half-finished model data: all made again by the build tools
+lion-simulator/build_tools/out/*
+# the untouched zebra and impala coats, which paint_coats.py starts from
+!lion-simulator/build_tools/out/coat_src/
+# the finished game: made by lion-simulator/build_tools/make_itch.sh
+itch.io/*.zip
+# original downloads: Pixabay does not allow passing them on by themselves (sources are listed in the README)
+lion-simulator/build_tools/recordings/*
+!lion-simulator/build_tools/recordings/.gdignore

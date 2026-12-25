@@ -1,0 +1,155 @@
+# Savannah Survival (Godot 4.7)
+
+Open `project.godot` in Godot and press F5.
+
+| Key | Action |
+|---|---|
+| WASD, mouse, wheel | move, look, zoom |
+| Shift | run: an easy one for long ways (about 700 m on one breath), flat out when an animal is locked or close, or in a fight (about 16 s) |
+| F | toggle trot |
+| Ctrl / C | stalk |
+| Space | leap |
+| K | cubs come along with you, or hide and wait |
+| Z | soft call: the lioness and cubs who hear it (260 m) come to you |
+| E / click | swipe; pounce when close to prey; tap to hang on; hold to eat, or to drink at the water |
+| R | roar: standing still gives the full 17-second bout (walk off to stop), moving gives a single roar |
+| X | sit, lie down, stand; time passes quickly while he lies |
+| Tab or right click | lock on to the animal you are looking at; the lioness hunts it too. Again to let go |
+| Q | ask the lioness to hunt with you; press again to send her in |
+| T | tell her to stay or follow; also calls off a hunt |
+| N | six months later: a small card shows only what changed. Press N again straight away to go on |
+| G | pick up or drag a kill; press again to put it down |
+| B | stay with the lioness (cubs), when both are fed and rested |
+| V | night eyes on / off (they open by themselves after dark) |
+| M, J, H | map, journal, help |
+| F5 | save now |
+| Esc | pause menu: resume, save, load, settings, quit to menu |
+
+A gamepad works too.
+
+## A lion's life
+The game opens on the title page and a short introduction (Space skips it). You are Jabari, three years old, at Simba Kopje in the Serengeti.
+- **The paw print** at the lower left is his body. The pad is health; the toes are food, water, breath and how well hidden he is. Eating, drinking and lying down heal wounds.
+- **How long they last** follows real lions: a full belly lasts about 5 days and death from hunger comes after about 14; without water about 4. Cubs last a little over half as long. A day takes about 15 minutes, far less when he lies down. The lioness and cubs can die too; a new lioness joins two days later.
+- **Hyenas hunt lone cubs**: a cub with no grown lion within about 22 m can be chased and killed. Small cubs can only run; big ones may fight a hyena off. The den is safe, and cubs told to hide are hard to find. Rush or roar at hyenas to save a cub; the lioness defends them too.
+- **Family paws**: each lioness and cub has a paw overhead. Toes are food, water, breath and health; the pad is green, amber or red for the worst of them. They drink by themselves when you bring them near water.
+- **Age**: one year of life is three days in the game (`DAYS_PER_YEAR` in `life/life.gd`). He is at his best from five to nine, then slows and greys, and dies of old age at 13 to 15.
+- **Cubs**: stand by the lioness and press B. Two or three cubs are born in the den about a day later. They live on milk at first, then follow you and need meat. Unfed cubs die.
+- **Sons**: when he dies you can live on as his oldest son.
+- **The den**: carry a kill home with G. Meat in the den keeps, and hyenas leave it alone. Heavy animals are dragged slowly and cost more breath; a buffalo makes him stop to rest.
+- **Saving**: F5 or the pause page, at almost any moment, into six slots. The game also saves by itself every four minutes and when you leave.
+- **The map** (M) fills in as you walk. There are twelve places to find on 1.4 km of land.
+
+- **Other prides**: step onto their land and a violet face marks each of its lions, in the open, on the compass, on the small map and on the chart. A face with a mane is a male. Close by, a violet paw shows how strong each one is.
+
+## Hunting
+A wildebeest herd grazes ahead of the start, buffalo to the right past the waterhole. Stalk (Ctrl / C) to within about 15 m, using tall grass and coming from behind, then sprint and press E beside the animal. Tap E to hang on until it goes down. Hold E at the carcass to eat.
+Wildebeest outrun the lion over distance. Buffalo are slower but charge, and herd-mates may come to the rescue. Losses are replaced after a while.
+
+## The animals
+| Animal | Where at the start | What to know |
+|---|---|---|
+| Wildebeest, zebra | ahead; to the left | outrun the lion over distance |
+| Impala | behind | fastest, leaps as it flees, little meat |
+| Warthog | two families, behind and far right | small, quick to turn, tail up when it runs |
+| Buffalo | right, past the waterhole | charges, tap E to hold on |
+| Spotted hyenas | far left | come to kills, grow bolder with time, and eat them. Roar or rush them |
+| Elephants | family ahead and right; bulls alone elsewhere | gather round their calves, warn once (trumpet, ears, a rush that stops short), then charge for real. Back away |
+| Rhinos | far left | nearly blind: creep past at a few metres, but one that hears you run will charge |
+| Giraffes | behind, to the right | browse the acacias. Alone you will mostly be kicked off; with the pride you can bring one down |
+| Leopard | behind, to the left | by day on a bough, at night after impala and warthog. Runs up its tree from lions |
+| Cheetahs | right | sprint impala down at up to 95 km/h, and leave the kill to a lion or to hyenas |
+| Crocodiles | the waterhole | bask on the bank, slide in when you come near, and bite whoever wades in |
+| Guineafowl | long grass | burst out at your feet and warn nearby herds |
+| Vultures | the sky by day | circle over a kill |
+
+About 490 animals in 63 herds live on the map (`ROSTER` in `main.gd`; new herds only ever go at the end, because saves count on the order). Herds wander, so these places change. Prey sees less far at night. A full day lasts about 18 minutes (`DAY_MINUTES` in `world/daytime.gd`).
+The game lowers its 3D resolution a little by itself when the computer is busy.
+
+## Hunting with the lioness
+Lock an animal (Tab or right click) and she goes after the same one. With a lock, holding W steers you at it and the camera follows. Press E when the brackets turn orange to pounce, hold E to hang on (tap for a buffalo), then hold E to eat.
+
+Look towards a herd and press Q. She circles round it, crouches, and waits. Stalk in from your side; she charges when you sprint or the herd bolts, or press Q again to send her first. If she catches something, run in and press E to join: she cannot hold a buffalo alone. She eats with you and follows you afterwards.
+
+## Where things are
+- `life/`: ageing, cubs, death and heirs. `ui/`: title, opening, map, journal, saves (`save.gd`). `hud.gd`: what you see while playing. `world/ambience.gd`: day and night sound.
+- `lion/lion.gd`: speeds, turning, stamina, actions. Tune `WALK`, `TROT`, `GALLOP` at the top.
+- `lion/lion_rig.gd`: the procedural animation. `STRIDE`, `DUTY` and the `WALK` / `TROT` / `GALLOP` footfall tables define the gaits.
+- `lion/*.gdshader`: coat, fur, mane, eyes. `world/`: terrain, river, grass, trees, rocks, water; `daytime.gd` and `sky.gdshader` (day and night), `flora.gd` (baobabs, bushes, termite mounds, dead wood, reeds), `birds.gd`, `crocodile.gd`.
+- `lion/hunt.gd`: pounce, grip, throat hold, eating, hunger. `prey/prey.gd`: `KIND` at the top holds each animal's speed, strength and courage. `prey/herd.gd`: herd behaviour. `prey/hyena.gd` and `prey/clan.gd`: hyenas. The herds and their sizes are listed in `main.gd`. `prey/prey_rig.gd`: hoofed-animal animation.
+- `lion/mate.gd`: the lioness's behaviour. Her strength (`power`) and stealth (`sneak`) are set in `main.gd`.
+- `build_tools/`: Blender scripts that made the rig and mane, and the scripted tests (add `--audio-driver Dummy` to keep them silent).
+
+## Credits and licence
+Animal models and textures: "ULTIMATE ANIMAL PACK | 100 ANIMALS | 50% OFF" by WildMesh 3D
+(https://sketchfab.com/3d-models/ultimate-animal-pack-100-animals-50-off-aaa579e037ee47c5b89df5d5f7a7e35a),
+licensed CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/). Changed here: rigged, re-posed, mane and fur added. The zebra is the pack's horse repainted, the impala its deer repainted with horns added, the crocodile its alligator.
+Night ambience: "African Savannah at night with village party in background" by NS21acs, https://freesound.org/s/554292/ (CC BY-NC 3.0).
+Lion voice: "RoarOfLion(son2)" by iut_Paris8, https://freesound.org/s/567803/ (CC0); "Lion Snarl Growl" by soundzee and "Lion Roaring Sound Effect" by engyclick, both from Pixabay (Pixabay Content License).
+Ambience: "African Savanna 2" by freesound_community, from Pixabay (Pixabay Content License). Trimmed by `build_tools/cut_recordings.py`.
+Zebra: "Zebras - Grant's zebra braying" by TheKingOfGeeks360, https://freesound.org/s/850661/ (CC0).
+Music, from Pixabay (Pixabay Content License): "The Soul of Africa (African Cinematic Ethnic)" by Music_Unlimited and "Kalimba" by AtlasAudio while you roam; "African Drums Tribal" by Alec_Koff and "Tribal Drum" by Stereo_Color for hunts and fights. Cut and levelled by `build_tools/cut_music.py`. All four are registered with YouTube Content ID.
+Elephant: "G12-17-Elephant Trumpeting" by craigsmith, https://freesound.org/s/437949/, and "Night in the Serengeti with elephant rumble" by zachrau, https://freesound.org/s/818986/ (both CC0). Rhino: "white Rhino fighting" by geoffvt, https://freesound.org/s/792852/ (CC0). Giraffe: "horse snort" by bruno.auzet, https://freesound.org/s/538697/ (CC0), lowered.
+Leopard: "Leopard's Cough Isolated" by drobiumdesign, https://freesound.org/s/346402/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), repeated and filtered. Cheetah: "Cheetah Sound Effect" by Engyclick, from Pixabay (Pixabay Content License).
+Lion's breath: "Lion.wav" by GJ55GB, https://freesound.org/s/488348/, with "dog panting" by PanFlutist, https://freesound.org/s/724909/ (both CC0).
+From Pixabay (Pixabay Content License): "Hyena Laugh 1" and "3", "Deer Snort" (impala) and "Crocodile Hissing" by DRAGON-STUDIO; "Buffalo Call" by u_ckpn52p1rm (buffalo, and higher for the wildebeest); "Walk on dirt 1-3" and "Walk on grass 1, 3" by joentnt; "Footstep Grass Leaf" by freesound_community (paws in grass); "Djembe 3" by Adinkra_Audio; "Pig grunts, snorts, breathing, Hackney City Farm" (warthog), "Birds flapping wings", "Dragging", "Page turn 1" and "Kalimba African" by freesound_community. Cut by `build_tools/cut_web.py`.
+
+## The Mac app
+`build_tools/make_app.sh <folder>` builds "Savannah Survival.app" (Apple chips) from the installed Godot. The app and the project share the same saves and settings. Command F or F11 switches full screen.
+
+## Start of the game
+`ui/intro.gd` shows the Gomobi card while the land is built (the red line is the progress), then the logo, then the menu. Any key skips. The logo is drawn by `build_tools/logo.py`; the icons are in `ui/icons.gd`.
+
+Because of the animal models and the night recording: **non-commercial use only**, and this credit must stay with the game.
+
+## Your lion
+
+A new life starts on the "Your lion" page: name, sex, build, type, fur and scars. A lean lion runs faster and longer. A heavy one bites and holds better and fights harder, but is slower and eats more. A thick mane softens blows and makes him thirstier. Cubs land somewhere between their parents. There are four types, as in nature, and no others: greyish, black mane (its lionesses are tawny), white and dark brown. A cub is of one parent's type, now and then of one a parent only carried. Older saves had more colours; each becomes the nearest of the four. As a lioness you carry and nurse the cubs yourself, and a daughter carries on after you.
+
+## Starting as a male
+
+You start alone, in sight of the Kusini pride: three lionesses and one worn old male. Roar at him or fight him; a single male who knows he is the weaker leaves for good. The compass always shows the best pride to try next while you have no lioness. Beat the males of a pride on their own land (its lionesses keep clear of the fight), walk up to a lioness and press B. Two can live with you. No strange males come while you have no family. A son who takes over also starts alone.
+
+## Faces and scars
+
+Every lion has its own muzzle, cheeks, ears, head, legs, belly, height, leg spots, face lines, nose and eye colour. Cubs mix these from both parents and are spotted while small. Fights with lions, hyenas, horns and crocodiles can leave claw marks, gashes, bites and torn ears: red at first, pale after about five days. Older lions, males most, already carry some. Scars are saved but never inherited.
+
+## Manes
+
+A mane is lighter around the face and darker at the outer edge, with a comb between the ears and a reach over shoulders and belly. It is short and light at two, and full at about five. The hair is grown by `build_tools/groom.py` in Blender, then `lion/build_scene.gd` rebuilds the model.
+
+## Small map
+
+The round map in the corner turns with your view and covers 120 metres around you: land, water, den, meat, family, borders you know, and other lions within 75 metres. Settings > On screen > Small map hides it.
+
+## Other lions
+
+Four prides hold land around yours. They warn, roar and count the odds before they attack, and let you go at their border. Roaring (R) shakes them, more so with your companion beside you. Break a pride's males twice on their own land and it is yours. Strange males come for your kopje every few days: they kill small cubs, and if you leave the den to them they take it.
+
+Silent tests: `-- --hunt rivals [border|pack|duel|roar|raid|cubs|chart]`, `create`, `breed`.
+
+## Roles
+
+Lions and lionesses live as they do in nature, but nothing is locked: any lion can hunt, mark, fight and guard. As a lion you can live with two lionesses once you win them, who hunt for themselves when hungry and let you eat first. As a lioness you live with your sister and a male, who rests by day, walks and marks the border at night, and comes to a fight. Your border has eight stretches (green and grey dots on the map). Mark one with L; old scent brings strangers sooner. "Suggestions" in the pause menu turns the hints off.
+
+Silent tests: `-- --hunt roles [female] night|alone|meat|hunt2|mark|grow mate sister rivals`.
+
+## Logo
+
+`logo/` holds the logo (stacked, wide, for dark backgrounds), the emblem and the app icon, each as SVG and PNG. The lion is traced from the game's own lion; the letters are Rockwell Bold as outlines. To redraw: `python3 build_tools/logo.py`, then `godot --headless --path . --script res://build_tools/logo_png.gd`.
+
+## Settings
+
+`ui/options.gd` holds the settings, their limits and what each one does; `ui/settings_page.gd` draws the pages. They are kept in `user://settings.cfg`, apart from saved lives. Tests use `user://test_settings.cfg`. Silent tests: `-- --hunt settings [look] mate sister rivals`.
+
+## Cubs
+
+Each lioness carries and raises her own cubs (`Cub.dam` says whose: 0 you, 1 companion, 2 second lioness). As a male, press B beside either one. As a lioness, your sister goes to the male herself, most often while you carry cubs. Mothers with cubs in the den nurse all of them, and take in orphans. Silent tests: `-- --hunt rivals moms [female] mate sister`.
+
+## Hunger
+
+Hungry lionesses hunt by themselves, also while you walk, and keep some meat for hungry cubs. Nursing mothers slip out to hunt in turns and go back. Cubs of a year or more (`Cub.HUNT_AGE`) help with a held animal and hunt impala and warthog when hungry. Hungry cubs walk up to 300 m to meat. Silent tests: `-- --hunt rivals hungry [real|cubs|nurse|walk] mate sister`.
+
+## Page motion
+
+Pages open and close through `Screens._open` and `_clear`, which animate them; `_through` goes through the dark. The setting "Menu motion" turns it off. Silent test with pictures: `-- --hunt rivals motion mate sister`.

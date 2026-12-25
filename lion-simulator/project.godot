@@ -1,0 +1,40 @@
+config_version=5
+
+[application]
+config/name="Savannah Survival"
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/icon="res://logo/icon.png"
+boot_splash/bg_color=Color(0.0705882, 0.0509804, 0.0352941, 1)
+boot_splash/show_image=false
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+common/physics_ticks_per_second=60
+common/physics_interpolation=false
+
+[rendering]
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/screen_space_aa=1
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/ssao/quality=0
+environment/ssao/half_size=true
+textures/default_filters/anisotropic_filtering_level=3
+
+[shader_globals]
+lion_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+wet={
+"type": "float",
+"value": 0.0
+}
