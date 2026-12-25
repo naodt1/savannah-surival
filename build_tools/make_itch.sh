@@ -5,9 +5,9 @@ set -e
 cd "$(dirname "$0")/.."; root=$PWD; mkdir -p "$1"; to=$(cd "$1" && pwd); t=$(mktemp -d); N="Savannah Survival"
 { echo "SAVANNAH SURVIVAL by GoMobi Studio"; echo "Made with Godot Engine (MIT licence), https://godotengine.org/license"; echo; echo "This game is free. It may not be sold or used commercially, because of the animal models and the night recording."; echo
   sed -n '/^## Credits and licence/,/^## /p' README.md | sed '1d;$d' | sed -E 's/ (Trimmed|Cut and levelled) by `[^`]*`\.//; s/ by `[^`]*`//g'; } > "$t/CREDITS.txt"
-keys=$'W A S D and the mouse: move and look      Shift: run      Ctrl: stalk      Space: leap\nTab: choose an animal      E or click: attack, eat, drink      R: roar      Q: ask for help\nN: six months later      M: map      H: help with every key      Esc: menu\nA gamepad works too. Your saves stay on your computer.\n'
+keys=$'W A S D and the mouse: move and look      Shift: run      Ctrl: stalk      Space: leap\nTab: choose an animal      E or click: attack, eat, drink      R: roar      Q: ask for help\nN: six months later      P: fly the drone, and back      M: map      H: help with every key      Esc: menu\nA gamepad works too. Your saves stay on your computer.\n'
 ( mkdir "$t/win"; cd "$root"; godot --headless --audio-driver Dummy --path . --export-release Windows "$t/win/$N.exe" > "$t/win.log" 2>&1 || { cat "$t/win.log"; exit 1; }
-  [[ -s "$t/win/$N.exe" && -s "$t/win/$N.pck" ]]; cp "$t/CREDITS.txt" "$t/win/"
+  [[ -s "$t/win/$N.exe" && -s "$t/win/$N.pck" ]]; cp "$t/CREDITS.txt" "$t/win/"; cp people/tourists/LICENSE.txt "$t/win/LICENSE Microsoft Rocketbox.txt"
   print -r -- "SAVANNAH SURVIVAL
 
 Unpack the whole zip first, then open \"$N.exe\". Keep the .pck file beside it.
@@ -15,9 +15,8 @@ If Windows says it protected your PC: click \"More info\", then \"Run anyway\". 
 Needs 64-bit Windows 10 or 11 and a graphics card with Vulkan or DirectX 12.
 
 $keys" | sed 's/$/\r/' > "$t/win/READ ME.txt"
-  rm -f "$to/savannah-survival-windows.zip"; cd "$t/win"; zip -q -9 "$to/savannah-survival-windows.zip" * ) &
-W=$!
-( mkdir "$t/mac"; "$root/build_tools/make_app.sh" "$t/mac" >/dev/null; cp "$t/CREDITS.txt" "$t/mac/"
+  rm -f "$to/savannah-survival-windows.zip"; cd "$t/win"; zip -q -9 "$to/savannah-survival-windows.zip" * )      # one after the other: both exports write the same temporary file
+( mkdir "$t/mac"; "$root/build_tools/make_app.sh" "$t/mac" >/dev/null; cp "$t/CREDITS.txt" "$t/mac/"; cp "$root/people/tourists/LICENSE.txt" "$t/mac/LICENSE Microsoft Rocketbox.txt"
   print -r -- "SAVANNAH SURVIVAL
 
 Drag \"$N\" to your Applications folder and open it.
@@ -25,6 +24,5 @@ If the Mac says it cannot check the app: open System Settings, Privacy & Securit
 Needs a Mac with an Apple chip (M1 or newer) and macOS 11 or newer.
 
 $keys" > "$t/mac/READ ME.txt"
-  rm -f "$to/savannah-survival-mac.zip"; ditto -c -k --norsrc "$t/mac" "$to/savannah-survival-mac.zip" ) &
-M=$!
-wait $W; wait $M; grep -i "error\|warn" "$t/win.log" | head -5 || true; rm -rf "$t"; ls -lh "$to"/*.zip | awk '{print $5,$NF}'
+  rm -f "$to/savannah-survival-mac.zip"; ditto -c -k --norsrc "$t/mac" "$to/savannah-survival-mac.zip" )
+grep -i "error\|warn" "$t/win.log" | head -5 || true; rm -rf "$t"; ls -lh "$to"/*.zip | awk '{print $5,$NF}'
