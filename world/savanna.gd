@@ -325,7 +325,9 @@ func _walls() -> void:
 	for i in 4:
 		var c := CollisionShape3D.new(); var s := BoxShape3D.new(); var d := Vector2.from_angle(i * PI / 2.0); s.size = Vector3(20.0 if i % 2 == 0 else 2900.0, 400.0, 2900.0 if i % 2 == 0 else 20.0); c.shape = s; c.position = Vector3(d.x, 0, d.y) * (EDGE + 10.0); b.add_child(c)
 func _shader(nm: String) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://world/%s.gdshader" % nm); return m
+	var m := ShaderMaterial.new(); m.shader = load("res://world/%s.gdshader" % nm)
+	for t: String in {ground = ["straw", "soil", "clay", "tread", "sand"], leaves = ["leaves"]}.get(nm, []): m.set_shader_parameter("spray" if t == "leaves" else "t_" + t, load("res://world/tex/%s.png" % t))      # painted by build_tools/ground_tex.py
+	return m
 
 func _water() -> void:
 	var mat := _shader("water"); var rip := Ripples.new(); rip.mat = mat; add_child(rip)
@@ -389,7 +391,7 @@ func _acacia(sd: int, far := 0) -> ArrayMesh:
 			var b := Basis.from_euler(Vector3(r.randf_range(-0.7, 0.7), r.randf() * TAU, r.randf_range(-0.7, 0.7))) * r.randf_range(0.24, 0.42) * float([1.0, 2.3, 3.6][far])
 			var nrm := (Vector3(c.x * 0.25, 1.2, c.z * 0.25)).normalized(); var col := Color(r.randf(), clampf((c.y - H * 0.8) / 1.2, 0, 1), 0)
 			for w in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: leaf.set_color(col); leaf.set_normal(nrm); leaf.set_uv(Vector2(w[0], w[1]) * 0.5 + Vector2(0.5, 0.5)); leaf.add_vertex(c + b * Vector3(w[0], 0, w[1]))
-	var m := wood.commit(); leaf.commit(m); m.surface_set_material(0, _shader("bark")); m.surface_set_material(1, _shader("leaves")); return m
+	var m := wood.commit(); leaf.commit(m); var fine := _shader("leaves"); fine.set_shader_parameter("kind", 1); m.surface_set_material(0, _shader("bark")); m.surface_set_material(1, fine); return m
 ## A tall forest tree, croton or wild olive: a straight stem and a deep, dense crown.
 func _broad(sd: int, far := 0) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = sd; var wood := SurfaceTool.new(); wood.begin(Mesh.PRIMITIVE_TRIANGLES); var leaf := SurfaceTool.new(); leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -404,7 +406,7 @@ func _broad(sd: int, far := 0) -> ArrayMesh:
 			var d := Vector3(r.randfn(), r.randfn() * 0.8 + 0.15, r.randfn()).normalized(); var c := Vector3(q.x, q.y, q.z) + d * q.w * pow(r.randf(), 0.28) * Vector3(1.0, 0.78, 1.0)
 			var b := Basis.from_euler(Vector3(r.randf_range(-1.1, 1.1), r.randf() * TAU, r.randf_range(-1.1, 1.1))) * r.randf_range(0.30, 0.50) * float([1.0, 2.2, 3.6][far]); var nrm := (d + Vector3.UP * 0.7).normalized(); var col := Color(r.randf(), clampf((c.y - H * 0.35) / (H * 0.75), 0, 1) * 0.55, 0)
 			for w in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: leaf.set_color(col); leaf.set_normal(nrm); leaf.set_uv(Vector2(w[0], w[1]) * 0.5 + Vector2(0.5, 0.5)); leaf.add_vertex(c + b * Vector3(w[0], 0, w[1]))
-	var m := wood.commit(); leaf.commit(m); var green := _shader("leaves"); green.set_shader_parameter("dark", 0.62); m.surface_set_material(0, _shader("bark")); m.surface_set_material(1, green); return m
+	var m := wood.commit(); leaf.commit(m); var green := _shader("leaves"); green.set_shader_parameter("dark", 0.62); green.set_shader_parameter("kind", 2); m.surface_set_material(0, _shader("bark")); m.surface_set_material(1, green); return m
 const SHAPES := [3, 8, 15, 29, 101, 102, 103]      # four acacias, then three forest trees
 var trees: Array = []            # where every tree stands and which of the shapes it is
 var _forks := {}
@@ -539,13 +541,33 @@ func _den() -> void:
 		await _breathe()
 
 # ---------------------------------------------------------------- grass follows the lion in cells
+var _tuft_far: ArrayMesh; var _herb: ArrayMesh; var _pebble: Mesh
 func _make_tuft() -> void:
-	_grass_mat = _shader("grass"); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 5
+	_grass_mat = _shader("grass"); _tuft = _tuft_mesh(true); _tuft_far = _tuft_mesh(false)
+	# a small herb between the grasses, and a stone
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 12
 	for i in 9:
-		var a := r.randf() * TAU; var o := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.0, 0.16); var h := r.randf_range(0.55, 1.0); var w := r.randf_range(0.006, 0.011); var s := Vector3(-sin(a * 3.1), 0, cos(a * 3.1)) * w; var ln := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.10, 0.42) * h
-		var P := [o - s, o + s, o + Vector3(0, h * 0.55, 0) + ln * 0.35 - s * 0.7, o + Vector3(0, h * 0.55, 0) + ln * 0.35 + s * 0.7, o + Vector3(0, h, 0) + ln]; var T := [0.0, 0.0, 0.55, 0.55, 1.0]; var rr := r.randf()
-		for k in [0, 1, 2, 1, 3, 2, 2, 3, 4]: st.set_uv(Vector2(T[k], rr)); st.set_normal(Vector3.UP); st.add_vertex(P[k])
-	_tuft = st.commit(); _tuft.surface_set_material(0, _grass_mat)
+		var a := r.randf() * TAU; var c := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.02, 0.13) + Vector3.UP * r.randf_range(0.03, 0.17); var b := Basis.from_euler(Vector3(r.randf_range(-0.9, 0.9), a, r.randf_range(-0.6, 0.6))) * r.randf_range(0.07, 0.13); var col := Color(r.randf(), r.randf_range(0.3, 0.9), 0)
+		for w in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: st.set_color(col); st.set_normal((Vector3.UP + c * 2.0).normalized()); st.set_uv(Vector2(w[0], w[1]) * 0.5 + Vector2(0.5, 0.5)); st.add_vertex(c + b * Vector3(w[0], 0, w[1]))
+	_herb = st.commit(); var hm := _shader("leaves"); hm.set_shader_parameter("shade", Color(0.90, 0.80, 0.86)); _herb.surface_set_material(0, hm)
+	st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ball := SphereMesh.new(); ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 9; ball.rings = 5; st.create_from(ball, 0); var arr := st.commit_to_arrays(); var P: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in P.size(): var p := P[i]; P[i] = p * Vector3(1.0, 0.58, 0.78) * (1.0 + 0.16 * sin(p.x * 4.1 + p.y * 2.0) + 0.12 * sin(p.z * 5.3 + 1.0))
+	arr[Mesh.ARRAY_VERTEX] = P; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); st = SurfaceTool.new(); st.create_from(am, 0); st.generate_normals(); _pebble = st.commit(); _pebble.surface_set_material(0, _shader("rock"))
+## One tuft: bent blades in several lengths, a few broken ones lying low, and two stalks that carry seed. Far tufts are the same plant with fewer corners.
+func _tuft_mesh(fine: bool) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 5; var steps: Array = [0.0, 0.34, 0.68, 1.0] if fine else [0.0, 0.55, 1.0]
+	for i in (17 if fine else 12):
+		var stalk := i % 6 == 5; var a := r.randf() * TAU; var out := Vector3(cos(a), 0, sin(a)); var o := Vector3(cos(a * 2.7 + i), 0, sin(a * 1.9 + i)) * r.randf_range(0.0, 0.16); var h := r.randf_range(1.05, 1.32) if stalk else r.randf_range(0.42, 1.0); var w := 0.0022 if stalk else r.randf_range(0.0030, 0.0062) * (1.0 if fine else 1.7); var lean := r.randf_range(0.10, 0.22) if stalk else r.randf_range(0.16, 0.62); var rr := r.randf(); var turn := r.randf_range(-0.7, 0.7); var s := Vector3(-sin(a + turn), 0, cos(a + turn)); var pts: Array[Vector3] = []
+		for t: float in steps: pts.append(o + out * lean * h * t * t + Vector3.UP * h * (t - 0.30 * lean * t * t * t))
+		for k in pts.size() - 1:
+			var t0: float = steps[k]; var t1: float = steps[k + 1]; var w0 := s * w * (1.0 - 0.55 * t0 * t0); var w1 := s * w * (1.0 - 0.55 * t1 * t1); var last := k == pts.size() - 2
+			for q in ([[pts[k] - w0, t0], [pts[k] + w0, t0], [pts[k + 1], t1]] if last else [[pts[k] - w0, t0], [pts[k] + w0, t0], [pts[k + 1] - w1, t1], [pts[k] + w0, t0], [pts[k + 1] + w1, t1], [pts[k + 1] - w1, t1]]): st.set_uv(Vector2(q[1], rr)); st.set_uv2(Vector2.ZERO); st.set_normal(Vector3.UP); st.add_vertex(q[0])
+		if stalk:                                  # the hanging ear of red oat grass
+			var top := pts[-1]; var d := (out * 0.55 + Vector3.UP * 0.5).normalized()
+			for e in (4 if fine else 2):
+				var b := top - (top - pts[-2]) * e * (0.16 if fine else 0.30); var g := (d.rotated(Vector3.UP, (e % 2) * 1.5 - 0.75) + Vector3.DOWN * 0.35).normalized() * r.randf_range(0.06, 0.10); var side := s.rotated(Vector3.UP, e * 1.3) * (0.0042 if fine else 0.008)
+				for q in [b, b + g * 0.45 - side, b + g * 0.45 + side, b + g * 0.45 - side, b + g, b + g * 0.45 + side]: st.set_uv(Vector2(1.0, rr)); st.set_uv2(Vector2(1.0, 0.0)); st.set_normal(Vector3.UP); st.add_vertex(q)
+	var m := st.commit(); m.surface_set_material(0, _grass_mat); return m
 func _process(_dt: float) -> void:
 	if lion == null: return
 	RenderingServer.global_shader_parameter_set("lion_pos", lion.global_position)
@@ -575,8 +597,16 @@ func _cell(k: Vector2i) -> void:
 		var h := lerpf(0.17, 0.72, smoothstep(0.02, 0.36, pt)) * r.randf_range(0.6, 1.25) * open + lu * 0.18
 		if shore > -999.0: h *= lerpf(0.42, 1.0, smoothstep(0.1, 1.5, ground(px, pz) - shore))      # grazed and trodden short along the bank
 		x.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.7 + h, h, 0.7 + h)), Vector3(px, ground(px, pz) - 0.02, pz)))
-	var n := _multi(_tuft, x, self); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _cells[k] = n; _thin(k)
+	var n := _multi(_tuft_far, x, self); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _cells[k] = n; _thin(k)
+	for what in 2:                               # herbs and stones, only drawn near the eye
+		var y := []
+		for i in ([7, 9][what] as int):
+			var p := (Vector2(k) + Vector2(r.randf(), r.randf())) * CELL; var g := ground(p.x, p.y)
+			if pool_dist(p) < 9.5 or in_den(p.x, p.y, 3.0) or g < shore + 0.1 or road and track_dist(p) < 2.6 or what == 0 and (worn(p.x, p.y, 0.0) or _patch.get_noise_2d(p.x, p.y) < -0.06 or r.randf() > 0.55 + lush(p.x, p.y)) or what == 1 and _patch.get_noise_2d(p.x, p.y) > 0.12: continue
+			var s := r.randf_range(0.7, 1.7) if what == 0 else 0.014 + 0.06 * pow(r.randf(), 3.0); y.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, g - 0.02 * float(what == 0) - s * 0.12 * what, p.y)))
+		if y.size(): var b := _multi(_herb if what == 0 else _pebble, y, n); b.visibility_range_end = 34.0; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 ## Far grass is drawn with fewer tufts: the ground colour carries it there.
 func _thin(k: Vector2i) -> void:
 	var m: MultiMesh = _cells[k].multimesh; var d := Vector2(k - _last).length()
+	var near := _tuft if d < 1.6 else _tuft_far; if m.mesh != near: m.mesh = near
 	m.visible_instance_count = int(m.instance_count * Options.grass(d))

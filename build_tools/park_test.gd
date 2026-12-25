@@ -9,6 +9,7 @@ func _ready() -> void:
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
 	if a.has("spears"): await spears(); get_tree().quit(); return
 	if a.has("pair"): await pair(); get_tree().quit(); return
+	if a.has("land"): await land(a[a.find("land") + 1]); get_tree().quit(); return
 	if a.has("film"): await film(a.has("she")); get_tree().quit(); return
 	if a.has("manes"): await manes(); get_tree().quit(); return
 	if a.has("mane"): await mane(a); get_tree().quit(); return
@@ -246,3 +247,25 @@ func film(she: bool) -> void:
 		all += get_process_delta_time()
 		if all >= next: next += 1.6; _snap("film_%s%02d" % ["s" if she else "m", n]); print("FILM %02d %5.1f s scene %s cut %d fov %.0f" % [n, all, U.film.scenes[mini(U.film.i, U.film.scenes.size() - 1)].v, U.film._cut, M.cam.fov]); n += 1
 	Engine.time_scale = 1.0; await wait(40); _snap("film_%s99" % ["s" if she else "m"]); print("FILM done after %.1f s, page '%s', he stands %.1f m from home, longest frame %d ms, music under %.2f" % [all, U.page, M.lion.position.length(), worst, M.music.under if M.music else -1.0])
+
+## The land from a lion's height and close up, always from the same places: park land <name>
+func land(tag: String) -> void:
+	var L: Lion = M.lion; M.day.hour = 9.2 if tag != "rain" else 15.8; if tag == "rain": M.day.days = Life.DAYS_PER_YEAR * 0.45
+	M.day.apply(); M.day.frozen = true; if M.hud: M.hud.visible = false
+	for h in M.herds: h.visible = false
+	var o := Savanna.POND; var spots := {plain = Vector2(-40, 30), pool = o + Vector2(12.6, 3), track = Vector2.INF, bush = Vector2.INF, wood = Vector2(-300, -250)}
+	for k in 4000:
+		var p := Vector2.from_angle(k * 2.4) * (20.0 + k * 0.1)
+		if spots.track == Vector2.INF and M.world.track_dist(p) < 0.5: spots.track = p
+	spots.bush = _shrub(Vector2(60, 40)); spots.plain = Vector2(-150, 60) + Vector2(14, 9); spots.pool = o + Vector2.from_angle(2.4) * 16.5
+	for k in 9000: var p := Vector2.from_angle(k * 2.4) * (12.0 + k * 0.12); if spots.track == Vector2.INF and M.world.track_dist(p) < 1.2 and Savanna.inside(p, 40.0): spots.track = p
+	for nm in spots:
+		var p: Vector2 = spots[nm]; if not p.is_finite(): print("LAND no ", nm); continue
+		L.global_position = Vector3(p.x, M.world.ground(p.x, p.y) + 0.2, p.y); L.visible = nm == "plain"; M.world.lion = L; M.world._cells.values().map(func(c: Node) -> void: c.queue_free()); M.world._cells.clear(); M.world._last = Vector2i(99999, 0); await wait(8)
+		var back := Vector3(0.6, 0, 1).normalized() * (7.0 if nm != "bush" else 4.6); var at := L.global_position + back; C.make_current(); C.fov = 55.0; C.global_position = Vector3(at.x, M.world.ground(at.x, at.z) + 1.7, at.z); C.look_at(L.global_position + Vector3.UP * (0.3 if nm != "bush" else 0.8)); await wait(3); _snap("land_%s_%s_a" % [tag, nm])
+		C.global_position = Vector3(at.x, M.world.ground(at.x, at.z) + 0.95, at.z); C.look_at(L.global_position.lerp(at, 0.72) - Vector3.UP * 0.4 if nm != "bush" else L.global_position + Vector3.UP * 0.7); C.fov = 42.0; await wait(3); _snap("land_%s_%s_b" % [tag, nm])
+	print("LAND done")
+func _shrub(from: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for n: Node3D in get_tree().get_nodes_in_group("bush_near"): var q := Vector2(n.position.x, n.position.z); if not best.is_finite() or q.distance_to(from) < best.distance_to(from): best = q
+	return best

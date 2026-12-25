@@ -122,7 +122,7 @@ func _fig(sd: int) -> ArrayMesh:
 			world._tube(w, [top - Vector3(0, 0.2, 0), m, e], [0.27, 0.16, 0.06]); _crown(l, e, 1.75, 120, H); _crown(l, m + Vector3(0, 1.1, 0), 1.7, 90, H)
 			if k == 1 and i % 2 == 0: var g := top.lerp(m, 0.7); world._tube(w, [g, Vector3(g.x, g.y * 0.55, g.z) + o * 0.18 + Vector3(0.05, 0, 0.08), Vector3(g.x, 0.7, g.z) - o * 0.1, Vector3(g.x, -0.3, g.z)], [0.05, 0.035, 0.05, 0.13])      # a hanging root that has reached the earth
 	for i in 8: var a := TAU * i / 8.0; var c := _r.randf_range(0.6, 3.6); _crown(l, Vector3(cos(a) * c, H * _r.randf_range(0.84, 0.98) - c * 0.12, sin(a) * c), 1.9, 120, H)
-	var out := _two(w, l, Color(1.38, 1.27, 1.14)); var green := (out.surface_get_material(1) as ShaderMaterial).duplicate() as ShaderMaterial; green.set_shader_parameter("dark", 0.66); out.surface_set_material(1, green); return out
+	var out := _two(w, l, Color(1.38, 1.27, 1.14)); var green := (out.surface_get_material(1) as ShaderMaterial).duplicate() as ShaderMaterial; green.set_shader_parameter("dark", 0.66); green.set_shader_parameter("kind", 2); out.surface_set_material(1, green); return out
 func _crown(l: SurfaceTool, at: Vector3, big: float, n: int, H: float) -> void:
 	for k in n:
 		var d := Vector3(_r.randfn(), _r.randfn() * 0.8 + 0.12, _r.randfn()).normalized(); var c := at + d * big * pow(_r.randf(), 0.3) * Vector3(1.0, 0.68, 1.0)
@@ -154,4 +154,4 @@ func _reeds() -> void:
 			var a := _r.randf() * TAU; var d := _r.randf_range(8.2, 13.0) * w.w; var p := Vector2(w.x, w.y) + Vector2.from_angle(a) * d; var h := world.height(p.x, p.y)
 			if h - w.z < -1.85 or h - w.z > -0.95 or world._n2.get_noise_2d(p.x * 1.4, p.y * 1.4) < -0.02 or sin(a * 2.0 + 0.7) < -0.55: continue
 			var s := _r.randf_range(0.9, 1.7); x.append(Transform3D(Basis(Vector3.UP, _r.randf() * TAU).scaled(Vector3(1.0, s, 1.0)), Vector3(p.x, h - 0.05, p.y)))
-	var n := world._multi(world._tuft, x, self); var m := _mat("grass"); m.set_shader_parameter("reed", 1.0); n.material_override = m
+	var n := world._multi(world._tuft_far, x, self); var m := _mat("grass"); m.set_shader_parameter("reed", 1.0); n.material_override = m
