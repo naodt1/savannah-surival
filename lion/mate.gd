@@ -118,7 +118,7 @@ func ask() -> void:
 	if target == null: _tell("No prey nearby"); return
 	if _running(): goal = null; _enter(CHASE); _tell(_say("He goes after them", "She goes after them")); return
 	_plan()
-const LEAVE := ["hyena", "elephant", "rhino", "leopard", "cheetah"]      # not worth it, or far too dangerous
+const LEAVE := ["hyena", "elephant", "rhino", "leopard", "cheetah", "cattle"]      # not worth it, or far too dangerous
 func _pick_herd() -> void:
 	var aim := boss.cam.aim() if boss.cam else -boss.global_basis.z; var a := Vector2(aim.x, aim.z).normalized(); target = null; var best := INF
 	for h in herds:

@@ -2,7 +2,7 @@ class_name Prey
 extends Node3D
 ## One grazing animal: senses the lion, grazes, watches, flees or charges, and can be brought down.
 enum {GRAZE, ALERT, FLEE, CHARGE, HELD, DYING, DEAD}
-const PLURAL := {wildebeest = "wildebeest", buffalo = "buffalo", zebra = "zebras", impala = "impala", warthog = "warthogs", hyena = "hyenas", elephant = "elephants", giraffe = "giraffes", rhino = "rhinos", leopard = "leopards", cheetah = "cheetahs"}
+const PLURAL := {wildebeest = "wildebeest", buffalo = "buffalo", zebra = "zebras", impala = "impala", warthog = "warthogs", hyena = "hyenas", elephant = "elephants", giraffe = "giraffes", rhino = "rhinos", leopard = "leopards", cheetah = "cheetahs", cattle = "cattle"}
 const KIND := {
 	wildebeest = {top = 14.0, accel = 5.0, turn = 12.0, flight = 1.0, hold = 4.2, drain = 0.17, brave = 0.0, meat = 2.2, voice = "gnu", scale = [0.92, 1.05]},
 	buffalo = {top = 11.2, accel = 3.6, turn = 9.0, flight = 0.72, hold = 8.5, drain = 0.31, brave = 0.45, meat = 5.0, voice = "bellow", scale = [0.92, 1.04]},
@@ -15,6 +15,7 @@ const KIND := {
 	rhino = {top = 11.6, accel = 4.2, turn = 5.6, flight = 0.5, hold = 26.0, drain = 1.0, brave = 1.0, meat = 7.0, voice = "rhino", scale = [0.95, 1.05]},
 	leopard = {top = 14.6, accel = 7.5, turn = 14.0, flight = 0.85, hold = 3.4, drain = 0.24, brave = 0.0, meat = 0.7, voice = "leopard", scale = [0.95, 1.07], calm = 55.0},
 	cheetah = {top = 26.5, accel = 9.5, turn = 17.0, flight = 1.15, hold = 1.6, drain = 0.08, brave = 0.0, meat = 0.5, voice = "cheetah", scale = [0.96, 1.03], calm = 75.0},
+	cattle = {top = 9.4, accel = 3.0, turn = 8.5, flight = 0.62, hold = 5.6, drain = 0.23, brave = 0.0, meat = 4.0, voice = "bellow", scale = [0.92, 1.07], calm = 42.0},
 }
 var kind := "wildebeest"
 var k: Dictionary
@@ -36,7 +37,7 @@ var dead_for := 0.0
 var carrier: Lion                 # dragging or carrying the carcass
 var stored := false               # laid down in the den
 var young := false                # a calf: easy meat, but not left alone
-const YOUNG := {elephant = [0.42, 0.62], giraffe = [0.50, 0.66], rhino = [0.45, 0.60]}
+const YOUNG := {elephant = [0.42, 0.62], giraffe = [0.50, 0.66], rhino = [0.45, 0.60], cattle = [0.54, 0.64]}
 const BULK := {elephant = 1.15, giraffe = 0.62, rhino = 0.80}      # how far a body lying on its side reaches out from the spine
 var settle := 0.0                 # keeps the body moving for a moment after it is let go
 var _goal := Vector2.ZERO
@@ -68,7 +69,7 @@ func _ready() -> void:
 ## Its size decides whether it is a calf. Called again when a saved size has been put back.
 func sized() -> void:
 	young = YOUNG.has(kind) and scale.x < 0.76; k = KIND[kind]; if not young: return
-	k = k.duplicate(); k.meat *= 0.22; k.hold = {elephant = 8.0, giraffe = 3.6, rhino = 5.5}[kind]; k.drain = {elephant = 0.34, giraffe = 0.15, rhino = 0.26}[kind]; k.top *= 0.92; meat = minf(meat, k.meat)
+	k = k.duplicate(); k.meat *= 0.22; k.hold = {elephant = 8.0, giraffe = 3.6, rhino = 5.5, cattle = 2.0}[kind]; k.drain = {elephant = 0.34, giraffe = 0.15, rhino = 0.26, cattle = 0.10}[kind]; k.top *= 0.92; meat = minf(meat, k.meat)
 	var h := rig.skel.get_node_or_null("Horn"); if h: h.visible = false      # no tusks or horns yet
 ## What to call it on the screen.
 func title() -> String: return kind.capitalize() + (" calf" if young else "")

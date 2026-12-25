@@ -3,7 +3,7 @@ extends Node
 var M; var C: Camera3D
 ## name: [from x, z, metres above ground, to x, z, metres above ground, field of view]
 const VIEWS := {fig = [-318, 300, 2.4, -340, 330, 4.0, 60.0], fig2 = [-20, 40, 1.7, -34, 30, 3.4, 62.0], fence = [-30, -1106, 1.6, 60, -1140, 1.4, 60.0], gate = [-1218, 330, 3.0, -1262, 260, 1.0, 60.0], east = [8, 14, 1.4, 300, 14, 8.0, 60.0], n400 = [-40, -760, 3.0, 100, -2300, 80.0, 58.0], n300 = [-40, -840, 3.0, 100, -2300, 80.0, 58.0], n200 = [-40, -930, 3.0, 100, -2300, 80.0, 58.0], home = [8, 14, 3.0, -200, -1500, 30.0, 58.0], south = [60, 560, 5.0, -100, 1300, 0.0, 60.0], river = [-150, 610, 4.0, -40, 655, 0.0, 60.0], river2 = [420, 760, 7.0, 330, 690, 0.0, 60.0], forest = [-840, -520, 3.0, -900, -760, 2.0, 60.0], plain = [780, -160, 3.0, 1100, -300, 2.0, 60.0], city = [-40, -960, 3.0, 100, -2300, 80.0, 58.0],
-	road = [-548, -646, 2.4, -430, -590, 0.0, 60.0], bridge = [-60, -640, 3.0, -190, -719, 10.0, 60.0], dam = [235, 110, 10.0, 330, 60, 0.0, 60.0], village = [-430, 1060, 6.0, -560, 1120, 1.0, 55.0], kopje = [900, 1080, 4.0, 960, 1130, 3.0, 55.0], air = [300, 1300, 320.0, 0, 0, 0.0, 62.0], air2 = [-300, -200, 420.0, 0, -900, 0.0, 62.0], west = [-300, 40, 6.0, -1400, 100, 30.0, 58.0], graze = [-300, 940, 4.0, -370, 985, 0.0, 55.0], den = [-30, 8, 4.0, -50, 28, 3.0, 60.0], croc = [330, 740, 4.0, 330, 700, 0.0, 60.0]}
+	road = [-548, -646, 2.4, -430, -590, 0.0, 60.0], bridge = [-60, -640, 3.0, -190, -719, 10.0, 60.0], dam = [235, 110, 10.0, 330, 60, 0.0, 60.0], village = [-430, 1060, 6.0, -560, 1120, 1.0, 55.0], village2 = [-520, 1100, 1.8, -560, 1120, 1.0, 60.0], village3 = [-500, 1050, 26.0, -560, 1120, 0.0, 55.0], kopje = [900, 1080, 4.0, 960, 1130, 3.0, 55.0], air = [300, 1300, 320.0, 0, 0, 0.0, 62.0], air2 = [-300, -200, 420.0, 0, -900, 0.0, 62.0], west = [-300, 40, 6.0, -1400, 100, 30.0, 58.0], graze = [-300, 940, 4.0, -370, 985, 0.0, 55.0], den = [-30, 8, 4.0, -50, 28, 3.0, 60.0], croc = [330, 740, 4.0, 330, 700, 0.0, 60.0]}
 func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
@@ -13,6 +13,7 @@ func _ready() -> void:
 		if not VIEWS.has(nm): continue
 		var v: Array = VIEWS[nm]; var g := func(x: float, z: float, up: float) -> Vector3: return Vector3(x, M.world.ground(x, z) + up, z)
 		var from: Vector3 = g.call(v[0], v[1], v[2]); M.lion.global_position = Vector3(from.x + 3.0, M.world.ground(from.x + 3.0, from.z + 3.0) + 0.1, from.z + 3.0); C.global_position = from; C.look_at(g.call(v[3], v[4], v[5])); C.fov = v[6]
+		if nm.begins_with("village") or nm.begins_with("graze"): M.village.forget(); M.herds[-1].forget()
 		for i in 190: await get_tree().process_frame
 		var t := Time.get_ticks_usec(); for i in 10: RenderingServer.force_draw(false)
 		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://build_tools/out/park_%s%s.png" % [nm, "" if hour == 9.0 else "_%d" % int(hour)]))

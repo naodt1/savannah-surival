@@ -2,10 +2,10 @@ extends SceneTree
 ## build_tools/out/<name>_*.bin -> res://prey/<name>.scn, with automatic mesh LODs so a whole herd stays cheap.
 ## Run: godot --headless --path . --script res://prey/build_prey.gd
 var dir := ProjectSettings.globalize_path("res://build_tools/out/")
-const TINT := {wildebeest = Color(0.72, 0.70, 0.70), buffalo = Color(0.50, 0.48, 0.47), zebra = Color(0.88, 0.86, 0.84), impala = Color(0.86, 0.84, 0.82), warthog = Color(0.80, 0.72, 0.66), hyena = Color(0.92, 0.88, 0.84), elephant = Color(0.98, 0.95, 0.92), giraffe = Color(0.95, 0.92, 0.88), rhino = Color(0.98, 0.95, 0.92), leopard = Color(0.86, 0.84, 0.82), cheetah = Color(0.86, 0.84, 0.82)}
+const TINT := {wildebeest = Color(0.72, 0.70, 0.70), buffalo = Color(0.50, 0.48, 0.47), zebra = Color(0.88, 0.86, 0.84), impala = Color(0.86, 0.84, 0.82), warthog = Color(0.80, 0.72, 0.66), hyena = Color(0.92, 0.88, 0.84), elephant = Color(0.98, 0.95, 0.92), giraffe = Color(0.95, 0.92, 0.88), rhino = Color(0.98, 0.95, 0.92), leopard = Color(0.86, 0.84, 0.82), cheetah = Color(0.86, 0.84, 0.82), cattle = Color(0.96, 0.94, 0.92)}
 var only := OS.get_cmdline_user_args()      # names after "--": build just these
 func _init() -> void:
-	for nm in ["wildebeest", "buffalo", "zebra", "impala", "warthog", "hyena", "elephant", "giraffe", "rhino", "leopard", "cheetah"]:
+	for nm in ["wildebeest", "buffalo", "zebra", "impala", "warthog", "hyena", "elephant", "giraffe", "rhino", "leopard", "cheetah", "cattle"]:
 		if not only.is_empty() and not nm in only: continue
 		var rig: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + nm + "_rig.json"))
 		var sk := Skeleton3D.new(); sk.name = "Skeleton"; var skin := Skin.new(); var heads := []
@@ -15,13 +15,15 @@ func _init() -> void:
 			sk.add_bone(b.name); sk.set_bone_parent(i, pa); sk.set_bone_rest(i, Transform3D(Basis(), heads[i] - (heads[pa] if pa >= 0 else Vector3.ZERO)))
 			sk.set_bone_meta(i, "tail", Vector3(b.tail[0], b.tail[1], b.tail[2])); skin.add_named_bind(b.name, Transform3D(Basis(), -heads[i]))
 		sk.reset_bone_poses()
-		for part in ["body", "horn", "eye", "hair"]:
+		for part: String in ["body", "horn", "horn2", "horn3", "eye", "hair"]:
 			if not FileAccess.file_exists(dir + nm + "_" + part + ".bin"): continue
 			var mat: Material
 			if part == "hair":
 				var h := ShaderMaterial.new(); h.shader = load("res://lion/hair.gdshader"); h.set_shader_parameter("strands", load("res://lion/strands.png")); mat = h
+			elif nm == "cattle" and part == "body":
+				var h := ShaderMaterial.new(); h.shader = load("res://prey/cattle.gdshader"); h.set_shader_parameter("map", load("res://prey/cattle_body.png")); h.set_shader_parameter("relief", load("res://prey/cattle_relief.png")); mat = h
 			else:
-				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://prey/%s_%s.png" % [nm, "horn" if part == "eye" else part]); m.roughness = 0.88 if part == "body" else 0.55; m.metallic_specular = 0.25; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://prey/%s_%s.png" % [nm, "body" if part == "body" else "horn"]); m.roughness = 0.88 if part == "body" else 0.55; m.metallic_specular = 0.25; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				m.albedo_color = TINT[nm]; if nm == "zebra" and part == "horn": m.roughness = 0.12
 				if part == "horn" and nm in ["elephant", "rhino"]: m.roughness = 0.38
 				if part == "eye": m.roughness = 0.10; m.metallic_specular = 0.6
@@ -42,8 +44,9 @@ func _add(sk: Skeleton3D, skin: Skin, nm: String, part: String, mat: Material) -
 		a[Mesh.ARRAY_TANGENT] = T; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_CUSTOM0] = x
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	else:
-		if nm in ["elephant", "giraffe", "rhino"]: a[Mesh.ARRAY_TANGENT] = T
-		var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(60.0, 25.0, []); print(nm, " ", part, " lods ", im.get_surface_lod_count(0)); m = im.get_mesh()
+		if nm in ["elephant", "giraffe", "rhino", "cattle"]: a[Mesh.ARRAY_TANGENT] = T
+		var own := nm == "cattle" and part == "body"; if own: a[Mesh.ARRAY_CUSTOM0] = x      # where the skin is at rest: the coat pattern hangs on it
+		var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if own else 0); im.generate_lods(60.0, 25.0, []); print(nm, " ", part, " lods ", im.get_surface_lod_count(0)); m = im.get_mesh()
 	m.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new(); mi.name = part.capitalize(); mi.mesh = m; mi.skin = skin; mi.extra_cull_margin = 0.8
 	if part == "eye": mi.visibility_range_end = 45.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

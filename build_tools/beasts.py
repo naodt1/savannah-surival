@@ -135,3 +135,5 @@ def rhino():
     h1=(curve([(0,1.735,1.10),(0,1.785,1.23),(0,1.820,1.35),(0,1.825,1.46),(0,1.795,1.555)],22),np.interp(np.linspace(0,1,22),[0,.08,.3,.7,1],[.098,.080,.058,.030,.003])); h2=(curve([(0,1.53,1.17),(0,1.550,1.25),(0,1.562,1.33),(0,1.558,1.395)],14),np.interp(np.linspace(0,1,14),[0,.12,.5,1],[.080,.064,.038,.003]))
     return dict(forms=F,J=J,vox=.0085,box=((-.62,-1.34,-.04),(.62,1.98,1.74)),horns=[(h1,'head',False),(h2,'head',False)],eyes=[((.166,1.424,1.205),.0215,'head')],tris=13000,size=1.0)
 ALL=dict(elephant=elephant,giraffe=giraffe,rhino=rhino)
+def _cattle(): import cattle; return cattle.cattle()
+ALL['cattle']=_cattle

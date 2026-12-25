@@ -13,6 +13,7 @@ var music: Music
 var prides: Prides
 var realm: Realm
 var city: City
+var village: Village
 var crocs: Array[Crocodile] = []
 
 func _enter_tree() -> void:
@@ -94,6 +95,7 @@ func _build(i: Intro = null) -> void:
 	for h in ROSTER:
 		var herd: Herd = CLANS[h[0]].new() if CLANS.has(h[0]) else Herd.new(); herd.kind = h[0]; herd.count = h[1]; herd.home = h[2]; herd.spread = h[3]; herd.world = world; herd.lion = lion; herds.append(herd)
 		add_child(herd); await _step(i, 0.42 + 0.4 * herds.size() / float(ROSTER.size()))
+	var cattle := Cattle.new(); cattle.kind = "cattle"; cattle.count = 16; cattle.home = Savanna.VILLAGE; cattle.spread = 9.0; cattle.world = world; cattle.lion = lion; cattle.day = day; herds.append(cattle); add_child(cattle)      # stays the last herd: saves count on the order
 	var args := OS.get_cmdline_user_args()
 	if not args.has("--shots") and (not args.has("--hunt") or args.has("mate")):
 		var she := Lion.new(); she.position = Vector3(2.4, world.height(2.4, 1.8) + 0.05, 1.8); she.auto = {x = 0.0}; add_child(she); she.set_male(false); she.set_size(0.94); she.voice = 1.16; she.hunt.power = 0.55; she.sneak = 0.87
@@ -110,7 +112,8 @@ func _build(i: Intro = null) -> void:
 	prides = Prides.new(); prides.lion = lion; prides.mate = mate; prides.sister = sister; prides.life = life; prides.day = day; prides.world = world; prides.herds = herds; prides.crocs = crocs; life.prides = prides; if mate: mate.prides = prides; if sister: sister.prides = prides
 	if not args.has("--shots") and (not args.has("--hunt") or args.has("rivals")): add_child(prides); realm = Realm.new(); realm.prides = prides; realm.life = life; realm.lion = lion; realm.world = world; realm.herds = herds; realm.day = day; prides.realm = realm; life.realm = realm; add_child(realm)
 	if testing: print("ANIMALS %d ms, %d of them" % [Time.get_ticks_msec(), herds.reduce(func(n: int, h: Herd) -> int: return n + h.members.size(), 0)])
-	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
+	await _step(i, 0.88); village = Village.new(); village.world = world; village.lion = lion; village.lions = cattle.lions; village.day = day; village.centre = Savanna.VILLAGE; village.graze = Savanna.GRAZE; add_child(village); village.herd = cattle; await village.build(); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: village.forget())
+	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
 	add_child(preload("res://world/dust.gd").new())
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
 	var veil := CanvasLayer.new(); veil.layer = 0; var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; var vm := ShaderMaterial.new(); vm.shader = load("res://ui/night.gdshader"); vr.material = vm; veil.add_child(vr); add_child(veil); day.veil = vm; day.apply()

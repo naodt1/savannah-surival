@@ -12,13 +12,14 @@ const DUTY: Array[float] = [0.75, 0.70, 0.63, 0.46, 0.33, 0.225, 0.165, 0.12]
 const WALK: Array[float] = [0.0, 0.23, 0.50, 0.73]
 const TROT: Array[float] = [0.0, 0.50, 0.50, 1.00]
 const GALLOP: Array[float] = [0.0, 0.40, 0.11, 0.53]     # transverse gallop, one gathered airborne moment
-const SPECIES := {wildebeest = [0.27, 1.25, 1.35], buffalo = [0.42, 1.52, 1.30], zebra = [0.27, 1.33, 0.0], impala = [0.17, 0.88, 0.0], warthog = [0.17, 0.70, 0.0], hyena = [0.17, 0.86, 0.0], elephant = [0.64, 2.62, 1.0], giraffe = [0.30, 2.92, 1.0], rhino = [0.46, 1.52, 0.0], leopard = [0.13, 0.66, 1.0], cheetah = [0.115, 0.84, 1.0]}      # half width, back height, neck stretch when grazing (0 = work it out)
+const SPECIES := {wildebeest = [0.27, 1.25, 1.35], buffalo = [0.42, 1.52, 1.30], zebra = [0.27, 1.33, 0.0], impala = [0.17, 0.88, 0.0], warthog = [0.17, 0.70, 0.0], hyena = [0.17, 0.86, 0.0], elephant = [0.64, 2.62, 1.0], giraffe = [0.30, 2.92, 1.0], rhino = [0.46, 1.52, 0.0], leopard = [0.13, 0.66, 1.0], cheetah = [0.115, 0.84, 1.0], cattle = [0.285, 1.28, 0.0]}      # half width, back height, neck stretch when grazing (0 = work it out)
 signal hoof_landed(pos: Vector3, strength: float)
 ## What sets a species apart. size: leg length against a wildebeest; g: how neck, throat, head and back bend to feed; step: length of stride;
 ## amble: never leaves the walk, however fast (elephants cannot gallop); walk / gallop: footfalls; trot: 0 skips it; bend: how much the back works in a gallop; nod: how far the neck swings
 const TRAIT := {
 	elephant = {size = 1.88, g = Vector4(0.04, 0.05, 0.10, 0.0), amble = true, step = 0.80, bend = 0.0, fold = 0.62},
 	giraffe = {size = 2.24, g = Vector4(0.42, 0.26, -0.16, 0.0), walk = [0.0, 0.13, 0.50, 0.63], trot = 0.0, step = 0.66, bend = 0.45, nod = 1.9, fold = 0.8},
+	cattle = {bend = 0.7, step = 0.95, nod = 1.3},
 	rhino = {bend = 0.55, fold = 0.75, step = 0.92},
 	leopard = {size = 0.51, g = Vector4(0.75, 0.85, 0.35, 0.0), gallop = [0.0, 0.62, 0.12, 0.50], bend = 1.8, cat = true, rise = 0.022, reach = Vector2(0.055, 0.03)},
 	cheetah = {gallop = [0.0, 0.63, 0.12, 0.52], bend = 3.2, cat = true, step = 1.05, size = 0.72, g = Vector4(0.8, 0.9, 0.35, 0.0), rise = 0.035, reach = Vector2(0.10, 0.05)}}

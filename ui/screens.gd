@@ -441,7 +441,7 @@ func _journal(back := "") -> void:
 	for t in _news(): a.add_child(Look.label(t, "ital", 19, Look.EARTH))
 	for q in a.find_children("*", "Label", true, false): q.text = Options.words(q.text)
 	var b := _column(p, Vector2(560, 120), 5); b.add_child(Look.label("Kills", "head", 26)); var total := PackedStringArray()
-	for k in h.kills: total.append("%d %s" % [h.kills[k], Prey.PLURAL[k] if h.kills[k] != 1 else k])
+	for k in h.kills: total.append("%d %s" % [h.kills[k], Prey.PLURAL[k] if h.kills[k] != 1 else "cow" if k == "cattle" else k])
 	var kl := Look.label(", ".join(total) if total.size() else "None yet", "", 20); kl.custom_minimum_size.x = 570; kl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.add_child(kl); b.add_child(Look.label("Cubs", "head", 26))
 	if F.cubs.is_empty(): b.add_child(Look.label("None yet" if F.raised == 0 else "None now", "ital", 20, Look.FADED))
 	for k in [0, 1, 2, -1]:

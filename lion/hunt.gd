@@ -2,7 +2,7 @@ class_name Hunt
 extends Node
 ## The kill: spring onto the prey, hang on, throat hold, then eat. While active it moves the lion itself.
 enum {NONE, HOLD, FINISH, EAT, LIFT, CARRY, DRINK}
-const LOAD := {impala = 0.15, hyena = 0.25, warthog = 0.3, wildebeest = 0.75, zebra = 0.8, buffalo = 1.0, elephant = 4.0, giraffe = 2.4, rhino = 3.0, leopard = 0.22, cheetah = 0.2}      # 0 carried in the jaws .. 1 all he can drag
+const LOAD := {impala = 0.15, hyena = 0.25, warthog = 0.3, wildebeest = 0.75, zebra = 0.8, buffalo = 1.0, elephant = 4.0, giraffe = 2.4, rhino = 3.0, leopard = 0.22, cheetah = 0.2, cattle = 0.95}      # 0 carried in the jaws .. 1 all he can drag
 const REACH := 2.1
 const SPRING := 5.2       # how far he can pounce
 var _cool := 0.0
@@ -107,7 +107,7 @@ func step(dt: float, attack: bool, holding: bool, take := false) -> bool:
 			if _lead: _stand_at(prey.rig.point("neck2"), 1.12, dt)
 			else: _stand_at(prey.rig.point("pelvis"), 1.12 + prey.girth() * 0.85, dt)
 			lion.rig.stalk = move_toward(lion.rig.stalk, 0.6, dt * 2.0)
-			if _t > 3.2: state = NONE; if _lead: kills[prey.kind] = kills.get(prey.kind, 0) + 1; event.emit("%s down" % prey.kind.capitalize())
+			if _t > 3.2: state = NONE; if _lead: kills[prey.kind] = kills.get(prey.kind, 0) + 1; event.emit("%s down" % (prey.kind.capitalize() if prey.kind != "cattle" else "Cow"))
 			if state == NONE: prey = null
 		EAT:
 			_stand_at(prey.nearest(lion.global_position), 1.12 * lion.size + prey.girth() * 0.85, dt); lion.rig.lie = move_toward(lion.rig.lie, 0.0, dt); lion.rig.stalk = move_toward(lion.rig.stalk, 0.75, dt * 2.0); prompt = "Eating"

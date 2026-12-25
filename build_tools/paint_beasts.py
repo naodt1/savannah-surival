@@ -65,7 +65,8 @@ def build(name):
     for st,k in ((.03,.9),(.08,.8),(.18,.7),(.36,.5)): st*=S['size']; ao-=k*.5*np.clip(1-fld(p+n*st)/st,0,1)*.6
     ao=np.clip(ao,.12,1)**1.15; ao=np.maximum(ao,.72*on('ear_R','ear_L')); legs=on(*[a+'_'+s for a in ('humerus','forearm','hand','ftoes','femur','tibia','foot','htoes') for s in 'RL']); foot=ss(.16*S['size']**.5,.02,p[:,2]); up=n[:,2]; ears=on('ear_R','ear_L'); head=on('head'); z=p[:,2]; ax=np.abs(p[:,0])
     warp=lambda a,f,o:p+a*np.stack([noise(p,f,o),noise(p,f,o+3),noise(p,f,o+5)],-1); H=np.zeros(len(p)); C=None; stain=fbm(p,1.7/S['size'],3); fine=noise(p,90)
-    if name in ('elephant','rhino'):
+    if name=='cattle': import cattle; C,H=cattle.skin(p,n,on,ao,noise,fbm,S['eyes'])
+    elif name in ('elephant','rhino'):
         el=name=='elephant'; k=1. if el else .50; q=warp(.05*k,9/k,0); trunk=on(*['trunk%d'%i for i in range(1,6)]) if el else np.zeros(len(p))
         big,_=cells(q,.085*k,1); mid,_=cells(q*A(1,1,1.5),.040*k,2); tiny,_=cells(q*A(1,1,1.2),.017*k,3); ring,_=cells(warp(.02,9,2)*A(.55,.9,3.4),.075*k,5); knee=on('forearm_R','forearm_L','tibia_R','tibia_L','hand_R','hand_L','foot_R','foot_L')
         cr=lambda e,wd:1-ss(0,wd,e); soft=1-.75*ears; body=(1-trunk)*soft
@@ -95,7 +96,7 @@ def build(name):
         for c0,r0,_ in S['eyes']: e=np.linalg.norm(np.stack([ax,p[:,1],z],1)-A(*c0),axis=1); C*=(1-.72*ss(r0*1.75,r0*1.05,e))[:,None]
         H+=.0010*m+.0006*noise(p,120)+.0016*fbm(p,9,3); C=C*(1-.18*ss(.3,1,up)[:,None]*0)
         crease=0
-    C=np.clip(C,0,1)*(.42+.58*ao)[:,None]; im=np.full((R,R,3),.4); im[hit]=C; hm=np.zeros((R,R)); hm[hit]=H
+    C=np.clip(C,0,1)*(1 if name=='cattle' else (.42+.58*ao)[:,None]); im=np.full((R,R,3),.4); im[hit]=C; hm=np.zeros((R,R)); hm[hit]=H
     # relief: the slope of the height along the surface, turned into the triangle's own axes
     ok=hit.copy(); gx=np.zeros((R,R)); gy=np.zeros((R,R)); mx=ok[:,2:]&ok[:,:-2]&ok[:,1:-1]; gx[:,1:-1][mx]=((hm[:,2:]-hm[:,:-2])/2)[mx]; my=ok[2:]&ok[:-2]&ok[1:-1]; gy[1:-1][my]=((hm[2:]-hm[:-2])/2)[my]
     du,dv=gx[hit]*R,gy[hit]*R; pu,pv=Pu[ti],Pv[ti]; ng=cv(n); fn=nrm(np.cross(pu,pv)); g1=np.cross(pv,fn); g2=np.cross(fn,pu); ar=(np.cross(pu,pv)*fn).sum(1); sl=(g1*du[:,None]+g2*dv[:,None])/ar[:,None]; sl=np.clip(sl,-1.6,1.6); ng=nrm(ng-sl)
@@ -103,7 +104,9 @@ def build(name):
     gone,(iy,ix)=distance_transform_edt(~hit,return_indices=True); near=gone<14; im=np.where(near[...,None],im[iy,ix],im); nm=np.where(near[...,None],nm[iy,ix],nm)
     Image.fromarray((np.clip(im,0,1)*255).astype('uint8')).save(f'{PREY}/{name}_body.png'); Image.fromarray(((nm*.5+.5)*255).round().astype('uint8')).save(f'{PREY}/{name}_relief.png')
     # ---- horns and eyes: one small picture, horn on the left, eye on the right
-    y,x=np.mgrid[0:256,0:256]/255.; rh=np.random.default_rng(1); st=np.repeat(rh.random((1,256)),256,0); I=np.zeros((256,256,3)); hc=(A(.34,.29,.25),A(.20,.17,.15)) if name=='rhino' else (A(.70,.60,.45),A(.90,.84,.70)); I[:]=hc[0]*(1-y[...,None])+hc[1]*y[...,None]; I*=(.86+.28*st)[...,None]*(1-.35*ss(.12,0,y))[...,None]; ex,ey=(x-.875)/.125,(y-.5)/.5; er=np.hypot(ex,ey); I[x>=.75]=A(.035,.022,.016); I[(x>=.75)&(er<.62)]=A(.12,.065,.03) if name!='giraffe' else A(.055,.032,.022); I[(x>=.75)&(er<.30)]=A(.008,.006,.006)
+    y,x=np.mgrid[0:256,0:256]/255.; rh=np.random.default_rng(1); st=np.repeat(rh.random((1,256)),256,0); I=np.zeros((256,256,3)); hc=(A(.34,.29,.25),A(.20,.17,.15)) if name=='rhino' else (A(.70,.60,.45),A(.90,.84,.70)); I[:]=hc[0]*(1-y[...,None])+hc[1]*y[...,None]
+    if name=='cattle': q=ss(.45,.92,y)[...,None]; I[:]=A(.60,.545,.455)*(1-q)+A(.13,.105,.09)*q
+    I*=(.86+.28*st)[...,None]*(1-.35*ss(.12,0,y))[...,None]; ex,ey=(x-.875)/.125,(y-.5)/.5; er=np.hypot(ex,ey); I[x>=.75]=A(.035,.022,.016); I[(x>=.75)&(er<.62)]=A(.12,.065,.03) if name!='giraffe' else A(.055,.032,.022); I[(x>=.75)&(er<.30)]=A(.008,.006,.006)
     Image.fromarray((np.clip(I,0,1)*255).astype('uint8')).save(f'{PREY}/{name}_horn.png'); hv,hn,hu,hf,hb=[],[],[],[],[]; o=0
     for (c0,r0),b,two in S['horns']:
         for sg in ((1,-1) if two else (1,)):
@@ -123,12 +126,12 @@ def build(name):
                 for j in range(m): q0=o+i*(m+1)+j; hf+=[(q0,q0+1,q0+m+1),(q0+1,q0+m+2,q0+m+1)]
             o+=L*(m+1)
     hv,hn,hu,hf,hb=map(np.array,(hv,hn,hu,hf,hb)); fn=np.cross(hv[hf[:,1]]-hv[hf[:,0]],hv[hf[:,2]]-hv[hf[:,0]]); w0=(fn*hn[hf[:,0]]).sum(1)<0; hf[w0]=hf[w0][:,::-1]
-    def write(part,v,nn,t3,uv_,idx,bi,ww):
+    def write(part,v,nn,t3,uv_,idx,bi,ww,x4=None):
         with open(f'{OUT}/{name}_{part}.bin','wb') as fh:
             fh.write(np.array([len(v),idx.size],np.int32).tobytes())
-            for a in (v,nn,t3,np.ones((len(v),4)),uv_,np.zeros((len(v),4))): fh.write(np.ascontiguousarray(a,np.float32).tobytes())
+            for a in (v,nn,t3,np.ones((len(v),4)),uv_,np.zeros((len(v),4)) if x4 is None else x4): fh.write(np.ascontiguousarray(a,np.float32).tobytes())
             fh.write(np.ascontiguousarray(bi,np.int32).tobytes()); fh.write(np.ascontiguousarray(ww,np.float32).tobytes()); fh.write(np.ascontiguousarray(idx,np.int32).tobytes())
-    ow=W[vi]; o4=np.argsort(-ow,1)[:,:4]; w4=np.take_along_axis(ow,o4,1); w4/=w4.sum(1,keepdims=True); write('body',Pg,Ng,T,uvg,f2[:,[0,2,1]],o4,w4)
+    ow=W[vi]; o4=np.argsort(-ow,1)[:,:4]; w4=np.take_along_axis(ow,o4,1); w4/=w4.sum(1,keepdims=True); write('body',Pg,Ng,T,uvg,f2[:,[0,2,1]],o4,w4,cattle.rest(P) if name=='cattle' else None)
     b4=np.zeros((len(hv),4),int); b4[:,0]=hb; h4=np.zeros((len(hv),4)); h4[:,0]=1; ht=nrm(np.cross(cv(hn),A(.3,.5,.8)))
     if nh: write('horn',cv(hv[:nh]),cv(hn[:nh]),ht[:nh],hu[:nh],hf[:nf][:,[0,2,1]],b4[:nh],h4[:nh])
     write('eye',cv(hv[nh:]),cv(hn[nh:]),ht[nh:],hu[nh:],hf[nf:][:,[0,2,1]]-nh,b4[nh:],h4[nh:])
@@ -143,6 +146,7 @@ def build(name):
                 for e in (-1,1): HR.append(np.concatenate([pt+sd*e*wd*(1-.45*f),nrm(nn*.7+np.cross(sd,dd)*.5),dd,np.clip((c0*(1-f)+c1*f)*sh,0,1),[1.],[(tl+.5+e*.46)/4,f],[f,l,rd,stiff],o,w1]))
                 dd=nrm(dd+A(0,0,-fall/5)); pt=pt+dd*l/5
     K=A(.045,.038,.036); tz=J['tailtip'][2]; tail=ha('tail3')>.5
+    if name=='cattle': cattle.more_horns(write,lambda a:cv(a),BI['head']); grow(tail&(cen[:,2]<tz+.12),130,lambda q,n:A(n[0]*.3,n[1]*.5,-1),.30,.015,K,K*1.4,.4,.15)
     if name=='elephant': grow(tail&(cen[:,2]<tz+.16),150,lambda q,n:A(n[0]*.25,n[1]*.8,-1),.34,.016,K,K,.6,.2)
     if name=='rhino': grow(tail&(cen[:,2]<tz+.12),90,lambda q,n:A(n[0]*.4,n[1]*.6,-1),.13,.010,K,K*1.3,.6,.2); grow((ha('ear_R','ear_L')>.6)&(cen[:,2]>1.57),50,lambda q,n:n*.7+A(0,0,1),.020,.004,K*1.5,K*1.2,.9,0)
     if name=='giraffe':
