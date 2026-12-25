@@ -66,6 +66,10 @@ static func track_dist(p: Vector2) -> float:
 	return sqrt(d) if d < 9000.0 else 99.0
 static func rail_dist(p: Vector2) -> float: return p.distance_to(Geometry2D.get_closest_point_to_segment(p, RAIL[0], RAIL[1]))
 ## Nothing big may grow here: tracks, bridge, the village and its paths, viewpoints.
+## Metres to the park fence; the strip along it is kept mown.
+static func fence_dist(p: Vector2) -> float:
+	var d := INF; for i in FENCE.size() - 1: d = minf(d, Geometry2D.get_closest_point_to_segment(p, FENCE[i], FENCE[i + 1]).distance_to(p))
+	return d
 static func kept_clear(p: Vector2) -> bool: return track_dist(p) < 5.5 or rail_dist(p) < 9.0 or p.distance_to(VILLAGE) < 78.0 or LOOKOUTS.any(func(q: Vector3) -> bool: return Vector2(q.x, q.y).distance_to(p) < 14.0)
 ## 1 where the land lies open and level: the eastern grass and everything south of the river.
 static func plain(p: Vector2) -> float: return maxf(maxf(smoothstep(190.0, 90.0, p.distance_to(Vector2(300, -330))), smoothstep(330.0, 160.0, p.distance_to(Vector2(860, -200)))), smoothstep(40.0, 170.0, p.y - mbagathi_z(p.x)) * 0.8)
@@ -527,7 +531,7 @@ func _cell(k: Vector2i) -> void:
 	for i in 1050:
 		var px := (k.x + r.randf()) * CELL; var pz := (k.y + r.randf()) * CELL
 		var pt := _patch.get_noise_2d(px, pz); var lu := lush(px, pz)
-		if pool_dist(Vector2(px, pz)) < 9.5 or river(px, pz) < 5.2 + pt * 2.0 or in_den(px, pz, 6.0 + pt * 3.0) or r.randf() > 0.46 + pt * 1.6 + lu or road and track_dist(Vector2(px, pz)) < 2.4 + pt or Vector2(px, pz).distance_to(VILLAGE) < 52.0 + pt * 12.0: continue
+		if pool_dist(Vector2(px, pz)) < 9.5 or river(px, pz) < 5.2 + pt * 2.0 or in_den(px, pz, 6.0 + pt * 3.0) or r.randf() > 0.46 + pt * 1.6 + lu or road and track_dist(Vector2(px, pz)) < 2.4 + pt or not inside(Vector2(px, pz), 12.0) and fence_dist(Vector2(px, pz)) < 5.4 + pt or Vector2(px, pz).distance_to(VILLAGE) < 52.0 + pt * 12.0: continue
 		var h := lerpf(0.17, 0.72, smoothstep(0.02, 0.36, pt)) * r.randf_range(0.6, 1.25) * open + lu * 0.18
 		x.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.7 + h, h, 0.7 + h)), Vector3(px, ground(px, pz) - 0.02, pz)))
 	var n := _multi(_tuft, x, self); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _cells[k] = n; _thin(k)

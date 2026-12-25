@@ -2,7 +2,7 @@ extends Node
 ## Looks at the park: run with  -- --hunt park <places...>. Silent. Pictures go to build_tools/out/park_*.png
 var M; var C: Camera3D
 ## name: [from x, z, metres above ground, to x, z, metres above ground, field of view]
-const VIEWS := {fig = [-318, 300, 2.4, -340, 330, 4.0, 60.0], fig2 = [-20, 40, 1.7, -34, 30, 3.4, 62.0], home = [8, 14, 3.0, -200, -1500, 30.0, 58.0], south = [60, 560, 5.0, -100, 1300, 0.0, 60.0], river = [-150, 610, 4.0, -40, 655, 0.0, 60.0], river2 = [420, 760, 7.0, 330, 690, 0.0, 60.0], forest = [-840, -520, 3.0, -900, -760, 2.0, 60.0], plain = [780, -160, 3.0, 1100, -300, 2.0, 60.0], city = [-40, -960, 3.0, 100, -2300, 80.0, 58.0],
+const VIEWS := {fig = [-318, 300, 2.4, -340, 330, 4.0, 60.0], fig2 = [-20, 40, 1.7, -34, 30, 3.4, 62.0], fence = [-30, -1106, 1.6, 60, -1140, 1.4, 60.0], gate = [-1218, 330, 3.0, -1262, 260, 1.0, 60.0], east = [8, 14, 1.4, 300, 14, 8.0, 60.0], home = [8, 14, 3.0, -200, -1500, 30.0, 58.0], south = [60, 560, 5.0, -100, 1300, 0.0, 60.0], river = [-150, 610, 4.0, -40, 655, 0.0, 60.0], river2 = [420, 760, 7.0, 330, 690, 0.0, 60.0], forest = [-840, -520, 3.0, -900, -760, 2.0, 60.0], plain = [780, -160, 3.0, 1100, -300, 2.0, 60.0], city = [-40, -960, 3.0, 100, -2300, 80.0, 58.0],
 	road = [-548, -646, 2.4, -430, -590, 0.0, 60.0], bridge = [-60, -640, 3.0, -190, -719, 10.0, 60.0], dam = [235, 110, 10.0, 330, 60, 0.0, 60.0], village = [-430, 1060, 6.0, -560, 1120, 1.0, 55.0], kopje = [900, 1080, 4.0, 960, 1130, 3.0, 55.0], air = [300, 1300, 320.0, 0, 0, 0.0, 62.0], air2 = [-300, -200, 420.0, 0, -900, 0.0, 62.0], west = [-300, 40, 6.0, -1400, 100, 30.0, 58.0], graze = [-300, 940, 4.0, -370, 985, 0.0, 55.0], den = [-30, 8, 4.0, -50, 28, 3.0, 60.0], croc = [330, 740, 4.0, 330, 700, 0.0, 60.0]}
 func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
@@ -22,13 +22,16 @@ func _ready() -> void:
 ## He runs at the end of the land from all sides, and across the river: he must never get out, and must get across.
 func borders() -> void:
 	var L: Lion = M.lion
+	var part := -1; for q in OS.get_cmdline_user_args(): part = int(q.trim_prefix("part=")) if q.begins_with("part=") else part
 	for i in 12:
+		if part >= 0 and i / 3 != part: continue
 		var v := Vector2.from_angle(TAU * i / 12.0); var p := Vector2(0, 100); while Savanna.inside(p + v * 10.0, 20.0): p += v * 10.0
 		while not M.world.is_free(p, 1.0) or Savanna.pool_dist(p) < 14.0: p -= v * 3.0
 		L.global_position = Vector3(p.x, M.world.ground(p.x, p.y) + 0.1, p.y); L._safe = L.global_position; L.speed = 0.0; L.auto = {x = 0.0, y = -1.0, yaw = atan2(-v.x, -v.y), sprint = true}; var worst := INF
 		for k in 60 * 12: await get_tree().physics_frame; worst = minf(worst, Savanna.reach(Vector2(L.position.x, L.position.z).normalized()) - Vector2(L.position.x, L.position.z).length())
 		print("BORDER %d degrees: started %s, now %s, still inside %s, %.1f m to spare, on the ground %s" % [i * 30, p.round(), Vector2(L.position.x, L.position.z).round(), Savanna.inside(Vector2(L.position.x, L.position.z), 0.0), worst, absf(L.position.y - M.world.ground(L.position.x, L.position.z)) < 0.6])
 	for x in [-900.0, -120.0, 640.0]:
+		if part >= 0 and part != 4 + int(x > -500.0) + int(x > 0.0): continue
 		var z := Savanna.mbagathi_z(x); L.global_position = Vector3(x, M.world.ground(x, z - 40.0) + 0.1, z - 40.0); L._safe = L.global_position; L.speed = 0.0; L.stamina = 1.0; L.auto = {x = 0.0, y = -1.0, yaw = PI, jog = true}; var t := 0
 		while L.position.z < z + 35.0 and t < 60 * 40: await get_tree().physics_frame; t += 1
 		print("RIVER at x %d: across %s after %.0f s" % [x, L.position.z >= z + 35.0, t / 60.0])
