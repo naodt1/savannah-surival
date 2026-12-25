@@ -7,6 +7,7 @@ const VIEWS := {fig = [-318, 300, 2.4, -340, 330, 4.0, 60.0], fig2 = [-20, 40, 1
 func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
+	if a.has("voices"): await voices(); get_tree().quit(); return
 	if a.has("borders"): await borders(); get_tree().quit(); return
 	M.day.hour = hour; M.day.apply(); M.lion.auto = {x = 0.0}; M.hud.visible = false
 	for nm in a:
@@ -36,3 +37,14 @@ func borders() -> void:
 		var z := Savanna.mbagathi_z(x); L.global_position = Vector3(x, M.world.ground(x, z - 40.0) + 0.1, z - 40.0); L._safe = L.global_position; L.speed = 0.0; L.stamina = 1.0; L.auto = {x = 0.0, y = -1.0, yaw = PI, jog = true}; var t := 0
 		while L.position.z < z + 35.0 and t < 60 * 40: await get_tree().physics_frame; t += 1
 		print("RIVER at x %d: across %s after %.0f s" % [x, L.position.z >= z + 35.0, t / 60.0])
+
+## Stands near the village at different hours, then walks up to it, and writes down what was heard.
+func voices() -> void:
+	var L: Lion = M.lion; var V: Village = M.village; var Q: Voices = M.voices
+	for h in [8.0, 17.2]:
+		M.day.hour = h; M.day.apply(); var p: Vector2 = V.graze if h < 9.0 else V.home.dance; p += (p - V.centre).normalized() * (45.0 if h < 9.0 else 60.0); L.auto = {x = 0.0}; L.global_position = Vector3(p.x, M.world.ground(p.x, p.y) + 0.1, p.y); L._safe = L.global_position; L.pose = 2; C.global_position = L.position + Vector3.UP * 3.0; V.forget(); M.herds[-1].forget(); V.state = 0; Q.spoken = {}; Q._rest = 1.0; Q._whistle = 4.0
+		for i in 60 * 30: await get_tree().physics_frame
+		print("VOICES %s h: yard %d dB, hum %d dB, state %d, said %s, dancing %d" % [h, Q._yard.volume_db, Q._hum.volume_db, V.state, Q.spoken, V.folk.filter(func(d: Dictionary) -> bool: return d.act_now in ["jump", "sway"]).size()])
+	Q.spoken = {}; L.pose = 0; L.auto = {x = 0.0, y = -1.0, yaw = atan2(L.position.x - V.centre.x, L.position.z - V.centre.y), sprint = false}
+	for i in 60 * 25: await get_tree().physics_frame
+	print("VOICES walking up: state %d, said %s, yard %d dB" % [V.state, Q.spoken, Q._yard.volume_db])

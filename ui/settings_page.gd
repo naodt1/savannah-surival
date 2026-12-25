@@ -16,7 +16,7 @@ const TABS := [
 		["sound_on", "Sounds", "pick", ["Off", "On"], "Everything but the music: the plain, lions, animals and steps."],
 		["nature", "Nature", "bar", [0.0, 1.0, 0.05, "%"], "Wind, insects and the night."],
 		["lions", "Lions", "bar", [0.0, 1.0, 0.05, "%"], "Roars, growls and calls, yours and those of other lions."],
-		["animals", "Other animals", "bar", [0.0, 1.0, 0.05, "%"], "Herds, hyenas, birds and crocodiles."],
+		["animals", "Animals and people", "bar", [0.0, 1.0, 0.05, "%"], "Herds, hyenas, birds, and the people at the edge of your land."],
 		["steps", "Steps", "bar", [0.0, 1.0, 0.05, "%"], "Paws, hooves and meat dragged over the ground."],
 		["quiet", "In another window", "pick", ["Keep playing", "Go silent"], "What the sound does while you use another window."]]],
 	["Picture", [["full", "Show in", "pick", ["A window", "Full screen"], "Full screen hides everything else. The game opens this way next time too. Command F switches as well."],

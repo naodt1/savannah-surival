@@ -14,6 +14,7 @@ var prides: Prides
 var realm: Realm
 var city: City
 var village: Village
+var voices: Voices
 var crocs: Array[Crocodile] = []
 
 func _enter_tree() -> void:
@@ -113,6 +114,7 @@ func _build(i: Intro = null) -> void:
 	if not args.has("--shots") and (not args.has("--hunt") or args.has("rivals")): add_child(prides); realm = Realm.new(); realm.prides = prides; realm.life = life; realm.lion = lion; realm.world = world; realm.herds = herds; realm.day = day; prides.realm = realm; life.realm = realm; add_child(realm)
 	if testing: print("ANIMALS %d ms, %d of them" % [Time.get_ticks_msec(), herds.reduce(func(n: int, h: Herd) -> int: return n + h.members.size(), 0)])
 	await _step(i, 0.88); village = Village.new(); village.world = world; village.lion = lion; village.lions = cattle.lions; village.day = day; village.centre = Savanna.VILLAGE; village.graze = Savanna.GRAZE; add_child(village); village.herd = cattle; await village.build(); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: village.forget())
+	voices = Voices.new(); voices.village = village; voices.lion = lion; voices.day = day; add_child(voices)
 	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
 	add_child(preload("res://world/dust.gd").new())
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
