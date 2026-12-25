@@ -20,9 +20,14 @@ func young_at(i: int) -> bool: return count > 1 and (kind == "elephant" and i % 
 ## Far from every lion a herd sleeps: nobody is drawn or thinks, the whole group just drifts towards its next pasture.
 var asleep := false
 var _nap := 0.0
+static var eye: Node3D          # while a film is shown, its camera keeps the animals around it awake
+func wake() -> void:
+	if not asleep: return
+	asleep = false; for m in members: m.visible = true; m.rig.reset_pose(); m.settle = 0.5; if m.alive(): m.state = Prey.GRAZE; m.aware = 0.0; m.speed = 0.0
 func _doze(dt: float) -> bool:
 	if Engine.get_physics_frames() % 30 == get_index() % 30 or _nap < 0.0:
 		var d := INF; for l in _wakers(): d = minf(d, Vector2(l.position.x, l.position.z).distance_to(centre))
+		if eye: d = minf(d, Vector2(eye.global_position.x, eye.global_position.z).distance_to(centre))
 		var far := d > (330.0 if asleep else 370.0) and not members.any(func(m: Prey) -> bool: return m.state == Prey.HELD or m.carrier != null or m.state == Prey.DYING)
 		if far != asleep:
 			asleep = far

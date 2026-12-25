@@ -10,6 +10,8 @@ static var calm: Array[AudioStream] = []
 static var hunt: Array[AudioStream] = []
 var M: Node3D
 var tense := false
+var under := 1.0                  # quieter while somebody speaks
+var _low := 1.0
 var _was := -1
 var _left := 0.0                  # of the drums, once it is quiet again
 var _rest := 1.0                  # silence before the next slow piece
@@ -49,7 +51,7 @@ func _play_slow(dt: float) -> void:
 	elif not tense:
 		_rest -= dt
 		if _rest <= 0.0: _slow.stream = calm[_next % calm.size()]; _next += 1; _slow.play(); _rest = randf_range(12.0, 30.0)
-	_slow.volume_db = CALM_DB + linear_to_db(maxf(_vs * _vs, 0.0001))
+	_low = move_toward(_low, under, dt * 0.6); _slow.volume_db = CALM_DB + linear_to_db(maxf(_vs * _vs * _low, 0.0001))
 func _play_drums() -> void:
 	if hunt.is_empty(): return
 	var a := _drums[_on]; var b := _drums[1 - _on]

@@ -6,7 +6,7 @@ var page := ""                    # which one is open, "" while playing
 var slot := ""                    # the save this life belongs to
 var _root: Control
 var _shot: Image
-var _reel: Array = []; var _reel_i := -1; var _reel_t := 0.0; var _line: Label; var _sub: Label; var _black: ColorRect
+var film: Film                    # the opening of a new life
 var _auto := 0.0
 var _then := Callable(); var _hold := 0.0
 const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["Mouse, wheel", "look, come closer"]]],
@@ -261,30 +261,10 @@ func _news() -> Array:
 	return out
 func _bring() -> void: for q in [M.mate, M.sister]: if q: q.me.visible = not q.gone
 func _begin() -> void:
-	M.day.hour = 6.75; M.day.apply(); _first = M.prides.first_chance() if M.life.male and M.prides else null
-	page = "reel"; _open("reel"); _mouse(false); var L: Vector3 = M.lion.global_position; var o := Vector3(Savanna.DEN_OUT.x, 0, Savanna.DEN_OUT.y)
-	if _first: o = Vector3(_first.at.x - L.x, 0, _first.at.y - L.z).normalized()
-	var s := Vector3(-o.z, 0, o.x); var pool := Vector3(Savanna.POND.x, 0, Savanna.POND.y); var herd: Herd = M.herds[0]; var hc := Vector3(herd.centre.x, M.world.ground(herd.centre.x, herd.centre.y), herd.centre.y)
-	_reel = [
-		[7.0, Vector3(20, M.world.ground(20, -560) + 26, -560), Vector3(60, M.world.ground(60, -640) + 20, -640), Vector3(120, M.world.ground(120, -1130) + 34, -1130), "Nairobi, Kenya", "Where the city ends, the savannah begins."],
-		[7.0, pool + Vector3(34, 7, 30), pool + Vector3(24, 4.5, 26), pool + Vector3(0, -1, 0), "The dry season", "Everything that lives here comes to the last water."],
-		[7.0, hc + Vector3(26, 5.5, 24), hc + Vector3(16, 3.4, 21), hc + Vector3(0, 0.8, 0), "Wildebeest, zebra, buffalo", "They are always moving, and always watching."],
-		[7.0, L + o * 4.2 + s * 1.6 + Vector3.UP * 1.1, L + o * 2.7 + s * 0.9 + Vector3.UP * 1.05, L + Vector3.UP * 0.95 + o * 0.5, "You are a lion" if M.life.male else "You are a lioness", ("%s. Three years old, driven out of your father's pride." if M.life.male else "%s. Three years old, looking for a pride of your own.") % M.life.his_name],
-		[7.5, L - o * 1.0 + s * 7.5 + Vector3.UP * 1.9, L - o * 3.4 + s * 4.2 + Vector3.UP * 2.0, L + Vector3.UP * 0.8 + o * 3.0, "This is Simba Kopje", "%s guards it, and he has chosen you.\nHunt. Drink. Raise cubs. Be heard." % M.life.her_name]]
-	if _first: var c := Vector3(_first.at.x, M.world.ground(_first.at.x, _first.at.y), _first.at.y); _reel[4] = [8.5, c - o * 17.0 + s * 9.0 + Vector3.UP * 2.6, c - o * 12.0 + s * 6.0 + Vector3.UP * 1.7, c + Vector3.UP * 0.6, "The " + _first.name, "One old male holds these lionesses, and he is tired.\nMake him leave, and they may choose you."]
-	for y in 2: var b := ColorRect.new(); b.color = Color.BLACK; _root.add_child(b); b.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if y == 0 else Control.PRESET_BOTTOM_WIDE); b.custom_minimum_size.y = 84; b.grow_vertical = Control.GROW_DIRECTION_END if y == 0 else Control.GROW_DIRECTION_BEGIN
-	_black = ColorRect.new(); _black.color = Color.BLACK; _black.set_anchors_preset(Control.PRESET_FULL_RECT); _root.add_child(_black)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); _root.add_child(v); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 128); v.grow_horizontal = Control.GROW_DIRECTION_BOTH; v.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_line = Look.label("", "head", 52, Color("f6ecd4"), 4); _sub = Look.label("", "ital", 27, Color("f6ecd4"))
-	for l in [_line, _sub]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("shadow_outline_size", 8); v.add_child(l)
-	var k := Look.label("Space to skip", "ital", 17, Color(1, 1, 1, 0.55)); _root.add_child(k); k.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 30); _reel_i = 0; _reel_t = 0.0
-func _roll(dt: float) -> void:
-	var s: Array = _reel[_reel_i]; _reel_t += dt; var t := clampf(_reel_t / float(s[0]), 0.0, 1.0); var e := t * t * (3.0 - 2.0 * t); var p: Vector3 = (s[1] as Vector3).lerp(s[2], e)
-	p.y = maxf(p.y, M.world.ground(p.x, p.z) + 0.6); M.cam.global_position = p; M.cam.look_at(s[3]); M.cam.fov = 46.0; _line.text = (s[4] as String).to_upper(); _sub.text = s[5]
-	var a := smoothstep(0.08, 0.24, t) * smoothstep(1.0, 0.9, t); _line.modulate.a = a; _sub.modulate.a = smoothstep(0.24, 0.40, t) * smoothstep(1.0, 0.9, t); _black.color.a = maxf(smoothstep(0.09, 0.0, t), smoothstep(0.93, 1.0, t))
-	if t >= 1.0: _reel_i += 1; _reel_t = 0.0; if _reel_i >= _reel.size(): _start()
+	_first = M.prides.first_chance() if M.life.male and M.prides else null; page = "reel"; _open("reel"); _still(true); _mouse(false); film = Film.new(); add_child(film); film.start(self, _first)
 func _start() -> void:
-	_reel_i = -1; _still(false); _clear(); page = ""; _reveal(0.9); _mouse(false); slot = ""; M.cam.yaw = M.lion.heading + (0.12 if _first else 0.5); M.cam.pitch = -0.16; M.cam._focus = M.lion.position + Vector3.UP; M.lion.pose = 0; _auto = 0.0; M.hud._hint_t = 30.0; M.hud.announce(_first.name if _first else "Simba Kopje", Options.words("Walk up to the old male. Roar (R) or fight him (E)") if _first else "Your den. Look for water and meat."); _first = null
+	if film: film.over(); film.queue_free(); film = null
+	_still(false); _clear(); page = ""; _reveal(0.9); _mouse(false); slot = ""; M.cam.yaw = M.lion.heading + (0.12 if _first else 0.5); M.cam.pitch = -0.16; M.cam._focus = M.lion.position + Vector3.UP; M.lion.pose = 0; _auto = 0.0; M.hud._hint_t = 30.0; M.hud.announce(_first.name if _first else "Simba Kopje", Options.words("Walk up to the old male. Roar (R) or fight him (E)") if _first else "Your den. Look for water and meat."); _first = null
 
 # ---------------------------------------------------------------- pausing
 func _playing() -> bool: return page == "" and M.life != null
@@ -540,7 +520,7 @@ func _process(dt: float) -> void:
 		var L: Lion = M.lion; for l: Lion in _seated: if is_instance_valid(l): l.pose = AT_EASE; l.rig.sit = float(AT_EASE == 1); l.rig.lie = float(AT_EASE == 2)
 		var t := Time.get_ticks_msec() * 0.00006; var a := L.heading + PI * 0.80 + 0.22 * sin(t * 3.0); var at := L.global_position + Vector3(-sin(a), 0, -cos(a)) * -4.4 + Vector3.UP * 1.25; at.y = maxf(at.y, M.world.ground(at.x, at.z) + 0.7); M.cam.fov = 44.0; M.cam.global_position = at; M.cam.look_at(L.global_position + Vector3.UP * 0.75); M.cam.global_position -= M.cam.global_basis.x * 0.95
 	elif page == "create": _orbit(dt)
-	elif page == "reel" and not _busy: _roll(dt)
+	elif page == "reel" and not _busy and film: film.roll(dt)
 	elif page in ["chapter", "skip"]:
 		_hold -= dt; if _hold <= 0.0: _resume(); _auto = 0.0 if _leapt else 999.0; _leapt = false
 	elif _playing() and not M.testing:

@@ -465,7 +465,7 @@ func shot(n: String) -> void:
 func ui() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; var U: Screens = M.screens; U.title(); await frames(150); await shot("ui_title")
 	U._begin()
-	for i in U._reel.size(): U._reel_i = i; U._reel_t = 3.4; await frames(12); U._reel_t = 3.6; await shot("ui_reel%d" % i)
+	while U.film: U.film.t = 3.4; await frames(12); await shot("ui_reel%d" % U.film.i); U.film._next()
 	U._start(); await frames(40); await shot("ui_play"); L.auto = {x = 0.0}; M.life.add_cub(0.6, true); M.life.add_cub(0.6, false); fell("zebra", Vector2(-20, 18)); L.hunt.kills = {wildebeest = 3, impala = 1}
 	for p in [Vector2(26, -44), Vector2(80, 20), Vector2(150, 40), Vector2(220, 60), Vector2(300, 70), Vector2(-112, -98), Vector2(-160, 60)]: put(p + Vector2(20, 20)); M._walk(); await frames(25)
 	put(Vector2(10, -10), 2.2); await frames(20); L.hunt.food = 0.14; L.hunt.water = 0.45; L.stamina = 0.6; L.hunt.event.emit("Zebra down"); await frames(20); await shot("ui_hud")
@@ -990,7 +990,7 @@ func first_test(a: PackedStringArray) -> void:
 	P.ground.connect(func(h: String, t: String) -> void: print("   ground ", h, " | ", t)); F.male = true; F.his_name = "Jabari"; F.genes = Genes.plain(); F.genes.build = -1.0 if a.has("lean") else 0.0; F.begin(); U._bring(); U._begin(); await frames(30); var g: Pride = P.chance()
 	print("starts %.0f m from the %s, water %.0f m, den %.0f m, free %s" % [L.position.distance_to(Vector3(g.at.x, L.position.y, g.at.y)), g.name, Savanna.pool_dist(Vector2(L.position.x, L.position.z)), Vector2(L.position.x, L.position.z).distance_to(Savanna.DEN), M.world.is_free(Vector2(L.position.x, L.position.z), 1.0)])
 	await frames(200)
-	for k in [3, 4]: U._reel_i = k; U._reel_t = 3.0; await frames(100); print("shot ", k, " cam ", M.cam.global_position, " pride at ", g.at, " lion ", L.position, " bodies ", g.bodies.map(func(b: Rival) -> Vector3: return b.me.position)); await snap("first_%d" % k)
+	for k in [8, 9]: U.film.i = k - 1; U.film._next(); await frames(100); print("shot ", k, " cam ", M.cam.global_position, " pride at ", g.at, " lion ", L.position, " bodies ", g.bodies.map(func(b: Rival) -> Vector3: return b.me.position)); await snap("first_%d" % k)
 	U._start(); await frames(150); await snap("first_5"); print("news ", U._news(), " bodies ", g.bodies.size()); var t0 := 0.0
 	for i in 60 * 90:
 		var r: Rival = null; for b in g.bodies: if b.card.male and b.me.health > 0.0: r = b

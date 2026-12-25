@@ -9,6 +9,7 @@ func _ready() -> void:
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
 	if a.has("spears"): await spears(); get_tree().quit(); return
 	if a.has("pair"): await pair(); get_tree().quit(); return
+	if a.has("film"): await film(a.has("she")); get_tree().quit(); return
 	if a.has("manes"): await manes(); get_tree().quit(); return
 	if a.has("mane"): await mane(a); get_tree().quit(); return
 	if a.has("shakes"): await shakes(a); get_tree().quit(); return
@@ -234,3 +235,14 @@ func pair() -> void:
 	for i in 60: she.global_position = L.position + Vector3(-2.7, 0.0, 0.0); she.heading = -PI / 2; she.rotation.y = -PI / 2; she.velocity = Vector3.ZERO; she.visible = true; await get_tree().physics_frame
 	print("PAIR male %.2f pace %.2f, lioness %.2f pace %.2f" % [L.size, L.pace, she.size, she.pace])
 	C.fov = 40.0; C.global_position = L.position + Vector3(-1.4, 0.9, 6.0); C.look_at(L.position + Vector3(-1.4, 0.65, 0.0)); await wait(2); _snap("pair")
+
+## The opening film from start to end at double speed, a picture every 1.6 seconds. park film [she] rivals
+func film(she: bool) -> void:
+	var U: Screens = M.screens; M.life.his_name = "Zuri" if she else "Jabari"; U._create(); await wait(20); M.life.male = not she; M.life.begin(); U._bring(); U._begin(); var n := 0; var next := 0.0; var all := 0.0; var worst := 0.0; Engine.time_scale = 2.0
+	M.cam.make_current()
+	while U.film:
+		var a := Time.get_ticks_usec(); await get_tree().process_frame; var ms := (Time.get_ticks_usec() - a) / 1000.0; worst = maxf(worst, ms); if ms > 60.0 and U.film: print("SLOW %d ms in %s cut %d t %.1f" % [ms, U.film.scenes[mini(U.film.i, U.film.scenes.size() - 1)].v, U.film._cut, U.film.t])
+		if U.film == null: break
+		all += get_process_delta_time()
+		if all >= next: next += 1.6; _snap("film_%s%02d" % ["s" if she else "m", n]); print("FILM %02d %5.1f s scene %s cut %d fov %.0f" % [n, all, U.film.scenes[mini(U.film.i, U.film.scenes.size() - 1)].v, U.film._cut, M.cam.fov]); n += 1
+	Engine.time_scale = 1.0; await wait(40); _snap("film_%s99" % ["s" if she else "m"]); print("FILM done after %.1f s, page '%s', he stands %.1f m from home, longest frame %d ms, music under %.2f" % [all, U.page, M.lion.position.length(), worst, M.music.under if M.music else -1.0])

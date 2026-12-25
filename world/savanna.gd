@@ -559,7 +559,9 @@ func _process(_dt: float) -> void:
 			for dz in range(-RANGE, RANGE + 1):
 				if not _cells.has(c + Vector2i(dx, dz)): _queue.append(c + Vector2i(dx, dz))
 		_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.distance_squared_to(c) < b.distance_squared_to(c))
-	for i in mini(_queue.size(), 200 if _cells.is_empty() else 1): _cell(_queue.pop_front())
+	var n := 200 if _cells.is_empty() else 1
+	if lion is Camera3D and _queue.size() > 24: n = 28 if _queue[0].distance_squared_to(c) <= 2 else 5      # a film has cut to another place: first what stands before the lens
+	for i in mini(_queue.size(), n): _cell(_queue.pop_front())
 func _cell(k: Vector2i) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = hash(k); var x := []; var open := 1.0 - 0.5 * plain(Vector2(k) * CELL); var road := _road_cells.has(Vector2i((Vector2(k) * CELL / 12.0).floor())) or _road_cells.has(Vector2i(((Vector2(k) + Vector2.ONE) * CELL / 12.0).floor())); if (Vector2(k) * CELL).distance_to(VILLAGE) < 120.0: open *= 0.45
 	var shore := surface((Vector2(k) + Vector2.ONE * 0.5) * CELL, 8.0)
