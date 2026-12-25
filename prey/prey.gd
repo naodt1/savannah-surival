@@ -93,6 +93,7 @@ func spook(delay := 0.0) -> void:
 func _voice_out() -> void: say(0.35)
 func _on_hoof(at: Vector3, s: float) -> void:
 	if herd.cam_dist(at) > 32.0: return
+	if Ripples.step(at, s, 1.3 if BULK.has(kind) else 0.8, -global_basis.z * speed): return
 	_hoof.volume_db = lerpf(-20.0, -3.0, s); _hoof.pitch_scale = randf_range(0.62, 0.8) * (0.55 if BULK.has(kind) and not young else 1.0); _hoof.play()
 	if s > 0.5 and randf() < 0.5: get_tree().call_group("dust", "puff", at, s)
 

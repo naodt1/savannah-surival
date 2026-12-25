@@ -222,7 +222,10 @@ func _physics_process(dt: float) -> void:
 	var goal := (STALK if stalking else TROT if jogging or winded and _pressed("sprint") else WALK) * amount
 	flat_out = sprint and _in_earnest(dt)
 	if sprint: goal = (GALLOP if flat_out else LOPE * (1.0 if cam else 1.15)) * Genes.speed(rig.genes, male or cub) * vigour * lerpf(0.86, 1.0, smoothstep(0.0, 0.2, hunt.food))      # a starving lion is slower
-	goal *= pace
+	if rig.shaking():                                            # he stands to shake himself, unless there is something better to do
+		if sprint or attack or hunt.state != Hunt.NONE or not is_on_floor(): rig.stop_shake()
+		else: goal = 0.0
+	goal *= pace * (1.0 - 0.42 * smoothstep(0.12, 0.62, Ripples.depth(position) / size))      # water holds the legs back
 	if heft >= 0.0: goal = lerpf(4.4, 2.1, heft) if sprint else lerpf(1.6, 1.15, heft) * amount if not jogging else lerpf(3.2, 1.5, heft) * amount
 	if heft > 0.4 and winded: goal = 0.0      # too heavy to go on: he stands and pants until he has some strength back
 	if getting_up or rig.is_roaring() and speed < 2.5 or pose > 0: goal = 0.0
@@ -304,6 +307,7 @@ func _breathe(out: bool, db: float) -> void:
 
 func _on_paw(leg: int, pos: Vector3, strength: float) -> void:
 	if pos.distance_to(global_position) > 3.0: return
+	if Ripples.step(pos, strength, size, velocity): return
 	_play_step(strength, leg)
 	if strength > 0.55: get_tree().call_group("dust", "puff", pos, strength)
 static var grass := Callable()          # how much grass stands at a place, 0..1

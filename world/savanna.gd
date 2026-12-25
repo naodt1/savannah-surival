@@ -107,6 +107,11 @@ static func pond_at(p: Vector2) -> Vector4:
 ## The nearest water of any kind: a pool, or the closest stretch of the river.
 static func pool_at(p: Vector2) -> Vector4:
 	var a := pond_at(p); var d := Vector2(a.x, a.y).distance_to(p) / a.w; return river_at(p) if river_dist(p) / RIVER_W < d else a
+## How high the water stands here, or minus infinity where there is none.
+static func surface(p: Vector2, more := 0.0) -> float:
+	for q in pools: if maxf(absf(p.x - q.x), absf(p.y - q.y)) < 22.0 * q.w + more: return q.z - 1.38
+	return river_level(p.x) - 1.38 if river_dist(p) < 13.0 + more else -INF
+func flooded(p: Vector2, by := 0.25) -> bool: return ground(p.x, p.y) < surface(p) + by
 static func pool_dist(p: Vector2) -> float:
 	var bd := river_dist(p) / RIVER_W
 	for q in pools: bd = minf(bd, Vector2(q.x, q.y).distance_to(p) / q.w)
@@ -162,6 +167,7 @@ func _high(x: float, z: float) -> float:
 		var d := Vector2(q.x, q.y).distance_to(p) / q.w
 		if d < 32.0: h = lerpf(q.z - 1.9, h, smoothstep(5.0, 26.0, d + _n2.get_noise_2d(x * 2.0, z * 2.0) * 3.0))
 		if q.w > 1.0 and d < 44.0: h = lerpf(h, maxf(h, q.z - 0.9), smoothstep(10.0, 15.0, d) * (1.0 - smoothstep(31.0, 44.0, d)))      # banks hold the water in
+		if d < 32.0: h = maxf(h, q.z - 1.94)      # nowhere deeper than he can stand in
 	return h
 ## The land before the water was dug into it.
 func _land(x: float, z: float) -> float:
@@ -298,7 +304,7 @@ func _bake(n: int, tiles: int, key: String) -> void:
 			var x := i * STEP - SIZE / 2; var p := Vector2(x, z); h[i] = snappedf(_graded(p, _eased(p, _high(x, z), mids), grade), 1.0 / 256.0)
 			var lu := lush(x, z); var sand := maxf(smoothstep(6.8, 3.6, river(x, z) + _n2.get_noise_2d(x * 3.0, z * 3.0) * 1.5), 0.8 * smoothstep(8.5, 5.0, p.distance_to(DEN + DEN_OUT * 1.5) + _n2.get_noise_2d(x * 3.0, z * 3.0) * 2.0))
 			if _road_cells.has(Vector2i((p / 12.0).floor())): lu *= smoothstep(1.5, 5.0, track_dist(p))
-			c[i * 4] = int(clampf(_patch.get_noise_2d(x, z) * 0.5 + 0.5, 0.0, 1.0) * 255.0); c[i * 4 + 1] = int(clampf(lu, 0.0, 1.0) * 255.0); c[i * 4 + 2] = int(smoothstep(10.5, 6.0, pool_dist(p)) * 255.0); c[i * 4 + 3] = int(clampf(sand, 0.0, 1.0) * 255.0)
+			c[i * 4] = int(clampf(_patch.get_noise_2d(x, z) * 0.5 + 0.5, 0.0, 1.0) * 255.0); c[i * 4 + 1] = int(clampf(lu, 0.0, 1.0) * 255.0); c[i * 4 + 2] = int(smoothstep(0.42, 0.02, h[i] - surface(p) + _n2.get_noise_2d(x * 3.0, z * 3.0) * 0.3) * 255.0); c[i * 4 + 3] = int(clampf(sand, 0.0, 1.0) * 255.0)
 		rows[j] = h; tints[j] = c, n, -1, true)
 	await _finish(job)
 	var hm := PackedFloat32Array(); var col := PackedByteArray(); var tall := PackedFloat32Array()
@@ -322,7 +328,7 @@ func _shader(nm: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://world/%s.gdshader" % nm); return m
 
 func _water() -> void:
-	var mat := _shader("water")
+	var mat := _shader("water"); var rip := Ripples.new(); rip.mat = mat; add_child(rip)
 	for q in pools:
 		var p := PlaneMesh.new(); p.size = Vector2(44, 44) * q.w; p.subdivide_width = 1
 		var mi := MeshInstance3D.new(); mi.mesh = p; mi.position = Vector3(q.x, q.z - 1.38, q.y); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
@@ -336,7 +342,7 @@ func _stream(mat: Material) -> void:
 			var a := x + i * 10.0; var t := Vector2(10.0, mbagathi_z(a + 5.0) - mbagathi_z(a - 5.0)).normalized(); var s := Vector3(-t.y, 0, t.x) * 13.0; var c := Vector3(a, river_level(a) - 1.38, mbagathi_z(a)) - o; row.append([c - s, c + s])
 		for i in 12:
 			for v: Vector3 in [row[i][0], row[i + 1][0], row[i + 1][1], row[i][0], row[i + 1][1], row[i][1]]: st.set_normal(Vector3.UP); st.add_vertex(v)
-		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.position = o; mi.material_override = mat; mi.visibility_range_end = 900.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); x += 120.0
+		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.position = o; mi.material_override = mat; mi.visibility_range_end = 900.0; mi.set_instance_shader_parameter("flow", Vector2(0.32, 0.0)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); x += 120.0
 
 # ---- tracks
 ## How far each spot is from the middle of a track, to the left or right: the shader draws the two wheel ruts from it.
@@ -427,15 +433,15 @@ func _trees() -> void:
 	var spots: Array[Vector2] = [Vector2(9, -13), Vector2(-14, -22), Vector2(17, 9)]
 	for i in 146:                              # a green line of trees along the sand river
 		var z := -1040.0 + i * 11.5 + randf_range(-3, 3); var p := Vector2(river_x(z) + (1.0 if i % 2 else -1.0) * randf_range(11.0, 16.0), z)
-		if p.length() > 13.0 and pool_dist(p) > 15.0 and not kept_clear(p): spots.append(p)
+		if p.length() > 13.0 and pool_dist(p) > 15.0 and not kept_clear(p) and not flooded(p): spots.append(p)
 	for i in 330:                              # and tall ones on both banks of the Mbagathi
-		var x := randf_range(-1370, 1370); var p := Vector2(x, mbagathi_z(x) + (1.0 if i % 2 else -1.0) * randf_range(13.0, 34.0)); if pool_dist(p) > 17.0 and spots.all(func(q: Vector2) -> bool: return absf(q.x - p.x) > 5.0 or absf(q.y - p.y) > 5.0): spots.append(p)
+		var x := randf_range(-1370, 1370); var p := Vector2(x, mbagathi_z(x) + (1.0 if i % 2 else -1.0) * randf_range(13.0, 34.0)); if pool_dist(p) > 17.0 and not flooded(p) and spots.all(func(q: Vector2) -> bool: return absf(q.x - p.x) > 5.0 or absf(q.y - p.y) > 5.0): spots.append(p)
 	var grid := {}; for p in spots: grid[Vector2i((p / 9.0).floor())] = p
 	for i in 60000:
 		if spots.size() >= 3300: break
 		var p := Vector2(randf_range(-1330, 1330), randf_range(-1330, 1330)); if not inside(p, 12.0): continue
 		var w := wood(p)
-		if p.length() < 13 or pool_dist(p) < 14 or river(p.x, p.y) < 9.0 or randf() > 0.05 + w * 0.95 - plain(p) * 0.03 or kept_clear(p): continue
+		if p.length() < 13 or pool_dist(p) < 14 or river(p.x, p.y) < 9.0 or randf() > 0.05 + w * 0.95 - plain(p) * 0.03 or kept_clear(p) or flooded(p): continue
 		var c := Vector2i((p / 9.0).floor()); var ok := true; var gap := lerpf(9.0, 5.5, w)
 		for k in 9: var g: Variant = grid.get(c + Vector2i(k % 3 - 1, k / 3 - 1)); if g != null and (g as Vector2).distance_to(p) < gap: ok = false
 		if ok: spots.append(p); grid[c] = p
@@ -444,7 +450,7 @@ func _trees() -> void:
 	for i in 9000:                            # the forest in the north-west, and tall trees along the Mbagathi
 		var p := Vector2(-880, -640) + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * 400.0
 		if i % 5 == 0: var x := randf_range(-1370, 1370); p = Vector2(x, mbagathi_z(x) + (1.0 if i % 2 else -1.0) * randf_range(12.0, 46.0))
-		if randf() > smoothstep(0.45, 0.95, wood(p) + randf_range(-0.2, 0.1)) or not inside(p, 8.0) or pool_dist(p) < 15.0 or kept_clear(p): continue
+		if randf() > smoothstep(0.45, 0.95, wood(p) + randf_range(-0.2, 0.1)) or not inside(p, 8.0) or pool_dist(p) < 15.0 or kept_clear(p) or flooded(p): continue
 		var c := Vector2i((p / 5.0).floor()); var ok := true
 		for k in 9: if grid.has(c + Vector2i(k % 3 - 1, k / 3 - 1)) and (k == 4 or randf() < 0.55): ok = false; break
 		if ok: spots.append(p); grid[c] = true
@@ -556,12 +562,16 @@ func _process(_dt: float) -> void:
 	for i in mini(_queue.size(), 200 if _cells.is_empty() else 1): _cell(_queue.pop_front())
 func _cell(k: Vector2i) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = hash(k); var x := []; var open := 1.0 - 0.5 * plain(Vector2(k) * CELL); var road := _road_cells.has(Vector2i((Vector2(k) * CELL / 12.0).floor())) or _road_cells.has(Vector2i(((Vector2(k) + Vector2.ONE) * CELL / 12.0).floor())); if (Vector2(k) * CELL).distance_to(VILLAGE) < 120.0: open *= 0.45
+	var shore := surface((Vector2(k) + Vector2.ONE * 0.5) * CELL, 8.0)
 	for i in 1050:
 		var px := (k.x + r.randf()) * CELL; var pz := (k.y + r.randf()) * CELL
 		var pt := _patch.get_noise_2d(px, pz); var lu := lush(px, pz)
 		if pool_dist(Vector2(px, pz)) < 9.5 or river(px, pz) < 5.2 + pt * 2.0 or in_den(px, pz, 6.0 + pt * 3.0) or r.randf() > 0.46 + pt * 1.6 + lu or road and track_dist(Vector2(px, pz)) < 2.4 + pt or not inside(Vector2(px, pz), 12.0) and fence_dist(Vector2(px, pz)) < 5.4 + pt: continue
 		if worn(px, pz, pt * 4.0 - 1.2): continue
+		if shore > -999.0:                      # trodden mud at the water's edge, with stands of sedge in places
+			var up := ground(px, pz) - shore; if up < (-0.12 if pt > 0.16 else 0.10) or up < 0.55 and pt < 0.16 and r.randf() > up * 1.5: continue
 		var h := lerpf(0.17, 0.72, smoothstep(0.02, 0.36, pt)) * r.randf_range(0.6, 1.25) * open + lu * 0.18
+		if shore > -999.0: h *= lerpf(0.42, 1.0, smoothstep(0.1, 1.5, ground(px, pz) - shore))      # grazed and trodden short along the bank
 		x.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.7 + h, h, 0.7 + h)), Vector3(px, ground(px, pz) - 0.02, pz)))
 	var n := _multi(_tuft, x, self); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _cells[k] = n; _thin(k)
 ## Far grass is drawn with fewer tufts: the ground colour carries it there.

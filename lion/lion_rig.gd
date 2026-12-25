@@ -80,6 +80,16 @@ var _voice: Array = []
 var mark := 0.0            # 1 fades to 0: tail up, leaving scent
 var snarl := 0.0           # 1 fades to 0: teeth bared
 const SWIPE_TIME := 0.62
+## Shaking the water off: a twist that starts at the nose and runs back to the tip of the tail, four times a second.
+const SHAKE_TIME := 1.95
+var _shake := -1.0; var _rolled := false
+func shake() -> void: if _shake < 0.0: _shake = 0.0
+func shaking() -> bool: return _shake >= 0.0
+func stop_shake() -> void: if _shake >= 0.0: _shake = maxf(_shake, 1.45)
+func _brace() -> float: return smoothstep(0.0, 0.25, _shake) * smoothstep(SHAKE_TIME, 1.45, _shake) if _shake >= 0.0 else 0.0
+func _twist(late: float) -> float:
+	if _shake < 0.0: return 0.0
+	var t := _shake - late; return sin(t * TAU * lerpf(4.3, 5.4, clampf((1.0 - size) / 0.7, 0.0, 1.0))) * smoothstep(0.0, 0.22, t) * smoothstep(1.42, 1.02, t) * smoothstep(SHAKE_TIME, SHAKE_TIME - 0.15, _shake)
 var size := 1.0            # body size against a grown male; small bodies take shorter, quicker steps
 const JAW := Vector3(0, -0.09, -0.21)
 
@@ -163,6 +173,10 @@ func is_roaring() -> bool: return _roar >= 0.0
 func roar_level() -> float: return _roar_env() if _roar >= 0.0 else 0.0
 func head_position() -> Vector3: return global_transform * _pos[_id.head]
 ## Where the teeth meet, in the world.
+func point(bone: String) -> Vector3: return global_transform * _pos[_id[bone]]
+func foot(i: int) -> Vector3: return _feet[i].pos
+## Wet up to this height (as he was made, 1 m tall), and how wet.
+func soaked(h: float, a: float) -> void: for m in _hair_mats: m.set_shader_parameter("soak", Vector2(h, a))
 func jaw_position() -> Vector3: return global_transform * (_pos[_id.head] + _bas[_id.head] * JAW)
 func land(strength: float) -> void: _drop_v -= strength
 
@@ -239,6 +253,9 @@ func update_rig(dt: float) -> void:
 	var hip_roll := -cos(ph - TAU * 0.30) * 0.045 * walk_w * move_w; var sho_roll := -cos(ph - TAU * 0.52) * 0.035 * walk_w * move_w
 	var lean := clampf(-yaw_rate * _speed_s * 0.022, -0.24, 0.24) * -1.0
 	hip_roll += lean + _cross * 0.62; sho_roll += lean * 1.1 + _cross * 0.62
+	if _shake >= 0.0:
+		_shake += dt; if _shake > SHAKE_TIME: _shake = -1.0
+		sho_roll += 0.36 * _twist(0.10); hip_roll += 0.34 * _twist(0.24); sho_yaw += 0.05 * _twist(0.16); mid.x += 0.022 * _twist(0.17); mid.y -= 0.035 * _brace()
 	var pel_p := pitch + flex * 0.30 + sit * 0.20 + lie * 0.04; var ch_p := pitch - flex * 0.24 - sit * 0.10
 	var b_pel := _euler(pel_p, hip_yaw - _curve * 0.55, hip_roll)
 	var b_s1 := _euler(pitch + flex * 0.26, lerpf(hip_yaw, sho_yaw, 0.35) - _curve * 0.25, lerpf(hip_roll, sho_roll, 0.3))
@@ -462,12 +479,13 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 	neck += carry * (-lerpf(0.44, 0.50, carry_load) + sin(2.0 * ph) * 0.05 * carry_load * move_w)
 	var r1 := _ss(0.0, 0.45, _roar) * (1.0 - _ss(0.45, 0.9, _roar)) if _roar >= 0.0 else 0.0
 	neck += env * 0.02 - r1 * 0.25 + env * sin(_roar * 24.0) * 0.006
+	neck -= 0.30 * _brace(); var tw := _twist(0.0)
 	var base := lerpf(pitch, 0.0, 0.55) + neck + nod
 	var c: int = _id.chest
-	_child(_id.neck1, c, _bas[c].slerp(_euler(base, _look.x * 0.30, 0), 0.8))
-	_child(_id.neck2, _id.neck1, _euler(base * 1.05 + _look.y * 0.25, _look.x * 0.62, 0))
+	_child(_id.neck1, c, _bas[c].slerp(_euler(base, _look.x * 0.30 + 0.07 * tw, 0.40 * _twist(0.06)), 0.8))
+	_child(_id.neck2, _id.neck1, _euler(base * 1.05 + _look.y * 0.25, _look.x * 0.62 + 0.10 * tw, 0.62 * _twist(0.03)))
 	var hp := -0.10 * walk_w * move_w + 0.10 * gal + _look.y * 0.8 - nod * 0.7 + stalk * 0.14 + env * 0.20 - r1 * 0.2
-	_child(_id.head, _id.neck2, _euler(hp, _look.x, -_look.x * 0.06 + env * sin(_time * 31.0) * 0.008))
+	_child(_id.head, _id.neck2, _euler(hp, _look.x, -_look.x * 0.06 + env * sin(_time * 31.0) * 0.008 + 0.85 * tw))
 	# jaw: closed, panting, or roaring
 	var pant := exertion * _ss(0.35, 0.7, exertion) * (0.20 - 0.05 * cos(_breath))
 	_jaw = _damp(_jaw, maxf(pant * (1.0 - carry), maxf(carry * 0.30, maxf(env * (0.86 + 0.05 * sin(_time * 22.0)), grab * 0.34 + sin(minf(snarl, 1.0) * PI) * 0.36 * (1.0 - carry) + feed * (0.16 + (0.13 * sin(_time * 7.5) if chewing else 0.0))))), 14.0, dt)
@@ -476,13 +494,13 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 	_blink -= dt
 	if _blink < -0.18: _blink = randf_range(1.8, 6.0)
 	var lid := sin(clampf(-_blink / 0.18, 0, 1) * PI) if _blink < 0.0 else 0.0
-	lid = maxf(lid, env * 0.55 + lie * 0.18)
+	lid = maxf(maxf(lid, env * 0.55 + lie * 0.18), _brace() * 0.95)
 	var eye := Basis(Vector3.UP, clampf(ly - _look.x, -0.25, 0.25)) * Basis(Vector3.RIGHT, clampf(lp - _look.y, -0.2, 0.2))
 	for s in ["L", "R"]:
 		var sg := 1.0 if s == "R" else -1.0
 		_child(_id["lid_" + s], _id.head, h * Basis(Vector3.RIGHT, -lid * 1.15)); _child(_id["eye_" + s], _id.head, h * eye)
 		var flick := maxf(0.0, sin(_time * 1.3 + sg * 2.1) - 0.965) * 9.0
-		var ear := env * 0.75 + snarl * 0.8 + stalk * 0.35 + gal * 0.45
+		flick += _twist(-0.04) * sg * 0.9; var ear := env * 0.75 + _brace() * 0.4 + snarl * 0.8 + stalk * 0.35 + gal * 0.45
 		_child(_id["ear_" + s], _id.head, h * Basis(Vector3.UP, sg * -(ear * 0.7 + flick)) * Basis(Vector3.RIGHT, ear * 0.55))
 
 # ==================================================================== tail, mane, output
@@ -497,7 +515,7 @@ func _update_tail(dt: float, g: Transform3D, v: float, gal: float, move_w: float
 		var a := t0 + i
 		var tip := _tail_tip[a]
 		var k := float(i) / 6.0
-		var swing := sin(_time * lerpf(0.9, 1.9, move_w) - k * 2.2) * (0.10 + 0.16 * k) * (1.0 - 0.7 * gal) + sin(_time * 0.37) * 0.15 * k - _curve * 0.8 * k
+		var swing := sin(_time * lerpf(0.9, 1.9, move_w) - k * 2.2) * (0.10 + 0.16 * k) * (1.0 - 0.7 * gal) + sin(_time * 0.37) * 0.15 * k - _curve * 0.8 * k + _twist(0.34 + 0.12 * k) * (0.5 + 0.9 * k)
 		var flick := maxf(0.0, sin(_time * 0.55) - 0.9) * 10.0 * sin(_time * 7.0) * k * k * 0.5 * (1.0 - move_w)
 		var rel := Basis(Vector3.UP, swing + flick) * Basis(Vector3.RIGHT, -raise * lerpf(0.75, 1.0, k) + k * k * 0.5 * (1.0 - gal)) * (tip - _rest[a])
 		q += (pb * rel) if i < 1 else (Basis(Vector3.UP, pb.get_euler().y) * rel)
@@ -517,7 +535,8 @@ func _update_hair(dt: float, g: Transform3D, vel: Vector3) -> void:
 	var bounce := Vector3(0, (_pos[_id.chest].y - _rest[_id.chest].y) * -0.8, 0)
 	var target := g.basis.inverse() * (-vel * 0.055 - acc.limit_length(20.0) * 0.008) + bounce
 	_sway_v += ((target - _sway) * 90.0 - _sway_v * 9.0) * dt; _sway = (_sway + _sway_v * dt).limit_length(0.95)
-	for i in range(1, 4): _hair_mats[i].set_shader_parameter("sway", _sway)
+	for i in range(1, 4): _hair_mats[i].set_shader_parameter("sway", _sway + Vector3([0.0, 1.5, 0.85, 1.0][i] * -_twist([0.0, 0.12, 0.05, 0.40][i]), 0.0, 0.0))
+	if _shake >= 0.0 or _rolled: _rolled = _shake >= 0.0; var b := _brace(); for i in 2: _hair_mats[i].set_shader_parameter("skin", Vector2(_shake * TAU * 4.3, b * smoothstep(1.7, 1.2, _shake)))
 
 func _apply() -> void:
 	if _roar >= 0.0:

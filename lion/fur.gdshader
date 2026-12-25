@@ -20,6 +20,8 @@ vec3 marked(vec3 a, vec3 p) {
 	return mix(a, a * 1.12 + vec3(0.10, 0.095, 0.08) * dot(a, vec3(1.0)), dn * max(low, face) * 0.75);
 }
 uniform vec3 sway = vec3(0.0);
+uniform vec2 soak = vec2(0.0);      // wet up to this height, how wet
+float damp(vec3 p) { return soak.y * (1.0 - smoothstep(soak.x - 0.05, soak.x + 0.04, p.y + 0.02 * sin(p.z * 40.0 + p.x * 60.0))); }
 varying vec4 rest;
 varying vec3 under;
 varying float len;
@@ -35,8 +37,8 @@ void vertex() {
 	rest = CUSTOM0;
 	under = COLOR.rgb;
 	len = COLOR.a;
-	float l = fur_length * COLOR.a;
-	VERTEX += normalize(NORMAL) * (muscle(rest.xyz, bulk) + shaped(rest.xyz));
+	float l = fur_length * COLOR.a * (1.0 - 0.42 * damp(rest.xyz));
+	VERTEX += normalize(NORMAL) * (muscle(rest.xyz, bulk) + shaped(rest.xyz)); if (skin.y > 0.0) VERTEX += rolls(rest.xyz, NORMAL);
 	VERTEX += normalize(NORMAL) * l * h * (1.0 - 0.35 * h) + TANGENT.xyz * l * h * h * lean + sway * l * h * h;
 }
 vec3 hash3(vec3 p) {
@@ -63,6 +65,6 @@ void fragment() {
 	ALBEDO = no_glow(a * mix(0.62, 1.22, h) * mix(0.86, 1.12, r.y) * mix(0.92, 1.08, clump));
 	AO = mix(0.5, 1.0, h);
 	ROUGHNESS = 0.78;
-	SPECULAR = 0.25;
+	SPECULAR = 0.25; float dw = damp(rest.xyz); ALBEDO *= mix(1.0, 0.27, dw); ROUGHNESS = mix(ROUGHNESS, 0.50, dw); SPECULAR = mix(SPECULAR, 0.38, dw);
 	BACKLIGHT = no_glow(a) * 0.18 * h;
 }

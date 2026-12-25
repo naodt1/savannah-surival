@@ -45,3 +45,4 @@ func _physics_process(dt: float) -> void:
 	_shake = lion.rig.roar_level() * 0.012 + run * run * 0.003 if Options.v.shake else 0.0
 	var tm := Time.get_ticks_msec() * 0.001
 	global_transform = Transform3D(b * Basis.from_euler(Vector3(sin(tm * 37.0), sin(tm * 43.0 + 1.0), 0) * _shake), _focus + b.z * _dist + b.x * 0.18)
+	global_position.y = maxf(global_position.y, Savanna.surface(Vector2(global_position.x, global_position.z)) + 0.22)

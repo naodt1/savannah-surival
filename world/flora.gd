@@ -5,7 +5,7 @@ var world: Savanna
 var _r := RandomNumberGenerator.new()
 func _mat(n: String) -> ShaderMaterial: return world._shader(n)
 func _free(p: Vector2, gap: float) -> bool:
-	if p.length() < 12.0 or Savanna.pool_dist(p) < 13.0 or world.river(p.x, p.y) < 5.5 or p.distance_to(Savanna.DEN) < 12.0 or not Savanna.inside(p, 8.0) or Savanna.kept_clear(p): return false
+	if p.length() < 12.0 or Savanna.pool_dist(p) < 13.0 or world.river(p.x, p.y) < 5.5 or p.distance_to(Savanna.DEN) < 12.0 or not Savanna.inside(p, 8.0) or Savanna.kept_clear(p) or world.flooded(p): return false
 	return world.is_free(p, gap)
 func _spot(gap: float, span := 1330.0) -> Vector2:
 	for i in 60:

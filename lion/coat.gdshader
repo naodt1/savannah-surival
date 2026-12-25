@@ -16,6 +16,8 @@ vec3 marked(vec3 a, vec3 p) {
 	a *= 1.0 - 0.50 * up * max(back, legs * 0.9);
 	return mix(a, a * 1.12 + vec3(0.10, 0.095, 0.08) * dot(a, vec3(1.0)), dn * max(low, face) * 0.75);
 }
+uniform vec2 soak = vec2(0.0);      // wet up to this height, how wet
+float damp(vec3 p) { return soak.y * (1.0 - smoothstep(soak.x - 0.05, soak.x + 0.04, p.y + 0.02 * sin(p.z * 40.0 + p.x * 60.0))); }
 varying vec4 rest;
 varying vec3 under;
 // Muscle: fuller or leaner shoulders, neck, thighs and flanks; head, paws and tail keep their shape.
@@ -25,7 +27,7 @@ float muscle(vec3 p, float b) {
 	return min(m, 1.25) * b * (b > 0.0 ? 0.062 : 0.044);
 }
 vec3 bleach(vec3 a) { return mix(a, vec3(1.0, 0.95, 0.86) * dot(a, vec3(0.35, 0.5, 0.15)) * 1.75, pale); }
-void vertex() { rest = CUSTOM0; VERTEX += normalize(NORMAL) * (muscle(rest.xyz, bulk) + (rest.w < 1.5 ? shaped(rest.xyz) : 0.0)); under = COLOR.rgb; }
+void vertex() { rest = CUSTOM0; VERTEX += normalize(NORMAL) * (muscle(rest.xyz, bulk) + (rest.w < 1.5 ? shaped(rest.xyz) : 0.0)); if (skin.y > 0.0 && rest.w < 1.5) VERTEX += rolls(rest.xyz, NORMAL); under = COLOR.rgb; }
 void fragment() {
 	vec3 cut = scar_n > 0 ? scars(rest.xyz) : vec3(0.0); if (cut.z > 0.5) discard;
 	vec3 a = texture(albedo_tex, UV).rgb;
@@ -39,5 +41,5 @@ void fragment() {
 	if (!FRONT_FACING) { ALBEDO = vec3(0.05, 0.012, 0.012); NORMAL = -NORMAL; }   // inside of the throat
 	ROUGHNESS = mix(mix(0.85, 0.5, wet), mix(0.62, 0.34, cut.y), cut.x);
 	SPECULAR = mix(0.2, 0.15, wet);
-	AO = mix(1.0, 0.45, wet);
+	AO = mix(1.0, 0.45, wet); float dw = damp(rest.xyz); ALBEDO *= mix(1.0, 0.27, dw); ROUGHNESS = mix(ROUGHNESS, 0.55, dw); SPECULAR = mix(SPECULAR, 0.3, dw);
 }

@@ -46,3 +46,7 @@ vec3 scars(vec3 p) {
 	return o;
 }
 vec3 scar_colour(vec3 a, float fresh) { float l = dot(a, vec3(0.35, 0.5, 0.15)); vec3 old = mix(l > 0.42 ? vec3(0.36, 0.24, 0.21) : vec3(0.55, 0.39, 0.33), a * vec3(1.05, 0.80, 0.74), 0.25) * (l < 0.06 ? 0.62 : 1.0); return mix(old, vec3(0.15, 0.016, 0.012), smoothstep(0.1, 0.8, fresh)); }
+
+// Loose skin rolling round him while he shakes himself: skin.x the beat, skin.y how strongly.
+uniform vec2 skin = vec2(0.0);
+vec3 rolls(vec3 p, vec3 n) { vec3 t = normalize(vec3(-n.y, n.x, 0.0) + vec3(1e-4)); float body = smoothstep(0.42, 0.66, p.y) * smoothstep(-1.02, -0.72, p.z) * smoothstep(0.62, 0.40, p.z); return t * sin(skin.x - (p.z + 0.9) * 2.6) * skin.y * body * 0.030; }

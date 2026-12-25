@@ -8,6 +8,10 @@ func _ready() -> void:
 	M = get_parent(); C = Camera3D.new(); C.far = 3400.0; add_child(C); C.make_current(); var a := OS.get_cmdline_user_args(); var hour := 9.0
 	for q in a: if q.begins_with("h="): hour = float(q.substr(2))
 	if a.has("spears"): await spears(); get_tree().quit(); return
+	if a.has("shakes"): await shakes(a); get_tree().quit(); return
+	if a.has("furs"): await furs(); get_tree().quit(); return
+	if a.has("water"): await water(a); get_tree().quit(); return
+	if a.has("scarepics"): await scarepics(); get_tree().quit(); return
 	if a.has("scare"): await scare(a); get_tree().quit(); return
 	if a.has("guests"): await guests(); get_tree().quit(); return
 	if a.has("voices"): await voices(); get_tree().quit(); return
@@ -126,3 +130,76 @@ func scare(a: PackedStringArray) -> void:
 	print("SCARE %s: fled after %.1f s, fastest %.1f, backwards %.1f, nearest %.1f m, furthest %.0f m, off the line %.1f m, touched %d, cries %s\n     %s" % [" ".join(a), t0, fast, slow, near, far, off, hits, Q.spoken, ", ".join(line)])
 	if v: _at(c.middle() * 0.0 + v.at + Vector2(600, 0)); C.global_position = L.position + Vector3.UP * 4.0; await wait(30); print("SCARE when he has gone: state %d, car %.1f m from its place" % [v.state, c.middle().distance_to(v._spot[0])])
 func wait(n: int) -> void: for i in n: await get_tree().physics_frame
+
+## Pictures of the chases, from behind the lion as the player sees them, and one from the side.
+func _photo(nm: String, from: Vector3, to: Vector3, fov := 55.0) -> void:
+	C.fov = fov; C.global_position = Vector3(from.x, maxf(from.y, M.world.ground(from.x, from.z) + 0.6), from.z); C.look_at(to); await wait(2); RenderingServer.force_draw(false); RenderingServer.force_draw(false); get_viewport().get_texture().get_image().save_png("res://build_tools/out/scare_%s.png" % nm)
+func scarepics() -> void:
+	var L: Lion = M.lion; var V: Visitors = M.visitors; M.day.hour = 9.0; M.day.apply(); M.day.frozen = true; if M.hud: M.hud.visible = false
+	var v := V.points[0]; var f := Vector2(-sin(v.heading), -cos(v.heading)); _at(v.car.middle() + f * 62.0 + f.orthogonal() * 14.0); L.auto = {x = 0.0}; C.global_position = v.car.position + Vector3(8, 3, 8); C.look_at(v.car.position); await wait(200); L.pose = 0
+	for i in 60 * 12:
+		_run_at(v.car.middle()); await get_tree().physics_frame; var r := v.car.fwd().orthogonal()
+		if v.state == Viewpoint.GOING_IN and not v.has_meta("a") and v.folk.any(func(p: Dictionary) -> bool: return p.get("doing", "") == "walk" and not p.in_): v.set_meta("a", i)
+		if v.has_meta("a") and i == int(v.get_meta("a")) + 9: var m := v.car.middle(); var e := m + f * 8.5 + f.orthogonal() * 5.0; await _photo("point", Vector3(e.x, v.car.position.y + 1.7, e.y), v.car.position + Vector3.UP * 1.0)
+		if v.car.state == SafariCar.FLEE and not v.has_meta("b"): v.set_meta("b", i)
+		if v.has_meta("b") and i == int(v.get_meta("b")) + 200: var w := L.position - v.car.position; w.y = 0.0; var b := L.position + w.normalized() * 4.6; await _photo("drive", b + Vector3.UP * 1.9 + w.normalized().cross(Vector3.UP) * 1.5, v.car.position + Vector3.UP * 0.8, 60.0); break
+	var c: SafariCar = V.cars[0]; c.start(V.rings[1], 300); C.global_position = c.position + Vector3.UP * 4.0; await wait(5); c._tired = 1e9; _at(c.middle() - c.fwd() * 24.0); await wait(30)
+	for i in 60 * 7: _run_at(c.middle()); await get_tree().physics_frame
+	var g := c.fwd(); var s := Vector3(g.x, 0, g.y); await _photo("chase_front", c.position + s * 9.0 + s.cross(Vector3.UP) * 3.0 + Vector3.UP * 1.5, c.position - s * 4.0 + Vector3.UP * 0.8, 58.0)
+	var w := c.position - L.position; w.y = 0.0; w = w.normalized(); await _photo("chase_back", L.position - w * 4.2 + Vector3.UP * 1.8 + w.cross(Vector3.UP) * 1.4, c.position + Vector3.UP * 0.6, 60.0)
+	var W: Village = M.village; M.day.hour = 10.0; M.day.apply(); _at(W.home.gates[0].inner); C.global_position = L.position + Vector3.UP * 5.0; await wait(30); W.forget()
+	for i in 60 * 3:
+		_run_at(W.home.shade); await get_tree().physics_frame
+		if i != 95: continue
+		var up := W.folk.filter(func(d: Dictionary) -> bool: return d.scared > 0.0 and d.n.visible); if up.is_empty(): return
+		var p: Vector3 = up[0].n.position; var q := p - L.position; q.y = 0.0; q = q.normalized(); await _photo("village", L.position - q * 4.5 + Vector3.UP * 2.0 + q.cross(Vector3.UP) * 1.6, p + Vector3.UP * 0.9, 60.0)
+
+## The water: standing by it, wading, running through it, drinking, coming out wet; at the first pool or in the river.
+func _snap(nm: String) -> void: RenderingServer.force_draw(false); RenderingServer.force_draw(false); get_viewport().get_texture().get_image().save_png("res://build_tools/out/water_%s.png" % nm)
+func _beside(back: Vector3, fov := 55.0) -> void: var L: Lion = M.lion; C.fov = fov; var p := L.position + L.global_basis * back; C.global_position = Vector3(p.x, maxf(p.y, maxf(M.world.ground(p.x, p.z), Savanna.surface(Vector2(p.x, p.z))) + 0.5), p.z); C.look_at(L.position + Vector3.UP * 0.35)
+func water(a: PackedStringArray) -> void:
+	var L: Lion = M.lion; M.day.hour = 17.0 if a.has("late") else 9.5; M.day.apply(); M.day.frozen = true; if M.hud: M.hud.visible = false
+	for c in M.crocs: c.set_physics_process(false); c.visible = false
+	var q := Savanna.river_at(Vector2(40, 640)) if a.has("river") else Savanna.pools[0]; var m := Vector2(q.x, q.y); var way := Vector2(1, 0) if a.has("river") else Vector2(1, 0.25).normalized(); var tag := "river_" if a.has("river") else ""
+	var edge := 0.0
+	for r in range(0, 200): edge = r * 0.1; if M.world.ground(m.x + way.x * edge, m.y + way.y * edge) > q.z - 1.38 and not a.has("river"): break
+	_at(m + way * (edge + 1.0 if not a.has("river") else 8.0)); L.auto = {x = 0.0}; await wait(150); print("WATER edge at %.1f m, ground in the middle %.2f under the surface" % [edge, q.z - 1.38 - M.world.ground(m.x, m.y)])
+	var h := L.position + Vector3(way.x, 0, way.y) * 5.0 + Vector3.UP * 2.2; C.fov = 65.0; C.global_position = h; C.look_at(Vector3(m.x, q.z - 1.4, m.y)); await wait(20); _snap(tag + "look")
+	var n := 0; var top := 0.0
+	for i in 150: L.auto = {x = -way.x, z = -way.y}; await get_tree().physics_frame; top = maxf(top, L.speed); if i == 149: _beside(Vector3(2.2, 0.9, -1.8)); await wait(2); _snap(tag + "wade")
+	print("WATER walking speed %.2f" % L.speed); _beside(Vector3(-0.6, 1.7, 3.4), 60.0); await wait(2); _snap(tag + "wade_back")
+	_at(m + way * (edge + 9.0)); await wait(30)
+	for i in 130: L.auto = {x = -way.x, z = -way.y, sprint = true}; await get_tree().physics_frame; n += 1 if L.position.y < q.z - 1.5 else 0; if n in [8, 13, 18, 23, 28, 33] and L.position.y < q.z - 1.5: _beside(Vector3(2.4, 0.7, -1.6), 60.0); await wait(1); _snap(tag + "run%d" % n)
+	print("WATER running speed %.2f, %s" % [L.speed, Ripples.it.count])
+	_at(m + way * (edge + 1.0)); for i in 60: L.auto = {x = way.x, z = way.y}; await get_tree().physics_frame
+	print("WATER wet ", Ripples.it._wet.get(L), " ", L.rig._hair_mats.map(func(m: ShaderMaterial) -> Variant: return m.get_shader_parameter("soak"))); _beside(Vector3(2.0, 0.6, 0.4), 50.0); await wait(1); _snap(tag + "out")
+	if a.has("river"): return
+	_at(m + way * (edge + 0.9)); L.auto = {x = 0.0}; L.hunt.water = 0.2; L.heading = atan2(way.x, way.y); L.rotation.y = L.heading; await wait(40)
+	for i in 170: L.auto = {x = 0.0, eat = true}; await get_tree().physics_frame
+	print("WATER drinking %s, water %.2f" % [L.hunt.state == Hunt.DRINK, L.hunt.water]); _beside(Vector3(1.7, 0.7, -2.0)); await wait(2); _snap("drink")
+
+func furs() -> void:
+	var L: Lion = M.lion; if M.hud: M.hud.visible = false
+	M.day.hour = 9.5; M.day.apply(); M.day.frozen = true; _at(Vector2(2, 2)); L.auto = {x = 0.0}; await wait(60)
+	if OS.get_cmdline_user_args().has("shake"):
+		L.rotation.y = 0.0; Ripples.it._wet[L] = {h = 0.6, a = 1.0, t = 0.0, leg = 0, sent = -1.0, out = 9.0, shook = false, fling = 0.0, part = 0}; var n := 0
+		for i in 125:
+			await get_tree().physics_frame; if not L.rig.shaking() and n == 0: continue
+			n += 1; if n % 4 == 0 and n < 80 or n % 15 == 0: _beside(Vector3(1.5, 0.95, -2.7), 48.0); RenderingServer.force_draw(false); _snap("shake_%03d" % n)
+		return
+	for h in [0.0, 0.3, 0.64, 1.2]: L.rig.soaked(h, 1.0); _beside(Vector3(2.6, 0.6, 0.2), 45.0); await wait(3); _snap("fur_%d" % int(h * 100))
+
+## He walks out of the water and shakes himself: pictures through the shake, and whether everyone does it once.
+func shakes(a: PackedStringArray) -> void:
+	var L: Lion = M.lion; M.day.hour = 9.5; M.day.apply(); M.day.frozen = true; if M.hud: M.hud.visible = false
+	for c in M.crocs: c.set_physics_process(false); c.visible = false
+	var q := Savanna.pools[0]; var m := Vector2(q.x, q.y); var way := Vector2(1.0, 0.25).normalized(); var r := 0.0
+	while M.world.ground(m.x + way.x * r, m.y + way.y * r) < q.z - 1.38 and r < 40.0: r += 0.2
+	_at(m + way * (r - 5.0)); C.global_position = L.position + Vector3.UP * 3.0; await wait(20); var t := -1; var began := 0; var last := ""
+	for i in 60 * 11:
+		L.auto = {x = way.x, z = way.y, sprint = a.has("sprint") and i < 200}; await get_tree().physics_frame
+		if L.rig.shaking() and t < 0: t = 0; began = i; print("SHAKE begins after %.1f s, %.1f m out, speed %.1f, wet %s" % [i / 60.0, Vector2(L.position.x, L.position.z).distance_to(m) - r, L.speed, Ripples.it._wet[L]])
+		if t >= 0: t += 1
+		if t >= 0 and t % 7 == 0 and t < 126 and not a.has("only"): _beside(Vector3(2.0, 0.75, -2.3), 42.0); RenderingServer.force_draw(false); _snap("shake_%02d" % (t / 7))
+		if t >= 0 and not L.rig.shaking() and last == "": last = "x"; print("SHAKE over after %.2f s, wet left %.2f, speed %.2f" % [(i - began) / 60.0, Ripples.it._wet[L].a, L.speed])
+	print("SHAKE count ", Ripples.it.count, " walking again ", L.speed)
