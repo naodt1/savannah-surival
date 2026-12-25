@@ -189,3 +189,8 @@ func best() -> void:
 	day.frozen = true; var q := cattle.on_trail(cattle.gate_at + 14.0); var w := (q - hs.gates[0].at as Vector2).normalized(); eye(q + w * 13.0 + w.orthogonal() * 7.0, 2.2, q - w * 6.0, 0.4, 50); await snap("be_out")
 	await jump_to(23.0); eye(hs.on(hs._main + 0.9, 13.6), 2.9, hs.on(hs._main + 3.6, 4.0), 0.0, 60); await snap("be_pen"); await jump_to(8.6); eye(hs.on(hs._main + 0.5, 27.0), 7.0, hs.on(hs._main - 2.6, 14.0), 0.0, 62); await snap("be_yard"); eye(hs.on(hs._main + 0.35, 78.0), 17.0, c, 0.0, 46); await snap("be_air")
 	var h: Dictionary = hs.houses[6]; var b := Basis(Vector3.UP, h.yaw); var o := g3(h.at); look(o + b * Vector3(3.4, 1.7, 7.5), o + b * Vector3(0, 0.7, 0.8), 45); await snap("be_house"); await jump_to(12.4); var g := cattle.centre; eye(g + Vector2(9, 11), 1.6, g, 0.7, 50); await snap("be_graze")
+
+func timing3() -> void:
+	for f: String in ["parts.scn", "thorn.png", "mud.png", "mud_relief.png", "thorn.gdshader", "mud.gdshader", "prop.gdshader", "yard.gdshader", "smoke.gdshader", "flame.gdshader"]:
+		var t := Time.get_ticks_usec(); var r: Resource = load("res://village/" + f); if r is Shader: var m := ShaderMaterial.new(); m.shader = r; m.get_shader_parameter("x"); r.get_rid()
+		print("  ", f, " %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))

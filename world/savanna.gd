@@ -205,10 +205,13 @@ func avoid(p: Vector2, want: Vector2, speed: float) -> Vector2:
 	var w0 := pond_at(p); var q := (p - Vector2(w0.x, w0.y)) / w0.w      # lions walk round a pool, but they do cross the river
 	if q.length() < 15.0: s += q.normalized() * (15.0 - q.length()) * 0.35 + Vector2(-q.y, q.x).normalized() * signf(Vector2(-q.y, q.x).dot(w)) * 0.5
 	return s
-## Ground worn bare around a village (x, z, radius): no grass grows and nothing hides there.
-var bare: Array[Vector3] = []
-func worn(x: float, z: float) -> bool:
-	for b in bare: if Vector2(x - b.x, z - b.y).length_squared() < b.z * b.z: return true
+## Ground worn bare around a village: no grass grows there and nothing hides. Looked up by cell, like the obstacles.
+var _worn := {}
+func wear(b: Vector3) -> void:
+	for i in range(floori((b.x - b.z) / 16.0), floori((b.x + b.z) / 16.0) + 1):
+		for j in range(floori((b.y - b.z) / 16.0), floori((b.y + b.z) / 16.0) + 1): (_worn.get_or_add(Vector2i(i, j), []) as Array).append(b)
+func worn(x: float, z: float, more := 0.0) -> bool:
+	for b: Vector3 in _worn.get(Vector2i(floori(x / 16.0), floori(z / 16.0)), []): if Vector2(x - b.x, z - b.y).length() < b.z + more: return true
 	return false
 func regrow() -> void:
 	for k in _cells: _cells[k].queue_free()
@@ -536,12 +539,11 @@ func _process(_dt: float) -> void:
 	for i in mini(_queue.size(), 200 if _cells.is_empty() else 1): _cell(_queue.pop_front())
 func _cell(k: Vector2i) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = hash(k); var x := []; var open := 1.0 - 0.5 * plain(Vector2(k) * CELL); var road := _road_cells.has(Vector2i((Vector2(k) * CELL / 12.0).floor())) or _road_cells.has(Vector2i(((Vector2(k) + Vector2.ONE) * CELL / 12.0).floor())); if (Vector2(k) * CELL).distance_to(VILLAGE) < 120.0: open *= 0.45
-	var mid := (Vector2(k) + Vector2(0.5, 0.5)) * CELL; var feet := bare.filter(func(b: Vector3) -> bool: return mid.distance_to(Vector2(b.x, b.y)) < b.z + CELL)
 	for i in 1050:
 		var px := (k.x + r.randf()) * CELL; var pz := (k.y + r.randf()) * CELL
 		var pt := _patch.get_noise_2d(px, pz); var lu := lush(px, pz)
 		if pool_dist(Vector2(px, pz)) < 9.5 or river(px, pz) < 5.2 + pt * 2.0 or in_den(px, pz, 6.0 + pt * 3.0) or r.randf() > 0.46 + pt * 1.6 + lu or road and track_dist(Vector2(px, pz)) < 2.4 + pt or not inside(Vector2(px, pz), 12.0) and fence_dist(Vector2(px, pz)) < 5.4 + pt: continue
-		if feet and feet.any(func(b: Vector3) -> bool: return Vector2(px - b.x, pz - b.y).length() < b.z - 1.2 + pt * 4.0): continue
+		if worn(px, pz, pt * 4.0 - 1.2): continue
 		var h := lerpf(0.17, 0.72, smoothstep(0.02, 0.36, pt)) * r.randf_range(0.6, 1.25) * open + lu * 0.18
 		x.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.7 + h, h, 0.7 + h)), Vector3(px, ground(px, pz) - 0.02, pz)))
 	var n := _multi(_tuft, x, self); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _cells[k] = n; _thin(k)

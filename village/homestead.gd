@@ -24,7 +24,7 @@ static func site(w: Savanna, around: Vector2, reach := 120.0) -> Vector2:
 	return best
 func build() -> void:
 	_r.seed = 71; _main = (graze - centre).angle(); _body = StaticBody3D.new(); _body.collision_layer = 3; _body.collision_mask = 0; add_child(_body); _load(); _plan(); await world._breathe()
-	world.bare.append(Vector3(centre.x, centre.y, R + 3.0)); for i in trail.size() - 1: if i > 1: for k in int(trail[i].distance_to(trail[i + 1]) / 1.5): var q := trail[i].move_toward(trail[i + 1], k * 1.5); if k < 24: world.bare.append(Vector3(q.x, q.y, 1.3))
+	world.wear(Vector3(centre.x, centre.y, R + 3.0)); for i in trail.size() - 1: if i > 1: for k in int(trail[i].distance_to(trail[i + 1]) / 1.5): var q := trail[i].move_toward(trail[i + 1], k * 1.5); if k < 24: world.wear(Vector3(q.x, q.y, 1.3))
 	world.regrow(); await _yard(); await _houses(); await _fences(); await _trees(); _gates(); _fire(); close(1.0)
 func _load() -> void:
 	var ps: Node = (load("res://village/parts.scn") as PackedScene).instantiate(); for n: MeshInstance3D in ps.get_children(): _parts[n.name] = n.mesh
@@ -112,9 +112,10 @@ func _fences() -> void:
 	ring.call(centre, func(_a: float) -> float: return PEN, 0.78, 0.92, func(m: float, r: float) -> int: return 1 if absf(angle_difference(m, _main)) * r < 2.1 else 0, 10)
 	ring.call(calf, func(_a: float) -> float: return CALF, 0.66, 0.95, func(m: float, r: float) -> int: return 1 if absf(angle_difference(m, (shade - calf).angle())) * r < 1.0 else 0, 11)
 	for k: int in near:
-		var one := []; var two := []; for i in near[k].size(): (one if i % 2 else two).append(near[k][i])
-		for j in 2: var n := _many("thorn%d" % ((k + j) % 3), one if j else two); n.visibility_range_end = 62.0
-		var m := _many("mid%d" % (k % 3), near[k]); m.visibility_range_begin = 62.0; m.visibility_range_end = 230.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; await world._breathe()
+		var box := AABB(near[k][0].origin, Vector3.ZERO); for x: Transform3D in near[k]: box = box.expand(x.origin)
+		box = box.grow(1.6); var one := []; var two := []; for i in near[k].size(): (one if i % 2 else two).append(near[k][i])
+		for j in 2: var n := _many("thorn%d" % ((k + j) % 3), one if j else two); n.visibility_range_end = 62.0; n.custom_aabb = box      # all of a stretch changes at the same moment
+		var m := _many("mid%d" % (k % 3), near[k]); m.custom_aabb = box; m.visibility_range_begin = 62.0; m.visibility_range_end = 230.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; await world._breathe()
 	var f := _many("far", far); f.visibility_range_begin = 230.0; f.visibility_range_end = 750.0; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _many("weak", thin).visibility_range_end = 70.0; var w := _many("weakfar", thin); w.visibility_range_begin = 70.0; w.visibility_range_end = 400.0
 func _many(nm: String, x: Array) -> MultiMeshInstance3D: var n := world._multi(_parts[nm], x, self); n.material_override = _mats.thorn; return n
 func _trees() -> void:
