@@ -1,6 +1,42 @@
-# Savannah Survival (Godot 4.7)
+![Savannah Survival](pictures/cover.jpg)
 
-Open `project.godot` in Godot and press F5.
+# Savannah Survival
+
+One lion's life at the edge of the city. Hunt, find a pride, raise cubs, win land, and one day hold it all. Or do none of that: the game suggests what a lion would do, but never makes you.
+
+Made by Gomobi Productions with Godot 4.7. The place is inspired by Nairobi National Park in Kenya; the game is not connected with the park or its keepers.
+
+**To play it from here:** open `project.godot` in Godot 4.7 and press F5.
+
+## Versions
+
+### 2.0, the edge of the city (branch `park`, in the making)
+- **A new land.** Nairobi's skyline behind a long fence in the north, the park with its river, dam, forest and kopjes in the middle, and in the south no fence at all: across the Mbagathi river lie wild plains. The land is four times as large, with about 950 animals.
+- **A goal, if you want one.** Start with no family, win a pride, take land after land until the whole park is yours, then the wild country beyond. Your family's story is told at the end, and life goes on.
+- **Allies, sons and daughters.** A lone male may join you. Sons stay to fight beside you, daughters settle on land you hold. Land you neglect loses your scent and slips away, slowly and with a warning.
+- **People.** A Maasai homestead with its cattle in the far south, safari cars on the tracks, visitors who stop to take pictures. They are not prey.
+- **Wild lions in natural colours.** The four types stay yours to choose, and your cubs inherit them.
+- Trains cross the park on their bridge, the sun rises in the east, and the skyline lights up at night.
+- Lives saved in 1.0 stay where they are, but cannot go on in the new land.
+
+### 1.0, the Serengeti (branch `main`)
+- The first release: hunting with your lionesses, hyenas, elephants, rhinos, leopards and cheetahs, four rival prides, ageing, cubs who inherit your looks, heirs, night eyes, a drawn map and journal, six save slots, music, and apps for Mac and Windows.
+
+## Pictures
+
+From version 1.0.
+
+| | |
+|---|---|
+| ![The hunt](pictures/screenshot_1_the_hunt.jpg) | ![On its heels](pictures/screenshot_2_on_its_heels.jpg) |
+| ![The waterhole](pictures/screenshot_3_waterhole.jpg) | ![A rival pride](pictures/screenshot_4_rival_pride.jpg) |
+| ![The den](pictures/screenshot_5_the_den.jpg) | ![Under the moon](pictures/screenshot_6_under_the_moon.jpg) |
+
+| | | |
+|---|---|---|
+| ![The roar](pictures/poster_1_the_roar.jpg) | ![Eye to eye](pictures/poster_2_eye_to_eye.jpg) | ![The pride](pictures/poster_3_the_pride.jpg) |
+
+## Keys
 
 | Key | Action |
 |---|---|
@@ -19,7 +55,7 @@ Open `project.godot` in Godot and press F5.
 | T | tell her to stay or follow; also calls off a hunt |
 | N | six months later: a small card shows only what changed. Press N again straight away to go on |
 | G | pick up or drag a kill; press again to put it down |
-| B | stay with the lioness (cubs), when both are fed and rested |
+| B | stay with the lioness (cubs), when both are fed and rested; beside a lone male who likes you: go together |
 | V | night eyes on / off (they open by themselves after dark) |
 | M, J, H | map, journal, help |
 | F5 | save now |
@@ -28,7 +64,7 @@ Open `project.godot` in Godot and press F5.
 A gamepad works too.
 
 ## A lion's life
-The game opens on the title page and a short introduction (Space skips it). You are Jabari, three years old, at Simba Kopje in the Serengeti.
+The game opens on the title page and a short introduction (Space skips it). You are Jabari, three years old, at Simba Kopje, with the towers of Nairobi on the horizon.
 - **The paw print** at the lower left is his body. The pad is health; the toes are food, water, breath and how well hidden he is. Eating, drinking and lying down heal wounds.
 - **How long they last** follows real lions: a full belly lasts about 5 days and death from hunger comes after about 14; without water about 4. Cubs last a little over half as long. A day takes about 15 minutes, far less when he lies down. The lioness and cubs can die too; a new lioness joins two days later.
 - **Hyenas hunt lone cubs**: a cub with no grown lion within about 22 m can be chased and killed. Small cubs can only run; big ones may fight a hyena off. The den is safe, and cubs told to hide are hard to find. Rush or roar at hyenas to save a cub; the lioness defends them too.
@@ -38,7 +74,7 @@ The game opens on the title page and a short introduction (Space skips it). You 
 - **Sons**: when he dies you can live on as his oldest son.
 - **The den**: carry a kill home with G. Meat in the den keeps, and hyenas leave it alone. Heavy animals are dragged slowly and cost more breath; a buffalo makes him stop to rest.
 - **Saving**: F5 or the pause page, at almost any moment, into six slots. The game also saves by itself every four minutes and when you leave.
-- **The map** (M) fills in as you walk. There are twelve places to find on 1.4 km of land.
+- **The map** (M) fills in as you walk. There are 21 places to find on 2.9 km of land.
 
 - **Other prides**: step onto their land and a violet face marks each of its lions, in the open, on the compass, on the small map and on the chart. A face with a mane is a male. Close by, a violet paw shows how strong each one is.
 
@@ -63,7 +99,7 @@ Wildebeest outrun the lion over distance. Buffalo are slower but charge, and her
 | Guineafowl | long grass | burst out at your feet and warn nearby herds |
 | Vultures | the sky by day | circle over a kill |
 
-About 490 animals in 63 herds live on the map (`ROSTER` in `main.gd`; new herds only ever go at the end, because saves count on the order). Herds wander, so these places change. Prey sees less far at night. A full day lasts about 18 minutes (`DAY_MINUTES` in `world/daytime.gd`).
+About 950 animals in 111 herds live on the map (`ROSTER` in `main.gd`; new herds only ever go at the end, because saves count on the order). Herds wander, so these places change. Prey sees less far at night. A full day lasts about 18 minutes (`DAY_MINUTES` in `world/daytime.gd`).
 The game lowers its 3D resolution a little by itself when the computer is busy.
 
 ## Hunting with the lioness
@@ -75,7 +111,8 @@ Look towards a herd and press Q. She circles round it, crouches, and waits. Stal
 - `life/`: ageing, cubs, death and heirs. `ui/`: title, opening, map, journal, saves (`save.gd`). `hud.gd`: what you see while playing. `world/ambience.gd`: day and night sound.
 - `lion/lion.gd`: speeds, turning, stamina, actions. Tune `WALK`, `TROT`, `GALLOP` at the top.
 - `lion/lion_rig.gd`: the procedural animation. `STRIDE`, `DUTY` and the `WALK` / `TROT` / `GALLOP` footfall tables define the gaits.
-- `lion/*.gdshader`: coat, fur, mane, eyes. `world/`: terrain, river, grass, trees, rocks, water; `daytime.gd` and `sky.gdshader` (day and night), `flora.gd` (baobabs, bushes, termite mounds, dead wood, reeds), `birds.gd`, `crocodile.gd`.
+- `lion/*.gdshader`: coat, fur, mane, eyes. `world/`: terrain, river, grass, trees, rocks, water; `daytime.gd` and `sky.gdshader` (day and night), `flora.gd` (wild figs, bushes, termite mounds, dead wood, reeds), `birds.gd`, `crocodile.gd`.
+- `city/`: the skyline, houses, fence, road and railway in the north. `visitors/`: cars and tourists. `village/`: the homestead, its people and cattle.
 - `lion/hunt.gd`: pounce, grip, throat hold, eating, hunger. `prey/prey.gd`: `KIND` at the top holds each animal's speed, strength and courage. `prey/herd.gd`: herd behaviour. `prey/hyena.gd` and `prey/clan.gd`: hyenas. The herds and their sizes are listed in `main.gd`. `prey/prey_rig.gd`: hoofed-animal animation.
 - `lion/mate.gd`: the lioness's behaviour. Her strength (`power`) and stealth (`sneak`) are set in `main.gd`.
 - `build_tools/`: Blender scripts that made the rig and mane, and the scripted tests (add `--audio-driver Dummy` to keep them silent).
@@ -93,6 +130,7 @@ Elephant: "G12-17-Elephant Trumpeting" by craigsmith, https://freesound.org/s/43
 Leopard: "Leopard's Cough Isolated" by drobiumdesign, https://freesound.org/s/346402/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), repeated and filtered. Cheetah: "Cheetah Sound Effect" by Engyclick, from Pixabay (Pixabay Content License).
 Lion's breath: "Lion.wav" by GJ55GB, https://freesound.org/s/488348/, with "dog panting" by PanFlutist, https://freesound.org/s/724909/ (both CC0).
 From Pixabay (Pixabay Content License): "Hyena Laugh 1" and "3", "Deer Snort" (impala) and "Crocodile Hissing" by DRAGON-STUDIO; "Buffalo Call" by u_ckpn52p1rm (buffalo, and higher for the wildebeest); "Walk on dirt 1-3" and "Walk on grass 1, 3" by joentnt; "Footstep Grass Leaf" by freesound_community (paws in grass); "Djembe 3" by Adinkra_Audio; "Pig grunts, snorts, breathing, Hackney City Farm" (warthog), "Birds flapping wings", "Dragging", "Page turn 1" and "Kalimba African" by freesound_community. Cut by `build_tools/cut_web.py`.
+People: the voices, the camera, the car and the sounds of the homestead were made with ElevenLabs. The low humming at the homestead is a stand-in, not a recording of Maasai song. All animal and nature sounds are recordings.
 
 ## The Mac app
 `build_tools/make_app.sh <folder>` builds "Savannah Survival.app" (Apple chips) from the installed Godot. The app and the project share the same saves and settings. Command F or F11 switches full screen.
@@ -100,6 +138,7 @@ From Pixabay (Pixabay Content License): "Hyena Laugh 1" and "3", "Deer Snort" (i
 ## Start of the game
 `ui/intro.gd` shows the Gomobi card while the land is built (the red line is the progress), then the logo, then the menu. Any key skips. The logo is drawn by `build_tools/logo.py`; the icons are in `ui/icons.gd`.
 
+## Licence
 Because of the animal models and the night recording: **non-commercial use only**, and this credit must stay with the game.
 
 ## Your lion
@@ -108,7 +147,7 @@ A new life starts on the "Your lion" page: name, sex, build, type, fur and scars
 
 ## Starting as a male
 
-You start alone, in sight of the Kusini pride: three lionesses and one worn old male. Roar at him or fight him; a single male who knows he is the weaker leaves for good. The compass always shows the best pride to try next while you have no lioness. Beat the males of a pride on their own land (its lionesses keep clear of the fight), walk up to a lioness and press B. Two can live with you. No strange males come while you have no family. A son who takes over also starts alone.
+You start alone, near the Kusini pride: three lionesses and one worn old male. Roar at him or fight him; a single male who knows he is the weaker leaves for good. The compass always shows the best pride to try next while you have no lioness. Beat the males of a pride on their own land (its lionesses keep clear of the fight), walk up to a lioness and press B. Two can live with you. No strange males come while you have no family. A son who takes over also starts alone.
 
 ## Faces and scars
 
@@ -124,9 +163,11 @@ The round map in the corner turns with your view and covers 120 metres around yo
 
 ## Other lions
 
-Four prides hold land around yours. They warn, roar and count the odds before they attack, and let you go at their border. Roaring (R) shakes them, more so with your companion beside you. Break a pride's males twice on their own land and it is yours. Strange males come for your kopje every few days: they kill small cubs, and if you leave the den to them they take it.
+Eight prides hold the park, and three more the wild land south of the river. They warn, roar and count the odds before they attack, and let you go at their border. Roaring (R) shakes them, more so with others beside you. Break a pride's males twice on their own land and it is yours. Strange males come for your kopje every few days: they kill small cubs, and if you leave the den to them they take it.
 
-Silent tests: `-- --hunt rivals [border|pack|duel|roar|raid|cubs|chart]`, `create`, `breed`.
+Land is held by scent. Walk through it, mark or roar there; land you do not visit fades, the compass warns you, and at last strangers settle on it. A grown daughter who settles there keeps it for you. Lone males pass through now and then: be calm near one, press B, and he may stay, fight beside you and share your kills. The strongest prides are hard to beat alone. The logic is in `life/realm.gd` and `life/ally.gd`; `Prides.LANDS` lists the lands.
+
+Silent tests: `-- --hunt rivals [border|pack|duel|roar|raid|cubs|chart]`, `create`, `breed`; `-- --hunt goal rules|company|fight|pics rivals`; `-- --hunt park borders|<places>`.
 
 ## Roles
 

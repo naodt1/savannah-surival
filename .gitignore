@@ -3,11 +3,13 @@
 __pycache__/
 *.blend1
 # pictures and logs from tests, and half-finished model data: all made again by the build tools
-lion-simulator/build_tools/out/*
+build_tools/out/*
 # the untouched zebra and impala coats, which paint_coats.py starts from
-!lion-simulator/build_tools/out/coat_src/
-# the finished game: made by lion-simulator/build_tools/make_itch.sh
-itch.io/*.zip
+!build_tools/out/coat_src/
+# the finished game and its shop page: made by build_tools/make_itch.sh
+/itch.io/
+# the old place of these files
+/lion-simulator/
 # original downloads: Pixabay does not allow passing them on by themselves (sources are listed in the README)
-lion-simulator/build_tools/recordings/*
-!lion-simulator/build_tools/recordings/.gdignore
+build_tools/recordings/*
+!build_tools/recordings/.gdignore
