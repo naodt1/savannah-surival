@@ -145,6 +145,7 @@ func settle(p: int) -> void:
 ## A growing mane, darker with the years, and a greying old coat.
 var genes := Genes.plain()
 var _eye_mat: ShaderMaterial
+var _shine: MeshInstance3D; var _open_was := 1.0
 ## Its own face, legs, spots and eyes.
 func _own_looks(a: float) -> void:
 	var g := genes; if not g.has("muzzle"): return
@@ -519,6 +520,8 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 	if _blink < -0.18: _blink = randf_range(1.8, 6.0)
 	var lid := sin(clampf(-_blink / 0.18, 0, 1) * PI) if _blink < 0.0 else 0.0
 	lid = maxf(maxf(lid, env * 0.55 + lie * 0.18), _brace() * 0.95)
+	if _shine == null: _shine = Eyeshine.on(skel, Vector3(0.086, 1.0502, -1.138), 0.0165)
+	var open := snappedf(1.0 - smoothstep(0.35, 0.85, lid), 0.1); if open != _open_was: _open_was = open; _shine.set_instance_shader_parameter("open", open)
 	var eye := Basis(Vector3.UP, clampf(ly - _look.x, -0.25, 0.25)) * Basis(Vector3.RIGHT, clampf(lp - _look.y, -0.2, 0.2))
 	for s in ["L", "R"]:
 		var sg := 1.0 if s == "R" else -1.0

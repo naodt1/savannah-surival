@@ -4,9 +4,9 @@ uniform sampler2D land : filter_linear, repeat_disable; uniform sampler2D paint 
 uniform vec4 pools[11]; uniform float size = 2880.0;
 float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
-uniform bool mini=false; uniform vec2 centre; uniform mat2 spin; uniform float span=0.17;
+uniform vec2 view_mid=vec2(0.5); uniform float view_part=1.0; uniform bool mini=false; uniform vec2 centre; uniform mat2 spin; uniform float span=0.17;
 void fragment(){
-	vec2 at=UV; if(mini) at=centre+spin*(UV-0.5)*span;
+	vec2 at=view_mid+(UV-0.5)*view_part; if(mini) at=centre+spin*(UV-0.5)*span;
 	vec2 e=vec2(1.0/1441.0,0.0); float h=texture(land,at).r; vec2 g=vec2(texture(land,at+e.xy*2.0).r-texture(land,at-e.xy*2.0).r,texture(land,at+e.yx*2.0).r-texture(land,at-e.yx*2.0).r)/8.0;
 	vec3 pap=mix(vec3(0.885,0.825,0.68),vec3(0.80,0.715,0.54),vn(at*7.0)*0.6+vn(at*60.0)*0.3); vec3 ink=vec3(0.17,0.12,0.08);
 	float seen=smoothstep(0.25,0.7,texture(walked,at).r+(vn(at*46.0)-0.5)*0.35); vec4 pt=texture(paint,at); vec3 c=pap;

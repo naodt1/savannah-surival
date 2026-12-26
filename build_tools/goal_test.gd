@@ -19,7 +19,7 @@ func fight(a: PackedStringArray) -> void:
 	var g: Pride = P.list[int(_arg(a, "land", 0))]; F.age = _arg(a, "age", 5.0); F.apply(); g.at = g.centre; g.goal = g.at; g._wait = 9999.0; put(g.at + Vector2(0, 45)); L.hunt.food = 1.0; L.hunt.water = 1.0
 	for i in int(_arg(a, "allies", 0)): R.add({name = ["Tano", "Rafi"][i], age = F.age, genes = Genes.wild()}, L.global_position + Vector3(2.5 * (i + 1), 0.2, 1))
 	for q in [M.mate, M.sister]: if q and not q.gone: q.me.global_position = L.global_position + Vector3(-2.5, 0.2, 1)
-	await frames(60); print("%s, %d males, might %.2f against %.2f: %s" % [g.name, g.males(), g.might(), P.our_might(L.position), R.odds(g)]); var t := 0; var hurt := 1.0
+	await frames(60); print("%s, %d males, might %.2f against %.2f: edge %.2f" % [g.name, g.males(), g.might(), P.our_might(L.position), g.edge()]); var t := 0; var hurt := 1.0
 	for i in 60 * 170:
 		var r := P.rival_near(L.position, 90.0)
 		if r == null: L.auto = {x = 0.0}

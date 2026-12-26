@@ -81,7 +81,7 @@ const RIVER_W := 0.62
 ## The stretch of river closest to p, as if it were a pool: middle, level, width.
 static func river_at(p: Vector2) -> Vector4:
 	var x := p.x; for i in 2: var e := 2.0; var s := (mbagathi_z(x + e) - mbagathi_z(x - e)) / (2.0 * e); x += clampf(((p.x - x) + (p.y - mbagathi_z(x)) * s) / (1.0 + s * s), -30.0, 30.0)
-	return Vector4(x, mbagathi_z(x), river_level(x), RIVER_W)
+	return Vector4(x, mbagathi_z(x), river_level(x) - river_sunk, RIVER_W)
 static func river_dist(p: Vector2) -> float:
 	var z := p.y - mbagathi_z(p.x); if absf(z) > 160.0: return absf(z) * 0.9
 	var q := river_at(p); return Vector2(q.x, q.y).distance_to(p)
@@ -103,16 +103,29 @@ var _wide := FastNoiseLite.new()
 ## The nearest standing water, measured as if every pool were the size of the first.
 static func pond_at(p: Vector2) -> Vector4:
 	var best := pools[0]; var bd := INF
-	for q in pools: var d := Vector2(q.x, q.y).distance_to(p) / q.w; if d < bd: bd = d; best = q
+	for i in pools.size():
+		if sunk[i] > 0.5: continue                        # dried out
+		var q := pools[i]; var d := Vector2(q.x, q.y).distance_to(p) / q.w; if d < bd: bd = d; best = Vector4(q.x, q.y, q.z - sunk[i], q.w)
 	return best
+## How far each pool, and the river, stands below its usual height. Weather sets it: in the rains they are fuller.
+static var sunk := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); static var river_sunk := 0.0; var _sheets: Array[Node3D] = []; var _stands_at: Array[float] = []
+func set_water() -> void: for i in _sheets.size(): var low := sunk[i] if i < pools.size() else river_sunk; _sheets[i].position.y = _stands_at[i] - low; _sheets[i].visible = low < 0.62
+## The pools as they stand today, for the maps.
+static func pools_now() -> PackedVector4Array:
+	var a := PackedVector4Array(); for i in pools.size(): var q := pools[i]; a.append(Vector4(q.x, q.y, q.z - sunk[i], q.w))
+	return a
 ## The nearest water of any kind: a pool, or the closest stretch of the river.
 static func pool_at(p: Vector2) -> Vector4:
 	var a := pond_at(p); var d := Vector2(a.x, a.y).distance_to(p) / a.w; return river_at(p) if river_dist(p) / RIVER_W < d else a
 ## How high the water stands here, or minus infinity where there is none.
 static func surface(p: Vector2, more := 0.0) -> float:
+	for i in pools.size(): var q := pools[i]; if maxf(absf(p.x - q.x), absf(p.y - q.y)) < 22.0 * q.w + more: return q.z - 1.38 - sunk[i]
+	return river_level(p.x) - 1.38 - river_sunk if river_dist(p) < 13.0 + more else -INF
+## The usual height of the water: where grass grows does not change with every shower.
+static func brim(p: Vector2, more := 0.0) -> float:
 	for q in pools: if maxf(absf(p.x - q.x), absf(p.y - q.y)) < 22.0 * q.w + more: return q.z - 1.38
 	return river_level(p.x) - 1.38 if river_dist(p) < 13.0 + more else -INF
-func flooded(p: Vector2, by := 0.25) -> bool: return ground(p.x, p.y) < surface(p) + by
+func flooded(p: Vector2, by := 0.25) -> bool: return ground(p.x, p.y) < brim(p) + by
 static func pool_dist(p: Vector2) -> float:
 	var bd := river_dist(p) / RIVER_W
 	for q in pools: bd = minf(bd, Vector2(q.x, q.y).distance_to(p) / q.w)
@@ -223,7 +236,8 @@ func worn(x: float, z: float, more := 0.0) -> bool:
 func regrow() -> void:
 	for k in _cells: _cells[k].queue_free()
 	_cells.clear(); _last = Vector2i(9999, 0)
-func cover(x: float, z: float) -> float: return 0.0 if worn(x, z) else clampf(smoothstep(0.02, 0.35, _patch.get_noise_2d(x, z)) + lush(x, z) * 0.6, 0.0, 1.0)
+## Tall grass after the rains hides him better than what is left in a drought.
+func cover(x: float, z: float) -> float: return 0.0 if worn(x, z) else clampf((smoothstep(0.02, 0.35, _patch.get_noise_2d(x, z)) + lush(x, z) * 0.6) * (1.0 + 0.18 * Weather.green - 0.40 * Weather.parch), 0.0, 1.0)
 func lush(x: float, z: float) -> float: var r := river(x, z); return maxf(smoothstep(30.0, 9.0, pool_dist(Vector2(x, z))), 0.62 * smoothstep(22.0, 9.0, r) * smoothstep(4.0, 7.5, r))
 func normal(x: float, z: float) -> Vector3: return Vector3(height(x - 0.5, z) - height(x + 0.5, z), 1.0, height(x, z - 0.5) - height(x, z + 0.5)).normalized()
 
@@ -334,7 +348,7 @@ func _water() -> void:
 	var mat := _shader("water"); var rip := Ripples.new(); rip.mat = mat; add_child(rip)
 	for q in pools:
 		var p := PlaneMesh.new(); p.size = Vector2(44, 44) * q.w; p.subdivide_width = 1
-		var mi := MeshInstance3D.new(); mi.mesh = p; mi.position = Vector3(q.x, q.z - 1.38, q.y); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = p; mi.position = Vector3(q.x, q.z - 1.38, q.y); mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _sheets.append(mi); _stands_at.append(mi.position.y)
 	_stream(mat)
 ## The river: a ribbon of water along its bed, in pieces so that far ones are not drawn.
 func _stream(mat: Material) -> void:
@@ -345,7 +359,7 @@ func _stream(mat: Material) -> void:
 			var a := x + i * 10.0; var t := Vector2(10.0, mbagathi_z(a + 5.0) - mbagathi_z(a - 5.0)).normalized(); var s := Vector3(-t.y, 0, t.x) * 13.0; var c := Vector3(a, river_level(a) - 1.38, mbagathi_z(a)) - o; row.append([c - s, c + s])
 		for i in 12:
 			for v: Vector3 in [row[i][0], row[i + 1][0], row[i + 1][1], row[i][0], row[i + 1][1], row[i][1]]: st.set_normal(Vector3.UP); st.add_vertex(v)
-		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.position = o; mi.material_override = mat; mi.visibility_range_end = 900.0; mi.set_instance_shader_parameter("flow", Vector2(0.32, 0.0)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); x += 120.0
+		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.position = o; mi.material_override = mat; mi.visibility_range_end = 900.0; mi.set_instance_shader_parameter("flow", Vector2(0.32, 0.0)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _sheets.append(mi); _stands_at.append(mi.position.y); x += 120.0
 
 # ---- tracks
 ## How far each spot is from the middle of a track, to the left or right: the shader draws the two wheel ruts from it.
@@ -587,7 +601,7 @@ func _process(_dt: float) -> void:
 	for i in mini(_queue.size(), n): _cell(_queue.pop_front())
 func _cell(k: Vector2i) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = hash(k); var x := []; var open := 1.0 - 0.5 * plain(Vector2(k) * CELL); var road := _road_cells.has(Vector2i((Vector2(k) * CELL / 12.0).floor())) or _road_cells.has(Vector2i(((Vector2(k) + Vector2.ONE) * CELL / 12.0).floor())); if (Vector2(k) * CELL).distance_to(VILLAGE) < 120.0: open *= 0.45
-	var shore := surface((Vector2(k) + Vector2.ONE * 0.5) * CELL, 8.0)
+	var shore := brim((Vector2(k) + Vector2.ONE * 0.5) * CELL, 8.0)
 	for i in 1050:
 		var px := (k.x + r.randf()) * CELL; var pz := (k.y + r.randf()) * CELL
 		var pt := _patch.get_noise_2d(px, pz); var lu := lush(px, pz)

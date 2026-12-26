@@ -7,6 +7,8 @@ var mate: Mate
 var sister: Mate
 var herds: Array[Herd] = []
 var day: Daytime
+var weather: Weather
+var heshima: Heshima
 var birds: Birds
 var life: Life
 var music: Music
@@ -135,6 +137,8 @@ func _build(i: Intro = null) -> void:
 	voices = Voices.new(); voices.village = village; voices.camp = camp; voices.visitors = visitors; voices.lion = lion; voices.day = day; voices.life = life; voices.realm = realm if prides.is_inside_tree() else null; add_child(voices)
 	await _step(i, 0.9); await _fetch(i); await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); camp.note.connect(hud.say); hud.camp = camp; hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
 	add_child(preload("res://world/dust.gd").new())
+	weather = Weather.new(); weather.M = self; weather.day = day; add_child(weather); day.weather = weather; weather.season.connect(hud.announce); weather.note.connect(hud.say)
+	heshima = Heshima.new(); heshima.M = self; life.heshima = heshima; add_child(heshima); hud.honour(heshima)
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
 	var veil := CanvasLayer.new(); veil.layer = 0; var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; var vm := ShaderMaterial.new(); vm.shader = load("res://ui/night.gdshader"); vr.material = vm; veil.add_child(vr); add_child(veil); day.veil = vm; day.apply()
 	for h in herds: if h is Clan: h.arrived.connect(func() -> void: hud.say("Hyenas are after the kill. Roar or rush them")); h.after.connect(func(l: Lion) -> void: hud.say("Hyenas are after %s!" % l.mind.called))
@@ -187,13 +191,13 @@ func _notification(w: int) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("drone") and life and screens and screens.page == "": _fly(); return
 	if e.is_action_pressed("steer") and drone and screens.page == "": drone.swap(); return
+	if e.is_action_pressed("sight") and life and not life.over: day.night_eyes = not day.night_eyes and Savanna.daylight < 0.6; if not day.night_eyes and Savanna.daylight >= 0.6: hud.say("Night eyes are for the dark")
 	if life == null or lion.held or life.over: return
 	if e.is_action_pressed("later"): screens.later()
 	elif e.is_action_pressed("family"): life.call_family()
 	elif e.is_action_pressed("cubs"): life.order_cubs()
 	elif e.is_action_pressed("mark"): prides.mark_here()
 	elif e.is_action_pressed("court"): life.court()
-	elif e.is_action_pressed("sight"): day.night_eyes = not day.night_eyes; hud.say("Night eyes open" if day.night_eyes else "Night eyes closed")
 ## The drone goes up, or comes back.
 func _fly() -> void:
 	if drone:

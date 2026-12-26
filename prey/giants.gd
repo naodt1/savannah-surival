@@ -45,7 +45,7 @@ func _move_on() -> void:
 	if kind != "elephant": super._move_on(); _stay = randf_range(90.0, 200.0); return
 	if not _dest.is_finite() or centre.distance_to(_dest) < 30.0:
 		for i in 12:
-			_dest = home + Vector2.from_angle(randf() * TAU) * randf_range(60.0, 260.0)
+			_dest = home + Vector2.from_angle(randf() * TAU) * randf_range(60.0, 260.0); if randf() < 0.75: _dest += near_water(_dest)
 			if Savanna.inside(_dest, 110.0) and Savanna.pool_dist(_dest) > 24.0 and _dest.distance_to(Savanna.DEN) > 110.0: break
 	anchor = centre + (_dest - centre).limit_length(randf_range(35.0, 70.0))
 	if anchor.distance_to(Savanna.DEN) < 80.0: anchor = Savanna.DEN + (anchor - Savanna.DEN).normalized() * 95.0

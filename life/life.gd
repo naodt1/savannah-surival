@@ -39,7 +39,8 @@ func his() -> String: return "his" if male else "her"
 static func frame(g: Dictionary) -> float: return 1.0 + 0.030 * float(g.build) + 0.035 * float(g.get("height", 0.0))
 ## Starts the story again with the lion you made.
 func begin() -> void:
-	Scars.today = day.days
+	Scars.today = day.days; if day.weather: day.weather.begin()
+	if heshima: heshima.begin()
 	her_name = (DAUGHTERS if male else SONS).filter(func(q: String) -> bool: return q != his_name).pick_random(); her_age = 3.4 if male else 4.6; story.clear(); her_genes = Genes.wild(); sis_name = _girl(); sis_age = 3.2; sis_genes = Genes.mix(her_genes if male else genes, Genes.wild()); stolen.clear()
 	if mate: mate.me.scars = Scars.wild(her_age, not male)
 	if sister: sister.me.scars = Scars.wild(sis_age, false)
@@ -62,10 +63,14 @@ var over := false
 var _seen := -1.0
 var _look := -1.0
 var _warned := {}
+var heshima: Heshima
 signal note(text: String)
 signal chapter(title: String, text: String)     # fades the screen over a jump in time
 signal skipped(months: int, changes: Array[String])
 signal died(cause: String, heir: Cub)
+signal born(n: int)
+signal grown(called: String)
+signal passed_on                 # a son or daughter goes on with the story
 
 ## A grown lioness stands about an eighth lower than a male and weighs some 130 kg to his 190.
 static func size_at(a: float, male := true) -> float:
@@ -88,6 +93,7 @@ static func _live(l: Lion, days: float, hp: float, small := 1.0) -> float:
 	var h := l.hunt; var n := clampi(ceili(days / 0.05), 1, 400); var d := days / n * small; var lying := l.pose == 2
 	var work := 3.0 if l.speed > 10.0 else 1.6 if l.speed > 6.0 else 2.2 if h.state == Hunt.HOLD or h.state == Hunt.CARRY else 0.8 if lying else 1.0; var heat := 1.25 if Savanna.daylight > 0.5 and not lying else 1.0
 	if days > 0.02: work = 0.9; heat = 1.0            # a jump in time, not this moment's effort
+	else: heat *= Weather.hauls
 	work *= Options.hunger()
 	for i in n:
 		h.food = maxf(h.food - d / FED * work * Genes.hunger(l.genes, l.male) * l.milk, 0.0); h.water = maxf(h.water - d / sqrt(small) / WET * work * heat * Genes.thirst(l.genes) * l.milk, 0.0)
@@ -362,7 +368,7 @@ func _family(d: float) -> void:
 		c.grow(d)
 		if c.gone: cubs.erase(c); var why := _cause(c.me.hunt); tell("%s was killed by %s." % [c.called, c.killed] if c.killed != "" else "%s dies of %s." % [c.called, why]); note.emit("%s have killed %s" % [c.killed.capitalize().replace(" Lions", " lions"), c.called] if c.killed != "" else "%s has died of %s" % [c.called, why]); c.me.health = 0.0; c.me.auto = {x = 0.0}; c.me.pose = 2; get_tree().create_timer(90.0, false).timeout.connect(c.me.queue_free); c.queue_free()
 		elif c.age >= 3.6:
-			cubs.erase(c); raised += 1
+			cubs.erase(c); raised += 1; grown.emit(c.called)
 			if not c.male and not male and sister and sister.gone and not (prides and prides.taken):      # daughters stay on the land they were born on
 				sis_name = c.called; sis_age = c.age; sis_genes = c.me.genes; sister.me.scars = c.me.scars; sister.revive(c.me.global_position); apply(); tell("%s is grown and stays with the pride." % c.called); note.emit("%s is grown. She stays and hunts with the pride" % c.called)
 			elif c.male and realm and realm.keep_son(c): tell("%s is grown and stays at his father's side." % c.called); note.emit("%s is grown. He stays, and fights beside you" % c.called)
@@ -385,7 +391,7 @@ func _birth(k: int) -> void:
 	var n := randi_range(2, 3); var names: Array[String] = []; var from: Dictionary = genes if male or k == 0 else her_genes; var by: Dictionary = her_genes if k < 2 else sis_genes; var others := cubs.any(func(c: Cub) -> bool: return c.age < Cub.DEN_AGE)
 	var told: Array[String] = []
 	for i in n: var c := add_cub(0.0, randf() < 0.5, "", Vector3.INF, Genes.mix(from, by), k); names.append(c.called); told.append("%s, a %s" % [c.called, "son" if c.male else "daughter"])
-	tell("%s are born to %s at Simba Kopje." % [" and ".join([", ".join(names.slice(0, -1)), names[-1]]), name_of(k)])
+	tell("%s are born to %s at Simba Kopje." % [" and ".join([", ".join(names.slice(0, -1)), names[-1]]), name_of(k)]); born.emit(n)
 	if not leaping: chapter.emit("%s cubs" % ["", "", "Two", "Three", "Four"][n], "%s\n\n%s" % ["\n".join(told), "They are yours. They live on your milk. Do not stay away a whole day." if k == 0 else "%s is their mother. %s" % [name_of(k), "She and the other mother will nurse all the cubs together." if others else "They will stay in the den for now. Bring meat home." if male else "They will stay in the den for now."]])
 func add_cub(a: float, male: bool, called := "", at := Vector3.INF, g := {}, dam := -9) -> Cub:
 	var l := Lion.new(); var o := Savanna.DEN + Vector2.from_angle(randf() * TAU) * 1.5; l.position = at if at.is_finite() else Vector3(o.x, Savanna.DEN_FLOOR + 0.1, o.y); l.auto = {x = 0.0}; l.cub = true
@@ -424,7 +430,7 @@ func die(cause: String) -> void:
 	tell("%s dies of %s, aged %d." % [his_name, {age = "old age"}.get(cause, cause), int(age)]); died.emit(cause, heir())
 ## The son takes his father's place, some years on if he was still small.
 func carry_on(c: Cub) -> void:
-	var wait := maxf(3.0 - c.age, 0.0); var father := his_name; _past.append(father); generation += 1
+	var wait := maxf(3.0 - c.age, 0.0); var father := his_name; _past.append(father); generation += 1; passed_on.emit.call_deferred()
 	lion.global_position = Vector3(Savanna.DEN.x, Savanna.DEN_FLOOR + 0.1, Savanna.DEN.y) + Vector3(Savanna.DEN_OUT.x, 0, Savanna.DEN_OUT.y) * 5.0; lion.heading = atan2(-Savanna.DEN_OUT.x, -Savanna.DEN_OUT.y); lion.rotation.y = lion.heading; lion.speed = 0.0; lion.velocity = Vector3.ZERO
 	male = c.male; his_name = c.called; genes = c.me.genes; lion.scars = c.me.scars; her_genes = Genes.wild(); age = maxf(c.age, 3.0)
 	var sons := cubs.filter(func(q: Cub) -> bool: return q != c and q.male and q.age > 1.8 and q.me.health > 0.0).map(func(q: Cub) -> Dictionary: return {name = q.called, age = maxf(q.age + wait, 3.0), genes = q.me.genes, scars = q.me.scars, son = true})

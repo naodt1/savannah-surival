@@ -949,7 +949,7 @@ func months_test(a: PackedStringArray) -> void:
 	else: F.age = 3.0; F.genes = Genes.plain(); F.expecting = 0.8; if F.male: F.sis_exp = 0.5
 	F.apply(); await frames(40)
 	if a.has("old"):                                        # pressing on until the last page of his life
-		F.age = F.span - 1.3; F.expecting = 0.3; F.sis_exp = 0.2; print("OLDAGE his span is %.1f years" % F.span)
+		F.age = F.span - 1.3; M.heshima.points = 5000; F.expecting = 0.3; F.sis_exp = 0.2; print("OLDAGE his span is %.1f years" % F.span)
 		for i in 8:
 			U.later(); await get_tree().create_timer(0.3).timeout; print("OLDAGE press %d: age %.1f over %s page '%s' cubs %d expecting %.2f mate here %s | %s" % [i, F.age, F.over, U.page, F.cubs.size(), F.expecting, F.here(1), " / ".join(U._lines.get_children().map(func(q: Label) -> String: return q.text)) if U.page == "skip" else ""])
 			if F.over: break
@@ -957,8 +957,9 @@ func months_test(a: PackedStringArray) -> void:
 		var h: Cub = F.heir(); print("OLDAGE heir ", h.called if h else "none")
 		if h: var was := F.his_name; F.carry_on(h); U._resume(); await get_tree().create_timer(1.0).timeout; print("OLDAGE %s lives on as %s, %.1f years, page '%s' hud %s paused %s, moves freely %s" % [was, F.his_name, F.age, U.page, M.hud.visible, get_tree().paused, not M.cam.locked and F.is_physics_processing()])
 		return
+	M.heshima.points = 5000
 	if a.has("weak"): L.hunt.food = 0.05; U.later(); await frames(5); print("weak: ", M.hud._note.text, " days ", M.day.days); L.hunt.food = 1.0; F.together = 1.0; F.courting = M.mate; U.later(); print("courting: ", M.hud._note.text); return
-	var k := 0; await snap("months_0")
+	M.heshima.points = 5000; var k := 0; await snap("months_0")
 	for turn in 4 if not a.has("long") else 22:
 		if F.over: print("died at ", F.age); break
 		var e := InputEventKey.new(); e.keycode = KEY_N; e.physical_keycode = KEY_N; e.pressed = true; var w := Time.get_ticks_msec(); Input.parse_input_event(e); Input.flush_buffered_events(); w = Time.get_ticks_msec() - w; await get_tree().create_timer(0.35).timeout; k += 1

@@ -14,12 +14,12 @@ func _ready() -> void:
 	for p in _night: p.stream = load("res://audio/night.mp3"); add_child(p)
 func _process(dt: float) -> void:
 	var to := 1.0 - Savanna.daylight; dark = to if dark < 0.0 else move_toward(dark, to, dt * 0.35)
-	_level(_day, DAY_DB, sqrt(1.0 - dark)); var a := _night[_on]; var b := _night[1 - _on]
+	var hush := 1.0 - 0.85 * maxf(Weather.rain, 0.6 * Weather.storm); _level(_day, DAY_DB, sqrt(1.0 - dark) * hush); var a := _night[_on]; var b := _night[1 - _on]
 	if dark <= 0.001: a.stop(); b.stop(); return
 	if not a.playing: a.play()
 	var left := a.stream.get_length() - a.get_playback_position(); var over := clampf(1.0 - left / OVERLAP, 0.0, 1.0)
 	if over > 0.0 and not b.playing: b.play()
-	_level(a, NIGHT_DB, sqrt(dark * (1.0 - over))); _level(b, NIGHT_DB, sqrt(dark * over))
+	_level(a, NIGHT_DB, sqrt(dark * (1.0 - over)) * hush); _level(b, NIGHT_DB, sqrt(dark * over) * hush)
 	if over >= 0.99: a.stop(); _on = 1 - _on
 func _level(p: AudioStreamPlayer, db: float, v: float) -> void:
 	p.volume_db = db + linear_to_db(maxf(v, 0.0001))

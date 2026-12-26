@@ -217,7 +217,7 @@ func _washing() -> void:
 func shake(i: int, much := 1.0) -> void: tents[i].shake = maxf(tents[i].shake, much)
 ## `lit`: how bright each tent should be; `fed`: somebody looks after the fire.
 func step(dt: float, hour: float, lit: Array, fed: bool) -> void:
-	var night := 1.0 - smoothstep(0.15, 0.75, Savanna.daylight); var f := (maxf(night, smoothstep(5.4, 6.4, hour) * (1.0 - smoothstep(9.0, 10.0, hour)) * 0.55) * (1.0 if hour > 12.0 and hour < 23.3 or hour > 5.0 else 0.6)) * (1.0 if fed else 0.35); _much = move_toward(_much, f, dt * 0.4)
+	var night := 1.0 - smoothstep(0.15, 0.75, Savanna.daylight); var f := (maxf(night, smoothstep(5.4, 6.4, hour) * (1.0 - smoothstep(9.0, 10.0, hour)) * 0.55) * (1.0 if hour > 12.0 and hour < 23.3 or hour > 5.0 else 0.6)) * (1.0 if fed else 0.35) * (1.0 - 0.85 * smoothstep(0.1, 0.6, Weather.rain)); _much = move_toward(_much, f, dt * 0.4)
 	_flame.visible = _much > 0.03; _flame.material_override.set_shader_parameter("amount", _much); _light.visible = _much > 0.03 and Savanna.daylight < 0.85; var s := Time.get_ticks_msec() * 0.001; _light.light_energy = _much * 7.0 * (0.86 + 0.09 * sin(s * 9.1) + 0.07 * sin(s * 15.7 + 1.0) + 0.05 * sin(s * 31.0))
 	var sm := clampf(maxf(_much, 0.22) * lerpf(0.35, 0.8, Savanna.daylight), 0.0, 1.0); _smoke.material_override.set_shader_parameter("amount", sm)
 	var on_ := night if fed else 0.0; for l in _lamps: l.set_instance_shader_parameter("lit", on_)

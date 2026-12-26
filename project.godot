@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Savannah Survival"
-config/version="2.2.0"
+config/version="3.0.0"
 run/main_scene="res://main.tscn"
 config/icon="res://logo/icon.png"
 boot_splash/bg_color=Color(0.0705882, 0.0509804, 0.0352941, 1)
@@ -36,6 +36,26 @@ lion_pos={
 "value": Vector3(0, 0, 0)
 }
 wet={
+"type": "float",
+"value": 0.0
+}
+rain={
+"type": "float",
+"value": 0.0
+}
+damp={
+"type": "float",
+"value": 0.0
+}
+parch={
+"type": "float",
+"value": 0.0
+}
+gust={
+"type": "float",
+"value": 0.0
+}
+night={
 "type": "float",
 "value": 0.0
 }

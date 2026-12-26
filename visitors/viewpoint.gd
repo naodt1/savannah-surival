@@ -21,7 +21,7 @@ func place(p: Vector2, h: float) -> void:
 func _world(l: Vector2) -> Vector2: var f := car.fwd(); return car.middle() + Vector2(-f.y, f.x) * l.x - f * l.y
 func step(dt: float, jumped: bool) -> void:
 	_tick += 1; var far := car.position.distance_to(V.eye()); var unseen := far > Visitors.FAR or jumped or _tick < 60 or V.hidden_from_view(car.position) and far > 90.0
-	var want := V.open() and V.day.hour > Visitors.OPENS + 0.5 + number * 0.3 and V.day.hour < Visitors.CLOSES - 0.4
+	var want := V.open() and Weather.rain < 0.25 and V.day.hour > Visitors.OPENS + 0.5 + number * 0.3 and V.day.hour < Visitors.CLOSES - 0.4
 	if want != _there and (unseen or V.share() <= 0.0): 
 		_there = want; if state == AWAY: _return()
 		car.out = want

@@ -128,7 +128,7 @@ func _reset() -> void:
 # ---------------------------------------------------------------- keys
 func _keys() -> void:
 	for i in Options.KEYS.size():
-		var r: Array = Options.KEYS[i]; var col := 0 if i < 9 else 1 if i < 17 else 2; var n: int = i - [0, 9, 17][col]; var at := Vector2(48 + col * 300, 168 + n * 49)
+		var r: Array = Options.KEYS[i]; var col := 0 if i < 9 else 1 if i < 18 else 2; var n: int = i - [0, 9, 18][col]; var at := Vector2(48 + col * 300, 164 + n * 43)
 		var l := Look.label(r[1], "bold", 20); l.position = at; _body.add_child(l); var b := Button.new(); b.text = Options.key(r[0]); b.position = at + Vector2(186, -4); b.size = Vector2(88, 36); b.clip_text = true; b.add_theme_font_override("font", Look.font("head")); b.add_theme_font_size_override("font_size", 18); b.set_meta("action", r[0]); _capped(b, false); _body.add_child(b)
 		b.focus_entered.connect(func() -> void: if _wait == "": _tell("Press Return or click, then the new key."))
 		b.mouse_entered.connect(func() -> void: if _wait == "": b.grab_focus())

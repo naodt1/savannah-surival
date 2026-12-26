@@ -112,6 +112,7 @@ func _clear() -> void:
 ## Is he on the road, or in the town?
 func _away(f: Dictionary) -> bool: return f.car != null and trip[cars.find(f.car)] != ""
 func _want(k: String) -> String:
+	if Weather.rain > 0.28 and k != "w": return "T"      # into the tents until it stops
 	for s: Array in DAY[k]: if day.hour < s[0]: return s[1]
 	return "T"
 func _arrive() -> void:

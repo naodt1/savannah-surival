@@ -49,7 +49,7 @@ func land() -> void:
 	var L: Lion = M.lion; var c: LionCamera = M.cam; _loose(); if not steer: _wake()
 	M.world.lion = L; M.day.aloft = false; M.voices.ear = null; c.set_physics_process(true); c.set_process_unhandled_input(true); c._focus = L.global_position + Vector3.UP; c.make_current(); M.hud.visible = M.screens.page == ""; M.drone = null
 	set_physics_process(false); set_process(false); Options.apply(M, "shadows"); queue_free()
-func _loose() -> void: Lion.away = false; (M.day.env as Environment).fog_density = HAZE; if Herd.eye == self: Herd.eye = null
+func _loose() -> void: Lion.away = false; (M.day.env as Environment).fog_density = HAZE * M.day.haze; if Herd.eye == self: Herd.eye = null
 func _exit_tree() -> void: _loose()
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -92,7 +92,7 @@ func _show(dt: float, up: float, to: Vector3, lift: float, b: Basis) -> void:
 	_lean = lerpf(_lean, clampf((b.inverse() * _v).x / 60.0, -0.16, 0.16), 1.0 - exp(-3.0 * dt)); var sway := 0.0025 if Options.v.shake else 0.0
 	fov = lerpf(fov, _zoom, 1.0 - exp(-6.0 * dt)); global_transform = Transform3D(Basis.from_euler(Vector3(pitch + sin(_t * 1.3) * sway, yaw + sin(_t * 0.9 + 1.0) * sway, -_lean + sin(_t * 1.1) * sway)), to)
 	var s: DirectionalLight3D = M.day.sun; if _shade < 0.0: _shade = s.directional_shadow_max_distance
-	(M.day.env as Environment).fog_density = lerpf(HAZE, HAZE * 0.22, smoothstep(12.0, 180.0, up))      # from up there one sees far
+	(M.day.env as Environment).fog_density = lerpf(HAZE, HAZE * 0.22, smoothstep(12.0, 180.0, up)) * M.day.haze      # from up there one sees far
 	s.directional_shadow_max_distance = lerpf(_shade, 260.0, smoothstep(6.0, 90.0, up)); _hum.volume_db = lerpf(_hum.volume_db, -21.0 + 4.0 * clampf(_v.length() / 60.0, 0.0, 1.0), 1.0 - exp(-2.0 * dt)); _hum.pitch_scale = lerpf(_hum.pitch_scale, 1.0 + 0.16 * clampf(_v.length() / 60.0, 0.0, 1.0) + 0.05 * lift, 1.0 - exp(-4.0 * dt))
 	if Engine.get_physics_frames() % 15 == 0:
 		var here := Vector2(to.x, to.z); var n := ""; var bd := INF
@@ -115,7 +115,7 @@ func _draw_face() -> void:
 	text.call("head", 24, "Drone", Vector2(m + 22, m + 38), 0.0, cream); text.call("", 20, "%d m up    %d km/h    %s" % [roundi(height()), roundi(_v.length() * 3.6), M.day.label()], Vector2(m + 22, m + 66), 0.0, cream)
 	if _name != "" and _named > 0.0: text.call("head", 38, _name, Vector2(v.x * 0.5, 120), 0.5, Color(cream, 0.95 * smoothstep(0.0, 1.0, _named) * a))
 	if _hint > 0.0: text.call("ital", 20, "%s %s %s %s fly    %s up    %s down    %s faster    wheel zoom" % [Options.key("forward"), Options.key("left"), Options.key("back"), Options.key("right"), Options.key("jump"), Options.key("stalk"), Options.key("sprint")], Vector2(v.x * 0.5, v.y - m - 46), 0.5, Color(cream, 0.9 * smoothstep(0.0, 1.5, _hint) * a))
-	text.call("ital", 20, "%s lead %s from up here    %s back to %s" % [Options.key("steer"), M.life.his_name, Options.key("drone"), M.life.his_name], Vector2(v.x * 0.5, v.y - m - 18), 0.5, cream)
+	text.call("ital", 20, "%s lead %s from up here    %s back to %s%s" % [Options.key("steer"), M.life.his_name, Options.key("drone"), M.life.his_name, "    %s night eyes" % Options.key("sight") if M.day.dim() else ""], Vector2(v.x * 0.5, v.y - m - 18), 0.5, cream)
 	var at: Vector3 = M.lion.global_position + Vector3.UP * 1.9; var far_ := global_position.distance_to(at)      # his paw, over him or at the edge he is behind
 	if far_ < 14.0: return
 	var p := unproject_position(at); var out := is_position_behind(at); if out: p = v - p

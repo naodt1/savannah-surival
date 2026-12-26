@@ -38,6 +38,10 @@ var _near: Pride
 var _seen := -1.0; var _inside: Pride; var _far_roar := 20.0; var _ear: AudioStreamPlayer3D
 signal note(text: String)
 signal ground(name: String, text: String)
+signal clash(p: Pride)            # a fight has begun
+signal beat(p: Pride)             # they gave way
+signal took(p: Pride)             # their land is yours
+signal slew(own: bool)            # a rival is dead, by your own paw or one of your family
 
 func _ready() -> void:
 	add_to_group("prides"); _seen = day.days; process_physics_priority = -6
@@ -140,14 +144,14 @@ func chance() -> Pride:
 		if p.nomads or not p.park or not p.cards.any(func(c: Dictionary) -> bool: return not c.male and not c.get("kin", false)): continue
 		var d := p.at.distance_to(here) + 260.0 * maxf(p.males() - 1, 0.0); if d < bd: bd = d; best = p
 	return best
-## A new life as a male begins in sight of one: three lionesses, and a worn old male who cannot hold them much longer.
+## A new life as a male begins in sight of one: three lionesses, and an old male who will not go without a fight.
 func first_chance() -> Pride:
 	var p: Pride = null
 	for q in list: if q.name == "Kusini pride" and not q.yours: p = q
 	if p == null: return null
 	if _near: _unload(_near); _near = null
-	for c in p.cards: if c.male: c.genes = Genes.read(c.get("genes")); c.genes.build = -0.2; c.age = 12.4; c.hp = 0.62; c.scars = Scars.wild(12.4, true)
-	p.at = Vector2(112, 412); p.goal = p.at; p.moving = false; p._wait = 300.0; p.met = true; _inside = p
+	for c in p.cards: if c.male: c.genes = Genes.read(c.get("genes")); c.genes.build = -0.2; c.age = 11.6; c.hp = 0.9; c.scars = Scars.wild(12.4, true)
+	p.at = Vector2(112, 412); p.goal = p.at; p.moving = false; p._wait = 300.0; p.met = true; p.seen = true; p.duel = true; _inside = p
 	var best := p.at + Vector2(-70, -70); var bs := INF; var h0 := world.ground(p.at.x, p.at.y)
 	for i in 72:
 		var q := p.at + Vector2.from_angle(i * TAU / 72.0) * 98.0; if not world.is_free(q, 3.0) or Savanna.pool_dist(q) < 22.0: continue
@@ -180,15 +184,15 @@ func release(r: Rival) -> void:
 	var p := r.group; p.cards = p.cards.filter(func(c: Dictionary) -> bool: return not is_same(c, r.card)); p.bodies.erase(r); r.me.mind = null; for h in herds: h.lions.erase(r.me)
 	_park(r.me); r.queue_free()
 func _won(p: Pride) -> void:
-	p.yours = true; p.scent = 1.0; p.shaken = false; p.cowed = 0.0; p._turn_to(Pride.CALM); p.goal = p.at; p.moving = false; fight_t = 0.0; for b in p.bodies: if b.card.male: b.card.out = true
+	p.yours = true; p.duel = false; p.scent = 1.0; p.shaken = false; p.cowed = 0.0; p._turn_to(Pride.CALM); p.goal = p.at; p.moving = false; fight_t = 0.0; for b in p.bodies: if b.card.male: b.card.out = true
 	p.cards = p.cards.filter(func(c: Dictionary) -> bool: return not c.male or p.bodies.any(func(b: Rival) -> bool: return is_same(b.card, c)))
 	if life.male and p.cards.any(func(c: Dictionary) -> bool: return not c.male): get_tree().create_timer(4.0, false).timeout.connect(func() -> void: note.emit("Its lionesses are watching you. Walk up to one and press B to choose her"))
-	life.tell("%s takes the land of the %s." % [life.his_name, p.name]); note.emit("The land of the %s is yours. %s" % [p.name, "%d of %d in the park" % [realm.held(), realm.total()] if realm and p.park else "Out here there is no fence"])
+	life.tell("%s takes the land of the %s." % [life.his_name, p.name]); note.emit("The land of the %s is yours. %s" % [p.name, "%d of %d in the park" % [realm.held(), realm.total()] if realm and p.park else "Out here there is no fence"]); took.emit(p)
 
 # ---------------------------------------------------------------- what you see and hear of it
-## While you stand on another pride's land: every lion of it, where it is now, males first. Empty anywhere else.
+## While you stand on the land of a pride you have met: every lion of it, where it is now, males first. Empty anywhere else.
 func shown() -> Array:
-	var p := _inside; var a := []; if p == null or p.yours or not list.has(p) or not is_inside_tree(): return a
+	var p := _inside; var a := []; if p == null or p.yours or not p.seen or not list.has(p) or not is_inside_tree(): return a
 	for b in p.bodies: if b.me.health > 0.0 and not b.card.get("out", false): a.append({at = b.me.global_position, male = b.card.male, body = b.me})
 	for c in p.cards:                                    # too far off to have a body yet: where it will be standing
 		if c.hp <= 0.0 or c.get("out", false) or p.bodies.any(func(b: Rival) -> bool: return is_same(b.card, c)): continue
@@ -202,16 +206,15 @@ func _borders(here: Vector2) -> void:
 	_inside = now
 	if now:
 		now.met = true
-		var m := now.males(); var f := now.cards.filter(func(c: Dictionary) -> bool: return not c.male and c.hp > 0.0).size(); var who := []
-		if m: who.append("%d male%s" % [m, "" if m == 1 else "s"])
-		if f: who.append("%d lioness%s" % [f, "" if f == 1 else "es"])
-		ground.emit(now.name, "%s. %s" % [" and ".join(who), realm.odds(now) if realm else "The violet marks show where they are"])
+		ground.emit(now.name, "You are on their land")      # who they are and how strong is for him to find out
 func meet(p: Pride) -> void:
-	var m := p.males(); var f := p.cards.filter(func(c: Dictionary) -> bool: return not c.male and c.hp > 0.0).size(); note.emit("%s! %s" % ["Strange males" if p.nomads else "The " + p.name, "They have seen you. Roar (R), fight (E), or leave" if p.cowed <= 0.0 else "They remember you, and give way"])
+	p.seen = true
+	var m := p.males(); var f := p.cards.filter(func(c: Dictionary) -> bool: return not c.male and c.hp > 0.0).size(); note.emit("%s! %s" % ["Strange males" if p.nomads else "The " + p.name, ("%s will not give way. Fight (E), or leave this land" % ("Its male" if m == 1 else "Its males")) if p.stands() and p.cowed <= 0.0 else "They have seen you. Roar (R), fight (E), or leave" if p.cowed <= 0.0 else "They remember you, and give way"])
 	if life.story.is_empty() or not life.story[-1].contains(p.name): life.tell("Met %s: %d male%s, %d lioness%s." % ["strange males" if p.nomads else "the " + p.name, m, "" if m == 1 else "s", f, "" if f == 1 else "es"])
-func fighting(_p: Pride) -> void: fight_t = 8.0; note.emit("They attack!")
+func fighting(p: Pride) -> void: clash.emit(p); fight_t = 8.0; note.emit("They attack!")
 func let_go(p: Pride) -> void: if not p.nomads: note.emit("The %s let you go" % p.name)
 func beaten(p: Pride) -> void:
+	beat.emit(p)
 	var weak := p.might() * 1.25 < our_might(lion.position)
 	if not life.male and not p.nomads and not p.shaken and Vector2(lion.position.x, lion.position.z).distance_to(p.centre) < p.radius: p.shaken = true; life.tell("%s drives back the %s. A grown daughter could settle there." % [life.his_name, p.name])
 	fresh(0.25); note.emit("They give way" if p.bodies.size() else "The strangers fall silent and turn away")
@@ -280,7 +283,7 @@ func _land_blow(by: Lion) -> void:
 	if randf() < 0.45 and best.pose == 0: by.clinch(best, 0.9); best.clinch(by, 0.9)
 	if best.side != 0 and _near and _near.mood in [Pride.CALM, Pride.WARN, Pride.ADVANCE] and not _near.yours: _near._attack()
 	if best.side != 0 and best.health <= 0.0:
-		var c: Dictionary = best.mind.card; c.hp = 0.0; note.emit("You have killed a rival" if by == lion else "%s has killed a rival" % called(by)); life.tell("%s kills %s in a fight." % [called(by), "a strange male" if best.side == 90 else "one of the " + _near.name])
+		var c: Dictionary = best.mind.card; c.hp = 0.0; slew.emit(by == lion); note.emit("You have killed a rival" if by == lion else "%s has killed a rival" % called(by)); life.tell("%s kills %s in a fight." % [called(by), "a strange male" if best.side == 90 else "one of the " + _near.name])
 func is_gone(l: Lion) -> bool:
 	for m in [mate, sister]: if m and m.gone and m.me == l: return true
 	return false

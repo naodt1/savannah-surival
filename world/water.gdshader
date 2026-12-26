@@ -8,6 +8,7 @@ uniform vec4 rings[32];        // x, z, when it began, how hard
 uniform int ring_n = 0;
 uniform float now = 0.0;
 instance uniform vec2 flow = vec2(0.0);
+global uniform float rain;
 varying vec3 p;
 float h21(vec2 q){ uvec2 u=uvec2(ivec2(q)); uint n=u.x*1597334673u^u.y*3812015801u; n=(n^(n>>15u))*2246822519u; n^=n>>13u; return float(n>>8u)/16777215.0; }
 vec3 nd(vec2 x){ vec2 i=floor(x),f=fract(x); vec2 u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); float a=h21(i),b=h21(i+vec2(1,0)),c=h21(i+vec2(0,1)),d=h21(i+vec2(1,1)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y, du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx)); }
@@ -25,6 +26,7 @@ void fragment(){
 		n+=(v/max(d,0.02))*cos(ph*30.0/(1.0+age*0.45))*env*r.w*0.95/(1.0+d*0.4);
 		float c=0.22+0.20*age; mud+=min(r.w,1.0)*exp(-d*d/(c*c))*exp(-age*0.45)*smoothstep(0.0,0.5,age); foam+=r.w*exp(-d*d/(0.05+0.10*age))*exp(-age*2.6);
 	}
+	if(rain>0.02&&dist<45.0) for(int k=0;k<2;k++){ vec2 rp=p.xz*(k==0?3.1:4.7)+float(k)*7.3; vec2 id=floor(rp); float c=TIME*1.5+h21(id)*9.0; float t=fract(c); vec2 q=fract(rp)-0.5-(vec2(h21(id+3.0),h21(id+8.0))-0.5)*0.35; float l=length(q); if(h21(id+floor(c)*5.0)<rain*0.95) n+=q/max(l,0.02)*sin((l-t*0.42)*44.0)*smoothstep(0.11,0.0,abs(l-t*0.42))*(1.0-t)*0.42*smoothstep(45.0,14.0,dist); }      // rain on the water
 	vec3 nw=normalize(vec3(-n.x,1.0,-n.y)); vec3 N=normalize((VIEW_MATRIX*vec4(nw,0.0)).xyz); if(dot(N,VIEW)<0.02) N=normalize(N+VIEW*0.05); NORMAL=N;
 	// the bed, bent by the waves
 	vec3 bed=seen(SCREEN_UV,INV_PROJECTION_MATRIX); float dep=max(length(bed)-length(VERTEX),0.0);

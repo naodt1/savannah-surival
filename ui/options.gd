@@ -10,7 +10,7 @@ const DEF := {
 ## [action, name, its keys: the first can be changed, the others stay as spares]
 const KEYS := [["forward", "Walk forward", [KEY_W, KEY_UP]], ["back", "Walk back", [KEY_S, KEY_DOWN]], ["left", "Walk left", [KEY_A, KEY_LEFT]], ["right", "Walk right", [KEY_D, KEY_RIGHT]], ["sprint", "Run", [KEY_SHIFT]], ["jog", "Trot", [KEY_F]], ["stalk", "Stalk low", [KEY_CTRL, KEY_C]], ["jump", "Leap", [KEY_SPACE]], ["rest", "Sit, lie down", [KEY_X]],
 	["lock", "Choose an animal", [KEY_TAB]], ["attack", "Attack, eat, drink", [KEY_E]], ["carry", "Carry a kill", [KEY_G]], ["roar", "Roar", [KEY_R]], ["ask", "Ask for help", [KEY_Q]], ["stay", "Wait or follow", [KEY_T]], ["family", "Call the family", [KEY_Z]], ["cubs", "Cubs come or hide", [KEY_K]],
-	["court", "Stay together", [KEY_B]], ["mark", "Mark the border", [KEY_L]], ["sight", "Night eyes", [KEY_V]], ["later", "Let time pass", [KEY_N]], ["map", "Map", [KEY_M]], ["journal", "Journal", [KEY_J]], ["help", "Help", [KEY_H]], ["quicksave", "Save now", [KEY_F5]], ["drone", "Fly the drone", [KEY_P]], ["steer", "Lead the lion from the drone", [KEY_O]]]
+	["court", "Stay together", [KEY_B]], ["mark", "Mark the border", [KEY_L]], ["sight", "Night eyes", [KEY_V]], ["later", "Skip six months", [KEY_N]], ["map", "Map", [KEY_M]], ["journal", "Journal", [KEY_J]], ["honours", "Heshima and badges", [KEY_U]], ["help", "Help", [KEY_H]], ["quicksave", "Save now", [KEY_F5]], ["drone", "Fly the drone", [KEY_P]], ["steer", "Lead from the drone", [KEY_O]]]
 ## No longer in the menu: these always keep the value above, whatever an older settings file says.
 const GONE := ["nature", "lions", "animals", "steps", "music_on", "sound_on", "follow", "compass", "paws", "names", "motion", "wounds", "cars", "natural", "save"]
 ## Two that are set together: the first is in the menu, the second follows it.
@@ -72,7 +72,7 @@ static func levels() -> void:
 static func sort_sound(n: Node) -> void:
 	if not (n is AudioStreamPlayer3D or n is AudioStreamPlayer) or n.get_parent() is Music: return
 	var f: String = n.stream.resource_path.get_file() if n.stream else ""; var p := n.get_parent()
-	n.bus = "Steps" if f.begins_with("step") or f.begins_with("drag") else "Nature" if p is Ambience else "Lions" if p is Lion or p is Prides else "Animals"
+	n.bus = "Steps" if f.begins_with("step") or f.begins_with("drag") else "Nature" if p is Ambience or p is Weather else "Lions" if p is Lion or p is Prides else "Animals"
 
 # ---------------------------------------------------------------- putting them to work
 static func whole() -> bool: return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]

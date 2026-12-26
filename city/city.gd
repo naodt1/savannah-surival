@@ -114,7 +114,7 @@ func _look() -> void:
 	var cam := get_viewport().get_camera_3d(); var s := day.sun; var e := day.env; var h := day.hour; lamps = 1.0 - smoothstep(0.10, 0.62, Savanna.daylight)
 	var awake := lerpf(0.36, 0.10, smoothstep(21.5, 25.5, h if h > 12.0 else h + 24.0)) if h > 12.0 or h < 4.5 else lerpf(0.10, 0.28, smoothstep(4.5, 6.2, h))
 	var look := {light_dir = s.global_basis.z, light_col = Vector3(s.light_color.r, s.light_color.g, s.light_color.b) * s.light_energy, amb_col = Vector3(e.ambient_light_color.r, e.ambient_light_color.g, e.ambient_light_color.b) * e.ambient_light_energy, fog_col = Vector3(e.fog_light_color.r, e.fog_light_color.g, e.fog_light_color.b), lamps = lamps, awake = awake, expo = e.tonemap_exposure, reach = cam.far if cam else 3400.0}
-	if day.sky: for k in ["sun_dir", "day", "dusk"]: look[k] = day.sky.get_shader_parameter(k)
+	if day.sky: look.hazy = day.haze; for k in ["sun_dir", "day", "dusk", "grey", "storm", "dust"]: look[k] = day.sky.get_shader_parameter(k)
 	shown = near(cam.global_position) if cam else 1.0; look.shown = shown; edge.visible = shown > 0.004
 	for m: ShaderMaterial in mats.values(): for k in look: m.set_shader_parameter(k, look[k])
 	for n in night_only: n.visible = lamps > 0.01

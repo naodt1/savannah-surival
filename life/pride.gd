@@ -10,6 +10,8 @@ var radius := 170.0
 var nomads := false
 var yours := false                # you drove out its males
 var met := false
+var seen := false                 # you have met them face to face: before that nobody tells you how many or how strong they are
+var duel := false                 # the old male of the first morning: he comes for you
 var park := true                  # inside the park, or in the wild land beyond the river
 var rank := 1                     # how hard its land is to win, 1 the easiest
 var scent := 1.0                  # yours: how fresh your family's scent is there
@@ -58,6 +60,8 @@ func way_out(p: Vector2) -> Vector2:
 	if nomads: return p + ((p - y).normalized() + (p - Prides.HOME).normalized() * 0.7).normalized() * 40.0
 	var back := centre + (centre - y).normalized() * radius * 0.5
 	return back if p.distance_to(back) > 12.0 else p + (p - y).normalized() * 30.0
+## Males do not leave their own land for a roar or a look: they must be beaten.
+func stands() -> bool: return not nomads and not yours and males() > 0
 func _turn_to(m: int) -> void: mood = m; t = 0.0; _posture = 0.0
 ## Counts the odds as lions do: how many of each, on whose land, and who sounds surer.
 func edge() -> float:
@@ -79,11 +83,12 @@ func step(dt: float, days: float) -> void:
 	var foe := nearest_foe(Vector3(at.x, land.lion.position.y, at.y)); if foe == null: return
 	var fp := Vector2(foe.position.x, foe.position.z); var d := INF
 	for b in bodies: if b.me.health > 0.0: d = minf(d, b.me.position.distance_to(foe.position))
-	var off_land := not nomads and fp.distance_to(centre) > radius + 25.0
+	var off_land := not nomads and fp.distance_to(centre) > radius + (140.0 if duel else 25.0)
 	match mood:
 		CALM:
 			var see := 30.0 if foe.rig.stalk > 0.5 else 48.0 if foe.pose == 2 else 80.0
 			if yours and not nomads: return
+			if duel: see = 130.0
 			if d < 9.0 and not off_land or d < see and not off_land:
 				met = true; land.meet(self); doubt = 0.0; _turn_to(LEAVE if cowed > 0.0 and edge() < 1.6 else WARN)
 		WARN:
@@ -91,18 +96,18 @@ func step(dt: float, days: float) -> void:
 			elif d < 5.0: _attack()
 			elif t > 5.0:
 				var e := edge()
-				if e < 0.72: _give_way()
-				elif e > 1.05 and t > 7.0 or t > 20.0: _turn_to(ADVANCE)
+				if e < 0.72 and not stands(): _give_way()
+				elif e > 1.05 and t > 7.0 or t > (9.0 if stands() else 20.0): _turn_to(ADVANCE)
 		ADVANCE:
 			if off_land or d > 100.0: _back_off(); return
-			if edge() < 0.72: _give_way(); return
+			if edge() < 0.72 and not stands(): _give_way(); return
 			if d < 16.0: _posture += dt
 			if d < 4.5 or _posture > 7.0: _attack()
 		FIGHT:
 			_far = _far + dt if d > 38.0 else 0.0
 			if _far > 4.0 or off_land and d > 12.0: _back_off(); return
 			var fit := bodies.filter(func(b: Rival) -> bool: return b.card.male and b.might() > 0.0).size(); var had := males()
-			if might() <= 0.0 or had > 0 and fit == 0 or t > 4.0 and edge() < 0.38: _give_way()
+			if might() <= 0.0 or had > 0 and fit == 0 or t > 4.0 and edge() < 0.38 and not stands(): _give_way()
 		LEAVE:
 			if d > 120.0 or t > 40.0: _turn_to(CALM); if nomads: land.driven_off(self)
 func _attack() -> void: _far = 0.0; _turn_to(FIGHT); land.fighting(self)
@@ -122,10 +127,10 @@ func heard(p: Vector3, strength: float) -> void:
 	if d > 330.0: return
 	if mood in [WARN, ADVANCE] or nomads: doubt += 0.45 * strength * (1.0 if d < 150.0 else 0.6)
 	if nomads and mood == CALM and edge() < 0.72: _give_way()                       # they think better of it before you ever see them
-	elif not nomads and not yours and mood == CALM and here.distance_to(centre) < radius and cowed <= 0.0: goal = here + (at - here).limit_length(30.0); moving = true
-func to_dict() -> Dictionary: return {id = id, name = name, x = at.x, y = at.y, cx = centre.x, cy = centre.y, r = radius, nomads = nomads, yours = yours, met = met, cards = cards, cowed = cowed, claim = claim, park = park, rank = rank, scent = scent, kin = kin, shaken = shaken}
+	elif not nomads and not yours and mood == CALM and here.distance_to(centre) < radius and (cowed <= 0.0 or stands()): goal = here + (at - here).limit_length(30.0); moving = true
+func to_dict() -> Dictionary: return {id = id, name = name, x = at.x, y = at.y, cx = centre.x, cy = centre.y, r = radius, nomads = nomads, yours = yours, met = met, seen = seen, duel = duel, cards = cards, cowed = cowed, claim = claim, park = park, rank = rank, scent = scent, kin = kin, shaken = shaken}
 static func from_dict(d: Dictionary, l: Prides) -> Pride:
-	var p := Pride.new(); p.land = l; p.id = int(d.id); p.name = d.name; p.at = Vector2(d.x, d.y); p.goal = p.at; p.centre = Vector2(d.cx, d.cy); p.radius = d.r; p.nomads = d.nomads; p.yours = d.yours; p.met = d.met; p.cards = d.cards.filter(func(c: Dictionary) -> bool: return c.hp > 0.0); p.cowed = d.cowed; p.claim = d.claim; p.park = d.get("park", true); p.rank = int(d.get("rank", 1)); p.scent = d.get("scent", 1.0); p.kin = d.get("kin", ""); p.shaken = d.get("shaken", false)
+	var p := Pride.new(); p.land = l; p.id = int(d.id); p.name = d.name; p.at = Vector2(d.x, d.y); p.goal = p.at; p.centre = Vector2(d.cx, d.cy); p.radius = d.r; p.nomads = d.nomads; p.yours = d.yours; p.met = d.met; p.seen = d.get("seen", d.met); p.duel = d.get("duel", false); p.cards = d.cards.filter(func(c: Dictionary) -> bool: return c.hp > 0.0); p.cowed = d.cowed; p.claim = d.claim; p.park = d.get("park", true); p.rank = int(d.get("rank", 1)); p.scent = d.get("scent", 1.0); p.kin = d.get("kin", ""); p.shaken = d.get("shaken", false)
 	if p.nomads: p.goal = Prides.GATE
 	if p.yours: p.cards = p.cards.filter(func(c: Dictionary) -> bool: return not c.male)
 	for c in p.cards: if not (c.get("genes") is Dictionary and (c.genes.has("kind") or c.genes.has("black"))): var g := Genes.wild(); g.build = Genes.read(c.get("genes")).build; c.genes = g      # from before lions came in many colours

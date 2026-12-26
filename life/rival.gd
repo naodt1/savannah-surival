@@ -23,7 +23,7 @@ func might() -> float: return 0.0 if me.health <= 0.0 or broken() or group.aside
 func _physics_process(dt: float) -> void:
 	_t += dt; _roar -= dt; _hit -= dt; me.auto = {x = 0.0, y = 0.0}; card.hp = me.health
 	if me.health <= 0.0: me.pose = 2; return
-	me.vigour = Life.vigour_at(card.age) * lerpf(0.65, 1.0, smoothstep(0.0, 0.6, me.health)); var foe := group.nearest_foe(me.position); var gap := foe.position.distance_to(me.position) if foe else INF
+	me.vigour = Life.vigour_at(card.age) * lerpf(0.65, 1.0, smoothstep(0.0, 0.6, me.health)) * (1.0 - 0.16 * clampf(group.doubt, 0.0, 1.0)); var foe := group.nearest_foe(me.position); var gap := foe.position.distance_to(me.position) if foe else INF
 	var off := Vector2.from_angle(slot * 2.4 + 0.6) * (3.0 + slot * 1.7); var home := group.at + off; var look := -me.global_basis.z
 	if foe and gap < 90.0 and group.mood != Pride.CALM: look = foe.position - me.position + Vector3.UP * 0.1
 	var you := group.land.lion; var near := you.position.distance_to(me.position)

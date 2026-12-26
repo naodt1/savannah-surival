@@ -88,6 +88,8 @@ func _ready() -> void:
 		f.parent = id.chest if f.fore else id.pelvis
 		f.l1 = rest[f.b[0]].distance_to(rest[f.b[1]]); f.l2 = rest[f.b[1]].distance_to(rest[f.b[2]]); f.l3 = rest[f.b[2]].distance_to(rest[f.b[3]]); f.home = rest[f.b[3]]; f.meta = rest[f.b[2]] - rest[f.b[3]]; hooves.append(f)
 	var tr: Dictionary = TRAIT.get(species, {}); _amble = tr.get("amble", false); _walk_t = tr.get("walk", WALK); _gallop_t = tr.get("gallop", GALLOP); _trots = tr.get("trot", 1.0); _step = tr.get("step", 1.0); _bend = tr.get("bend", 1.0); _nod = tr.get("nod", 1.0); _fold = tr.get("fold", 1.0); _cat = tr.get("cat", false); _rise = tr.get("rise", 0.0); _reach = tr.get("reach", Vector2.ZERO)
+	if species == "leopard": Eyeshine.on(skel, Vector3(0.0584, 0.6866, -0.792), 0.0115)
+	elif species == "cheetah": Eyeshine.on(skel, Vector3(0.052, 0.960, -0.864), 0.0105)
 	while id.has("tail%d" % (_tails + 1)): _tails += 1
 	while id.has("trunk%d" % (_trunks + 1)): _trunks += 1
 	if _stretch == 0.0: _fit()

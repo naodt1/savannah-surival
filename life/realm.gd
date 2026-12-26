@@ -18,9 +18,6 @@ func held(park := true) -> int: return lands(park).filter(func(p: Pride) -> bool
 func total(park := true) -> int: return lands(park).size() + int(park)
 func _ready() -> void:
 	if _asked < 0.0: _asked = day.days + 0.25
-## A pride's strength against yours, in words.
-func odds(p: Pride) -> String:
-	var e := p.might() / maxf(prides.our_might(lion.position), 0.05); return "Weaker than you" if e < 0.72 else "Your match" if e < 1.12 else "Stronger than you" if e < 1.9 else "Too strong for you alone"
 var _seen := -1.0
 func _physics_process(_dt: float) -> void:
 	if life == null or life.over or not prides.is_inside_tree() or Engine.get_physics_frames() % 15: return

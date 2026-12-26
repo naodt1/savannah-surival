@@ -105,7 +105,7 @@ func _see(lion: Lion) -> float:
 	elif lion.speed > 6.0: see = 62.0
 	elif lion.speed > 2.2: see = 44.0
 	elif lion.speed < 0.2: see = 22.0
-	see *= lerpf(0.68, 1.0, Savanna.daylight) * k.flight * (0.82 if state == GRAZE and rig.graze > 0.5 else 1.1)
+	see *= lerpf(lerpf(0.42, 0.72, Weather.moon * (1.0 - Weather.grey)), 1.0, Savanna.daylight) * (1.0 - 0.30 * Weather.rain - 0.10 * Weather.gust) * k.flight * (0.82 if state == GRAZE and rig.graze > 0.5 else 1.1)
 	var to := Vector2(lion.position.x, lion.position.z) - p2()
 	if fwd().dot(to.normalized()) < -0.35: see *= 0.72                           # behind its back
 	return see * lion.sneak
@@ -142,7 +142,7 @@ func think(dt: float, lions: Array[Lion]) -> void:
 				if _juke == 0.0 or randf() < dt * 0.9: _juke = -signf(_juke) if _juke != 0.0 else [-1.0, 1.0].pick_random()
 				want += Vector2(-away.y, away.x) * _juke * 1.1
 			else: _juke = 0.0
-			goal = k.top * fit * lerpf(0.72, 1.0, smoothstep(0.0, 0.25, breath)) if d < 45.0 else k.top * 0.6
+			goal = k.top * fit * (1.0 - 0.12 * Weather.lean) * lerpf(0.72, 1.0, smoothstep(0.0, 0.25, breath)) if d < 45.0 else k.top * 0.6
 			if k.has("leap") and _hop < 0.0 and speed > 8.5 and randf() < dt * float(k.leap): _hop = 0.0; _hop_len = randf_range(0.55, 0.82)
 			_calm = _calm + dt if d > float(k.get("calm", 58.0)) or lion.hunt.state >= Hunt.FINISH and d > 24.0 else 0.0
 			if _calm > 3.0: state = ALERT; aware = 0.75; _timer = 2.0
@@ -186,7 +186,7 @@ func _move(dt: float, want: Vector2, goal: float) -> void:
 	if want.length() > 0.005 and not down():
 		var diff := angle_difference(heading, atan2(-want.x, -want.y)); var cap: float = minf(2.4 if goal > 2.0 else 0.9, k.turn / maxf(speed, 0.1)); turn = clampf(diff * 3.0, -cap, cap); goal *= clampf(remap(absf(diff), 0.6, 2.4, 1.0, 0.3), 0.3, 1.0)
 	yaw_rate = lerpf(yaw_rate, turn, 1.0 - exp(-6.0 * dt)); heading = wrapf(heading + yaw_rate * dt, -PI, PI)
-	speed = move_toward(speed, 0.0 if down() else goal, (k.accel if goal > speed else (2.0 if rig.fall < PreyRig.HIT else 9.0) if down() else 4.5) * dt); breath = clampf(breath + (-dt / 14.0 if speed > 7.0 else dt / 25.0), 0.0, 1.0)
+	speed = move_toward(speed, 0.0 if down() else goal, (k.accel if goal > speed else (2.0 if rig.fall < PreyRig.HIT else 9.0) if down() else 4.5) * dt); breath = clampf(breath + (-dt / 14.0 * (1.0 + 0.5 * Weather.lean) if speed > 7.0 else dt / 25.0), 0.0, 1.0)
 	var p := p2() + fwd() * speed * dt
 	if not down() and (speed > 0.05 or _tick % 10 == 0): p = herd.unblock(self, p)
 	p = Savanna.keep(p, 4.0)

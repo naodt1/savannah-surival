@@ -27,15 +27,16 @@ static func take(M: Node) -> Dictionary:
 			if m.carrier == L: carry = [i, ms.size()]
 			ms.append([snappedf(m.position.x, 0.01), snappedf(m.position.z, 0.01), snappedf(m.heading, 0.001), int(m.alive()), snappedf(m.meat, 0.001), int(m.stored), snappedf(m.scale.x, 0.001), snappedf(m.fit, 0.001), m.rig.fall_dir, snappedf(m.dead_for, 0.1), int(m.brave), snappedf(m.life if m.alive() else 0.0, 0.01)])
 		hs.append({kind = g.kind, cx = g.centre.x, cz = g.centre.y, ax = g.anchor.x, az = g.anchor.y, members = ms})
-	var d := {v = 2, when = int(Time.get_unix_time_from_system()), days = M.day.days, hour = M.day.hour, life = M.life.to_dict(), herds = hs, carry = carry, known = M.hud.known.keys(), walked = Marshalls.raw_to_base64(M.walked), village = M.village.to_dict(), camp = M.camp.to_dict()}
+	var d := {v = 2, when = int(Time.get_unix_time_from_system()), days = M.day.days, hour = M.day.hour, life = M.life.to_dict(), herds = hs, carry = carry, known = M.hud.known.keys(), walked = Marshalls.raw_to_base64(M.walked), village = M.village.to_dict(), camp = M.camp.to_dict(), weather = M.weather.to_dict()}
 	if M.prides.is_inside_tree(): d.prides = M.prides.to_dict(); d.realm = M.realm.to_dict()
+	d.heshima = M.heshima.to_dict(); if M.hud.goal.is_finite(): d.goal = [M.hud.goal.x, M.hud.goal.y, M.hud.goal_name]
 	d.lion = {x = L.position.x, y = L.position.y, z = L.position.z, heading = L.heading, food = h.food, water = h.water, stamina = L.stamina, kills = h.kills, pose = L.pose, yaw = M.cam.yaw, pitch = M.cam.pitch}
 	for k in ["mate", "sister"]: var q: Mate = M.get(k); if q: d[k] = _out(q)
 	return d
 static func put(M: Node, d: Dictionary) -> void:
 	var L: Lion = M.lion; var h := L.hunt; h.let_go(); h.food = d.lion.food; h.water = d.lion.water; h.kills = {}; for k in d.lion.kills: h.kills[k] = int(d.lion.kills[k])
 	_place(L, d.lion); L.lock = null; L.quarry = null; L.springing = false; L.held = false; L.greet = Vector3.ZERO; L.stamina = d.lion.stamina; L.winded = false; L.pose = int(d.lion.pose); L.rig.lie = 1.0 if L.pose == 2 else 0.0; L.rig.sit = 1.0 if L.pose == 1 else 0.0; M.cam.yaw = d.lion.yaw; M.cam.pitch = d.lion.pitch; M.cam._focus = L.position + Vector3.UP
-	M.day.days = d.days; M.day.hour = d.hour; M.day.apply()
+	M.day.days = d.days; M.day.hour = d.hour; M.weather.from_dict(d.get("weather", {})); M.weather.look(0.0); M.day.apply()
 	if M.mate and d.has("mate"): _in(M.mate, d.mate, d.life.get("alone", 0.0) < 0.7)
 	if M.sister and d.has("sister"): _in(M.sister, d.sister, false)
 	elif M.sister: M.sister.revive(L.global_position + Vector3(-2.0, 0.2, 1.5))      # a save from before there were two
@@ -53,6 +54,7 @@ static func put(M: Node, d: Dictionary) -> void:
 	M.life.from_dict(d.life); if M.prides.is_inside_tree(): M.prides.from_dict(d.get("prides", {})); M.realm.from_dict(d.get("realm", {}))
 	M.village.from_dict(d.get("village", {})); M.camp.from_dict(d.get("camp", {}))
 	M.hud.known = {}; for k in d.known: M.hud.known[k] = true
+	M.heshima.from_dict(d.get("heshima", {})); var g: Array = d.get("goal", []); M.hud.goal = Vector2(g[0], g[1]) if g.size() else Vector2.INF; M.hud.goal_name = g[2] if g.size() else ""
 	M.walked = Marshalls.base64_to_raw(d.walked); M.map_changed = true
 	if d.carry != null: var m: Prey = M.herds[int(d.carry[0])].members[int(d.carry[1])]; h._take(m); h.state = Hunt.CARRY; h._t = 0.0; h._wag = angle_difference(L.heading, m.heading); h._from = m.position
 static func _place(l: Lion, d: Dictionary) -> void:

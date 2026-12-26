@@ -10,4 +10,5 @@ func _ready() -> void:
 	for i in 12:
 		var p := GPUParticles3D.new(); p.amount = 9; p.lifetime = 0.9; p.one_shot = true; p.explosiveness = 0.95; p.emitting = false; p.process_material = pm; p.draw_pass_1 = q; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p); _p.append(p)
 func puff(pos: Vector3, _s: float) -> void:
+	if Weather.damp > 0.35: return      # wet ground does not rise
 	var p := _p[_i]; _i = (_i + 1) % _p.size(); p.global_position = pos; p.restart()

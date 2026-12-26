@@ -241,7 +241,7 @@ func _lights(dt: float, driving: bool) -> void:
 	_lamps = move_toward(_lamps, 1.0 if V.dark() and driving and state != WATCH else 0.0, dt * 4.0); var b := _brake if driving else 0.0
 	_beam.visible = _lamps > 0.0; _beam.light_energy = 8.0 * _lamps * smoothstep(1.0, 0.45, Savanna.daylight)
 	if Vector2(_lamps, b) != _shown and not V.kit.own: _shown = Vector2(_lamps, b); for m in _parts: m.set_instance_shader_parameter("lamps", _lamps); m.set_instance_shader_parameter("brake", b)
-	var dry := 1.0 - V.day.wet(); var much := smoothstep(1.5, 7.5, speed) * lerpf(0.05, 1.0, dry); _dust.emitting = much > 0.06; _dust.amount_ratio = clampf(much, 0.05, 1.0)
+	var dry := (1.0 - V.day.wet()) * (1.0 - Weather.damp); var much := smoothstep(1.5, 7.5, speed) * lerpf(0.05, 1.0, dry); _dust.emitting = much > 0.06; _dust.amount_ratio = clampf(much, 0.05, 1.0)
 func _hear(dt: float) -> void:
 	if _sound == null: return
 	var on := state != WATCH or _still < 2.5; var v := absf(speed)

@@ -42,7 +42,8 @@ func _doze(dt: float) -> bool:
 		for m in members:
 			if m.alive(): var p := unblock(null, m.p2() + step); m.position = Vector3(p.x, world.ground(p.x, p.y), p.y)
 			else: m.dead_for += _nap
-		if alive() < count: _respawn += _nap; if _respawn > 75.0: _respawn = 0.0; _spawn(centre + Vector2.from_angle(randf() * TAU) * spread * 0.6); members[-1].visible = false
+		_starve(_nap)
+		if alive() < count: _respawn += _nap / (1.0 + 4.0 * Weather.lean); if _respawn > 75.0: _respawn = 0.0; _spawn(centre + Vector2.from_angle(randf() * TAU) * spread * 0.6); members[-1].visible = false
 		_nap = 0.0
 	return true
 func _wakers() -> Array[Lion]: return lions
@@ -59,9 +60,22 @@ func _spawn(at: Vector2) -> void:
 func _make() -> Prey: return Prey.new()
 func _move_on() -> void:
 	_stay = randf_range(70.0, 180.0)
+	var base := home + near_water(home); var wide := lerpf(90.0, 170.0, Weather.green)
 	for i in 12:
-		anchor = home + Vector2.from_angle(randf() * TAU) * randf_range(10.0, 120.0)
-		if Savanna.pool_dist(anchor) > 22.0 and Savanna.inside(anchor, 90.0) and anchor.distance_to(centre) < 95.0: break
+		anchor = centre + (base + Vector2.from_angle(randf() * TAU) * randf_range(10.0, wide) - centre).limit_length(92.0)
+		if Savanna.pool_dist(anchor) > 22.0 and Savanna.inside(anchor, 90.0): break
+## In the rains there is water and grass everywhere and the herds spread out. The drier it gets, the closer they stay to what is left.
+func near_water(from: Vector2) -> Vector2:
+	var pull := clampf(0.34 * (1.0 - Weather.green) + 0.55 * Weather.parch, 0.0, 0.85) * (0.45 if kind in ["giraffe", "impala"] else 0.0 if kind in ["hyena", "leopard", "cheetah", "cattle"] else 1.0); if pull < 0.02: return Vector2.ZERO
+	var w := Savanna.pool_at(from); var m := Vector2(w.x, w.y); return ((m + (from - m).normalized() * (28.0 * w.w + 12.0) - from) * pull).limit_length(280.0 + 260.0 * Weather.parch)
+## In a long drought the weakest die, a few here and there, where nobody is looking. What is left feeds whoever finds it.
+var _hungry := randf_range(0.0, 500.0)
+func _starve(dt: float) -> void:
+	if Weather.lean < 0.3 or not kind in ["wildebeest", "zebra", "buffalo", "impala", "warthog"]: return
+	_hungry += dt * Weather.lean; if _hungry < 700.0 or alive() < count * 0.55: return
+	var weak: Prey = null; for m in members: if m.state == Prey.GRAZE and m.carrier == null and (weak == null or m.fit < weak.fit): weak = m
+	if weak == null or cam_dist(weak.position) < 70.0 or cam_dist(weak.position) < 160.0 and on_screen(weak.position): return
+	_hungry = randf_range(0.0, 300.0); weak.state = Prey.DEAD; weak.life = 0.0; weak.dead_for = 5.0; weak.speed = 0.0; weak.meat *= 0.6; weak.rig.graze = 0.0; weak.rig.fall_dir = 1.0 if randf() < 0.5 else -1.0; weak.rig.fall = 1.0; weak.rig.reset_pose(); weak.rig.update_rig(0.016)
 func cam_dist(p: Vector3) -> float: var c := get_viewport().get_camera_3d(); return c.global_position.distance_to(p) if c else 0.0
 func on_screen(p: Vector3) -> bool: var c := get_viewport().get_camera_3d(); return c == null or c.global_basis.z.dot(p - c.global_position) < 0.0 and c.is_position_in_frustum(p + Vector3.UP)
 func alive() -> int: return members.reduce(func(n: int, m: Prey) -> int: return n + int(m.alive()), 0)
@@ -86,7 +100,7 @@ func _physics_process(dt: float) -> void:
 			if m.state == Prey.FLEE: f += m.fwd(); nf += 1
 	if n: centre = c / n
 	flow = f / nf if nf else Vector2.ZERO
-	_stay -= dt
+	_starve(dt); _stay -= dt
 	if _stay < 0.0 or nf: _move_on(); if nf: anchor = centre
 	for a in _alarms: a[1] -= dt; if a[1] <= 0.0 and is_instance_valid(a[0]): a[0].spook()
 	_alarms = _alarms.filter(func(a: Array) -> bool: return a[1] > 0.0)
@@ -95,7 +109,7 @@ func _physics_process(dt: float) -> void:
 	for m in members.duplicate():                                  # carcasses fade from the world once left behind
 		if m.state == Prey.DEAD and not lions.any(func(l: Lion) -> bool: return l.hunt.prey == m) and (m.meat <= 0.0 and m.dead_for > 40.0 or m.dead_for > (2400.0 if m.stored else 240.0)) and cam_dist(m.position) > 35.0: members.erase(m); m.queue_free()
 	if alive() < count:
-		_respawn += dt
+		_respawn += dt / (1.0 + 4.0 * Weather.lean)      # hardly any young in a drought
 		if _respawn > 75.0:
 			_respawn = 0.0; var away := (centre - Vector2(lion.position.x, lion.position.z)).normalized(); var at := Savanna.keep(centre + away * 35.0, 60.0)
 			if at.distance_to(Vector2(lion.position.x, lion.position.z)) > 70.0: _spawn(at)

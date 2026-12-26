@@ -11,10 +11,21 @@ var _auto := 0.0
 var _then := Callable(); var _hold := 0.0
 const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["P", "fly the drone, and back"], ["O", "lead the lion from the drone"], ["Mouse, wheel", "look, come closer"]]],
 	["Hunting", [["Tab, right click", "choose an animal"], ["E or click", "pounce, hang on, swipe"], ["hold E", "eat, drink"], ["G", "carry a kill, put it down"], ["R", "roar, warn off rivals"], ["Q", "ask for help hunting"], ["T", "companion waits, follows"], ["Z", "call the family"], ["K", "cubs come along, or hide"]]],
-	["Living", [["B", "stay together, have cubs"], ["M", "map"], ["J", "journal"], ["N", "six months later"], ["V", "night eyes"], ["L", "mark your border"], ["F5", "save now"], ["Esc", "pause"], ["H", "this page"]]]]
+	["Living", [["B", "stay together, have cubs"], ["M", "map, set a goal"], ["J", "journal"], ["U", "Heshima and badges"], ["N", "skip six months"], ["V", "night eyes"], ["L", "mark your border"], ["F5", "save now"], ["Esc", "pause"]]]]
 
 func _ready() -> void:
 	layer = 5; process_mode = Node.PROCESS_MODE_ALWAYS
+	for q in [["tap", -7.0], ["brush", -13.0]]: var p := AudioStreamPlayer.new(); p.stream = load("res://audio/%s.wav" % q[0]); p.volume_db = q[1]; p.bus = "Sounds"; add_child(p); _taps.append(p)
+	get_tree().node_added.connect(_sounds)
+# ---------------------------------------------------------------- everything that can be pressed is heard
+var _taps: Array[AudioStreamPlayer] = []; var _opened := 0
+func _sounds(n: Node) -> void:
+	if n is BaseButton: n.pressed.connect(_tap); n.focus_entered.connect(_brush)
+	elif n is Slider: n.drag_ended.connect(func(_c: bool) -> void: _tap()); n.focus_entered.connect(_brush)
+func _tap() -> void: _taps[0].pitch_scale = randf_range(0.95, 1.05); _taps[0].play()
+## Moving over a line: only when the player does it, not when a page opens with its first line chosen.
+func _brush() -> void:
+	if Time.get_ticks_msec() - _opened > 250: _taps[1].pitch_scale = randf_range(0.92, 1.08); _taps[1].play()
 # ---------------------------------------------------------------- how pages come and go
 const DEPTH := {"title": 0, "": 0, "pause": 0}      # everything else lies one page deeper
 const LEFT := ["title", "create", "settings"]         # sheets that lie along the left edge
@@ -81,6 +92,7 @@ func _reveal(time: float, col := Color.BLACK) -> void:
 	_cover(col, 1.0); _veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := _veil; var t := create_tween(); t.tween_interval(0.05); t.tween_property(v, "color:a", 0.0, time); t.tween_callback(v.queue_free)
 func _open(nm: String, dim := 0.0) -> Control:
 	if M.hud: M.hud.visible = false
+	_opened = Time.get_ticks_msec()
 	if _root and _root.get_meta("page", "") != nm or _root == null and not quiet and nm != "loading": _rustle()
 	get_window().content_scale_factor = 1.0; var from: String = _root.get_meta("page", "") if _root else ""; var dark := 0.0
 	if _root and _shade(_root): dark = _shade(_root).color.a
@@ -117,7 +129,7 @@ func loading() -> void:
 	if Options.v.motion: t.visible_ratio = 0.0; create_tween().tween_property(t, "visible_ratio", 1.0, 1.3)
 func _still(on: bool) -> void:                                    # the lion waits while the story is told
 	if M.drone: M.drone.land()
-	M.lion.auto = {x = 0.0} if on else {}; M.life.set_physics_process(not on); M.day.frozen = on or M.testing; M.cam.locked = on; M.hud.visible = not on; M.world.lion = M.cam if on else M.lion
+	M.lion.auto = {x = 0.0} if on else {}; M.life.set_physics_process(not on); M.day.frozen = on or M.testing; M.weather.calm = on; M.cam.locked = on; M.hud.visible = not on; M.world.lion = M.cam if on else M.lion
 const AT_EASE := 1                # how they rest on the title page: 1 sitting, 2 lying
 var _seated: Array = []
 ## The family is already seated when the title page appears.
@@ -131,17 +143,47 @@ func title() -> void:
 	if M.mate: M.mate.me.global_position = L.global_position + Vector3(-o.y, 0.05, o.x) * 2.2; M.mate.me.rig.reset_pose()
 	_seat()
 	var side := Control.new(); side.set_anchors_preset(Control.PRESET_FULL_RECT); side.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(side); side.draw.connect(_draw_title.bind(side))
-	var v := _column(r, Vector2(74, 524), 2); var last := Save.newest()
-	if last != "": v.add_child(Icons.on(Look.button("Continue", 30, func() -> void: _load(last)), "paw"))
-	v.add_child(Icons.on(Look.button("New game", 30, _create), "sunrise")); var l := Icons.on(Look.button("Load game", 30, func() -> void: _saves(false, "title")), "load"); l.disabled = last == ""; v.add_child(l)
-	v.add_child(Icons.on(Look.button("Settings", 30, func() -> void: _settings("title")), "gear")); v.add_child(Icons.on(Look.button("Help", 30, func() -> void: _guide("title")), "guide")); v.add_child(Icons.on(Look.button("Quit", 30, func() -> void: _through(get_tree().quit)), "leave")); _focus(v)
+	var last := Save.newest(); var y := 384.0; var first: Button = null
+	if last != "": first = _go_on_card(last); first.position = Vector2(48, y); r.add_child(first); y += 172.0
+	else: y += 40.0
+	var v := _column(r, Vector2(48, y), 0)
+	for q in [["New game", "sunrise", _create], ["Load game", "load", func() -> void: _saves(false, "title")], ["Settings", "gear", func() -> void: _settings("title")], ["Help", "guide", func() -> void: _guide("title")], ["Quit", "leave", func() -> void: _through(get_tree().quit)]]:
+		var b := Icons.on(Look.button(q[0], 25, q[2]), q[1], 24); b.custom_minimum_size = Vector2(444, 52); b.disabled = q[0] == "Load game" and last == ""; _line(b); v.add_child(b)
+	var low := HBoxContainer.new(); low.position = Vector2(60, _view().y - 46.0); low.custom_minimum_size.x = 420.0; r.add_child(low); low.add_child(Look.label("GoMobi Studio", "ital", 17, Look.FADED)); var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; low.add_child(gap); low.add_child(Look.label("Version %s" % ProjectSettings.get_setting("application/config/version"), "ital", 17, Look.FADED))
+	if first: first.grab_focus()
+	else: _focus(v)
+## A line of the contents page: a thin rule under it, and a wash of ochre when it is chosen.
+func _line(b: Button) -> void:
+	for s in ["normal", "disabled", "hover", "focus", "pressed"]:
+		var e := StyleBoxFlat.new(); e.bg_color = Color(Look.OCHRE, 0.0 if s in ["normal", "disabled"] else 0.24 if s != "pressed" else 0.42); e.border_color = Color(Look.INK, 0.20); e.border_width_bottom = 1; e.content_margin_left = 14; e.content_margin_right = 14; e.content_margin_top = 6; e.content_margin_bottom = 6
+		if s == "focus": e.bg_color = Color(Look.OCHRE, 0.0)
+		b.add_theme_stylebox_override(s, e)
+	b.focus_entered.connect(func() -> void: (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(Look.OCHRE, 0.20)); b.focus_exited.connect(func() -> void: (b.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = Color(Look.OCHRE, 0.0))
+## The life he was last living: its picture taped into the notebook, and who he is now.
+func _go_on_card(s: String) -> Button:
+	var d := Save.peek(s); var F: Dictionary = d.life; var b := Look.button("", 20, func() -> void: _load(s)); b.size = Vector2(444, 152); b.custom_minimum_size = b.size
+	for q in ["normal", "hover", "focus", "pressed"]:
+		var e := Look.paper(Color("f6eed9") if q != "pressed" else Color("ecdfbf"), 0); e.border_color = Color(Look.INK, 0.30) if q == "normal" else Look.EARTH; e.set_border_width_all(1 if q == "normal" else 2); b.add_theme_stylebox_override(q, e)
+	var fr := Panel.new(); fr.add_theme_stylebox_override("panel", Look.paper(Color("fffaf0"), 0)); fr.size = Vector2(190, 118); fr.position = Vector2(14, 20); fr.rotation = -0.035; fr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(fr)
+	var pic := TextureRect.new(); pic.position = Vector2(7, 7); pic.size = Vector2(176, 104); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; pic.texture = Save.picture(s); pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; fr.add_child(pic)
+	if pic.texture == null: var no := Icons.rect("paw", 56, Color(Look.INK, 0.18)); no.position = Vector2(67, 31); fr.add_child(no)
+	var tape := ColorRect.new(); tape.color = Color(Look.OCHRE, 0.45); tape.size = Vector2(62, 18); tape.position = Vector2(76, 8); tape.rotation = 0.06; tape.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tape)
+	var v := _column(b, Vector2(220, 16), -1); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(Look.label("Continue", "head", 27, Look.EARTH, 1)); v.add_child(Look.label("%s, %d years old" % [F.his, int(F.age)], "bold", 20)); v.add_child(Look.label("Generation %d, %d cub%s" % [int(F.gen), F.cubs.size(), "" if F.cubs.size() == 1 else "s"], "", 18)); v.add_child(Look.label("Heshima %d" % int(d.heshima.points) if d.has("heshima") else Life.date(d.days), "", 18))
+	return b
+const SHEET := 540.0              # how wide the title's page is
 func _draw_title(c: Control) -> void:
-	var h := _view().y; var edge := PackedVector2Array([Vector2(0, 0)])
-	for i in 41: var y := h * i / 40.0; edge.append(Vector2(486.0 + 9.0 * sin(i * 1.9) + 6.0 * sin(i * 4.3 + 1.0), y))      # torn from the notebook
-	edge.append(Vector2(0, h)); var sh := PackedVector2Array(); for p in edge: sh.append(p + (Vector2(9, 0) if p.x > 0 else Vector2.ZERO))
-	c.draw_colored_polygon(sh, Color(0, 0, 0, 0.25)); c.draw_colored_polygon(edge, Look.PAPER); _contours(c, Vector2(150, h * 0.92), 330.0, 0.13)
-	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; c.draw_texture_rect(preload("res://logo/logo.png"), Rect2(44, 22, 430, 430), false)
-	c.draw_string(Look.font("ital"), Vector2(78, 468), "One lion's life at the edge of the city", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Look.INK); c.draw_line(Vector2(78, 494), Vector2(440, 494), Look.EARTH, 3.0)
+	var h := _view().y; var edge := PackedVector2Array([Vector2(0, 0)]); var n := 90
+	for i in n + 1: edge.append(Vector2(SHEET + 7.0 * sin(i * 0.83) + 4.0 * sin(i * 2.1 + 1.0) + 2.5 * sin(i * 4.7), h * i / n))      # torn from the notebook
+	edge.append(Vector2(0, h))
+	var moved := func(by: float) -> PackedVector2Array:
+		var o := PackedVector2Array(); for p in edge: o.append(p + (Vector2(by, 0) if p.x > 0 else Vector2.ZERO))
+		return o
+	for k in 6: c.draw_colored_polygon(moved.call(7.0 + k * 4.0), Color(0, 0, 0, 0.06))
+	c.draw_colored_polygon(moved.call(4.0), Color("fbf5e6")); c.draw_colored_polygon(edge, Look.PAPER); _contours(c, Vector2(96, h * 0.96), 300.0, 0.10); _contours(c, Vector2(SHEET - 110.0, 60), 240.0, 0.07)
+	for x in [26.0, 30.0]: c.draw_line(Vector2(x, 0), Vector2(x, h), Color(Look.EARTH, 0.30), 1.0, true)
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; c.draw_texture_rect(preload("res://logo/logo.png"), Rect2(270 - 165, 8, 330, 330), false)
+	var f := Look.font("ital"); var t := "One lion's life at the edge of the city"; var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x; c.draw_string(f, Vector2(270 - w * 0.5, 358), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Look.INK)
+	for s in [-1.0, 1.0]: c.draw_line(Vector2(270 + s * (w * 0.5 + 12.0), 351), Vector2(270 + s * 222.0, 351), Color(Look.EARTH, 0.7), 1.5, true)
 
 # ---------------------------------------------------------------- the opening
 # ---------------------------------------------------------------- making your lion
@@ -171,7 +213,7 @@ func _begin() -> void:
 	_first = M.prides.first_chance() if M.life.male and M.prides else null; page = "reel"; _open("reel"); _still(true); _mouse(false); film = Film.new(); add_child(film); film.start(self, _first)
 func _start() -> void:
 	if film: film.over(); film.queue_free(); film = null
-	_still(false); _clear(); page = ""; _reveal(0.9); _mouse(false); slot = ""; M.cam.yaw = M.lion.heading + (0.12 if _first else 0.5); M.cam.pitch = -0.16; M.cam._focus = M.lion.position + Vector3.UP; M.lion.pose = 0; _auto = 0.0; M.hud._hint_t = 30.0; M.hud.announce(_first.name if _first else "Simba Kopje", Options.words("Walk up to the old male. Roar (R) or fight him (E)") if _first else "Your den. Look for water and meat."); _first = null
+	_still(false); _clear(); page = ""; _reveal(0.9); _mouse(false); slot = ""; M.cam.yaw = M.lion.heading + (0.12 if _first else 0.5); M.cam.pitch = -0.16; M.cam._focus = M.lion.position + Vector3.UP; M.lion.pose = 0; _auto = 0.0; M.hud.announce(_first.name if _first else "Simba Kopje", Options.words("An old male holds this land. Fight him for it (E)") if _first else "Your den. Look for water and meat."); _first = null
 
 # ---------------------------------------------------------------- pausing
 func _playing() -> bool: return page == "" and M.life != null
@@ -182,8 +224,8 @@ func _pause() -> void:
 		var k := Icons.on(Look.button(b[0], 30, b[1]), b[2], 26); k.custom_minimum_size.x = 340; k.disabled = b[0] == "Save" and not can_save() or b[0] == "Load" and Save.newest() == ""; v.add_child(k)
 	var low := HBoxContainer.new(); low.position = Vector2(42, 474); low.add_theme_constant_override("separation", 14); p.add_child(low)
 	var line := ColorRect.new(); line.color = Color(Look.INK, 0.18); line.position = Vector2(48, 458); line.size = Vector2(334, 1.5); p.add_child(line)
-	for b in [["Map", _chart.bind("pause"), "map", "map"], ["Journal", _journal.bind("pause"), "journal", "journal"], ["Help", _guide.bind("pause"), "guide", "help"]]:
-		var k := Icons.on(Look.button(b[0], 19, b[1]), b[2], 24); k.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; k.alignment = HORIZONTAL_ALIGNMENT_CENTER; k.custom_minimum_size.x = 104
+	for b in [["Map", _chart.bind("pause"), "map", "map"], ["Journal", _journal.bind("pause"), "journal", "journal"], ["Badges", _honours.bind("pause"), "save", "honours"], ["Help", _guide.bind("pause"), "guide", "help"]]:
+		var k := Icons.on(Look.button(b[0], 19, b[1]), b[2], 24); k.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP; k.alignment = HORIZONTAL_ALIGNMENT_CENTER; k.custom_minimum_size.x = 76
 		var q := VBoxContainer.new(); q.add_theme_constant_override("separation", -2); var l := Look.label(Options.key(b[3]), "", 15, Look.FADED); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; q.add_child(k); q.add_child(l); low.add_child(q)
 	_focus(r)
 func _resume() -> void:
@@ -241,20 +283,60 @@ func _put_back(s: String, d: Dictionary) -> void:
 # ---------------------------------------------------------------- the chart
 func _toggle(nm: String, f: Callable) -> void:
 	if page == nm: _resume()
-	elif page == "" or page in ["map", "journal", "guide", "pause"]:
+	elif page == "" or page in ["map", "journal", "guide", "honours", "pause"]:
 		if page == "": _snap(); get_tree().paused = true; _mouse(true)
 		f.call()
+## The part of the land the map shows: how much larger than whole, and around which spot.
+var _zoom := 1.0; var _mid := Vector2.ZERO; var _paint: ShaderMaterial; var _pen: Control; var _where: Label; var _drop: Button
+const CLOSEST := 8.0
+func _look_at_map(z: float, mid: Vector2) -> void:
+	_zoom = clampf(z, 1.0, CLOSEST); var room := Savanna.SIZE * 0.5 * (1.0 - 1.0 / _zoom); _mid = mid.clamp(-Vector2.ONE * room, Vector2.ONE * room)
+	_paint.set_shader_parameter("view_mid", _mid / Savanna.SIZE + Vector2(0.5, 0.5)); _paint.set_shader_parameter("view_part", 1.0 / _zoom); _pen.queue_redraw()
+func _under(q: Vector2, sz: float) -> Vector2: return (q / sz - Vector2(0.5, 0.5)) * Savanna.SIZE / _zoom + _mid
+## Closer or farther, and what lies under the pointer stays there.
+func _closer(by: float, q: Vector2, sz: float) -> void: var w := _under(q, sz); _zoom = clampf(_zoom * by, 1.0, CLOSEST); _look_at_map(_zoom, w - (q / sz - Vector2(0.5, 0.5)) * Savanna.SIZE / _zoom)
+var _held_at := Vector2.INF; var _dragged := false
+func _map_input(e: InputEvent, sz: float) -> void:
+	if e is InputEventMouseButton:
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed: _closer(1.18 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.18, e.position, sz)
+		elif e.button_index == MOUSE_BUTTON_RIGHT and e.pressed: _aim_for(Vector2.INF)
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: _held_at = e.position; _dragged = false
+			else:
+				if _held_at.is_finite() and not _dragged: _choose(e.position, sz)
+				_held_at = Vector2.INF
+	elif e is InputEventMouseMotion and _held_at.is_finite():
+		if _dragged or e.position.distance_to(_held_at) > 7.0: _dragged = true; _look_at_map(_zoom, _mid - e.relative / sz * Savanna.SIZE / _zoom)
+	elif e is InputEventMagnifyGesture: _closer(e.factor, e.position, sz)
+	elif e is InputEventPanGesture: _look_at_map(_zoom, _mid + e.delta * 14.0 / _zoom)
+## A click sets the goal there, or on the place it nearly hit. A click on the goal itself takes it away.
+func _choose(q: Vector2, sz: float) -> void:
+	if M.hud.goal.is_finite() and _at(M.hud.goal, sz).distance_to(q) < 15.0: _aim_for(Vector2.INF); return
+	var best := _under(q, sz); var nm := ""; var bd := 26.0; var spots := [["your den", Savanna.DEN]]; for p in Savanna.PLACES: spots.append([p[0] if M.hud.known.has(p[0]) else "an unknown place", p[1]])
+	for p in spots: var d := _at(p[1], sz).distance_to(q); if d < bd: bd = d; best = p[1]; nm = p[0]
+	if Savanna.inside(best, 4.0): _aim_for(best, nm)
+func _aim_for(p: Vector2, nm := "") -> void: M.hud.goal = p; M.hud.goal_name = nm; _tell_goal(); _pen.queue_redraw()
+func _tell_goal() -> void:
+	var g: Vector2 = M.hud.goal; _drop.disabled = not g.is_finite()
+	if not g.is_finite(): _where.text = "Click on the map to set a goal."; return
+	var nm: String = M.hud.goal_name; _where.text = "%s, %d metres away" % ["Goal" if nm == "" else nm.left(1).to_upper() + nm.substr(1), roundi(Vector2(M.lion.position.x, M.lion.position.z).distance_to(g))]
 func _chart(back := "") -> void:
 	var r := _open("map", 0.6); _from = back; var sz := minf(_view().y - 70.0, 860.0); var board := Panel.new(); board.add_theme_stylebox_override("panel", Look.paper(Color("8a6a43"), 0)); board.size = Vector2(sz + 24, sz + 24); board.position = Vector2(_view().x * 0.5 - sz * 0.5 - 150, (_view().y - sz) * 0.5 - 12); r.add_child(board)
-	var c := ColorRect.new(); c.size = Vector2(sz, sz); c.position = Vector2(12, 12); var m := ShaderMaterial.new(); m.shader = load("res://ui/chart.gdshader"); c.material = m; board.add_child(c)
-	m.set_shader_parameter("land", M.world.map_height); m.set_shader_parameter("paint", M.world.map_paint); m.set_shader_parameter("pools", PackedVector4Array(Savanna.pools)); m.set_shader_parameter("walked", ImageTexture.create_from_image(Image.create_from_data(M.CELLS, M.CELLS, false, Image.FORMAT_L8, M.walked)))
-	var d := Control.new(); d.size = c.size; d.position = c.position; d.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.add_child(d); d.draw.connect(_draw_chart.bind(d, sz))
+	var c := ColorRect.new(); c.size = Vector2(sz, sz); c.position = Vector2(12, 12); var m := ShaderMaterial.new(); m.shader = load("res://ui/chart.gdshader"); c.material = m; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; board.add_child(c)
+	m.set_shader_parameter("land", M.world.map_height); m.set_shader_parameter("paint", M.world.map_paint); m.set_shader_parameter("pools", Savanna.pools_now()); m.set_shader_parameter("walked", ImageTexture.create_from_image(Image.create_from_data(M.CELLS, M.CELLS, false, Image.FORMAT_L8, M.walked)))
+	var d := Control.new(); d.size = c.size; d.position = c.position; d.clip_contents = true; board.add_child(d); d.draw.connect(_draw_chart.bind(d, sz)); d.gui_input.connect(_map_input.bind(sz)); _paint = m; _pen = d; _held_at = Vector2.INF
+	var me := Vector2(M.lion.position.x, M.lion.position.z); _look_at_map(_zoom, me)
+	var g := Panel.new(); g.add_theme_stylebox_override("panel", Look.paper()); g.size = Vector2(270, 218); g.position = board.position + Vector2(sz + 44, 574); r.add_child(g); var gv := _column(g, Vector2(24, 16), 8)
+	_where = Look.label("", "", 20); _where.custom_minimum_size = Vector2(222, 58); _where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gv.add_child(_where); _drop = Look.button("Clear goal", 20, func() -> void: _aim_for(Vector2.INF)); gv.add_child(_drop); _tell_goal()
+	var row0 := HBoxContainer.new(); row0.add_theme_constant_override("separation", 8); gv.add_child(row0); var half := Vector2(sz, sz) * 0.5
+	for q in [["−", func() -> void: _closer(1.0 / 1.5, half, sz)], ["+", func() -> void: _closer(1.5, half, sz)], ["Find me", func() -> void: _look_at_map(maxf(_zoom, 3.0), me)]]: var kb := Look.button(q[0], 22, q[1]); kb.custom_minimum_size.x = 46; row0.add_child(kb)
+	gv.add_child(Look.label("Wheel to zoom, drag to move", "ital", 17, Look.EARTH))
 	var p := Panel.new(); p.add_theme_stylebox_override("panel", Look.paper()); p.size = Vector2(270, 512); p.position = board.position + Vector2(sz + 44, 40); r.add_child(p); var v := _column(p, Vector2(24, 20), 6); v.add_child(Look.label("Map", "head", 32, Look.INK, 2)); v.add_child(Look.label("%d of %d places found" % [M.hud.known.size(), Savanna.PLACES.size()], "ital", 20, Look.EARTH)); if M.prides.is_inside_tree(): v.add_child(Look.label("%d of %d lands held" % [M.realm.held(), M.realm.total()], "ital", 20, Look.EARTH))
 	for k in [["You", Look.EARTH, "go"]] + ([[M.life.her_name, Color("7a3b1c"), "paw"]] if M.life.here(1) else []) + ([[M.life.sis_name, Color("b3693a"), "paw"]] if M.life.here(2) else []) + [["Den", Look.EARTH, "den"], ["Meat", Look.BLOOD, "food"], ["Water", Look.RIVER, "water"], ["Cubs", Look.OCHRE, "cub"], ["Other prides", Color("6b3f93"), "rival"], ["Fresh scent", Look.LEAF, "leaf"], ["Old scent", Color("a39274"), "leaf"]]:
 		var row := HBoxContainer.new(); var dot := Icons.rect(k[2], 20, k[1]); if k[2] == "go": dot.pivot_offset = Vector2(10, 10); dot.set_deferred("rotation", -PI / 2)
 		row.add_theme_constant_override("separation", 10); row.add_child(dot); row.add_child(Look.label(k[0], "", 20)); v.add_child(row)
 	v.add_child(_out(back)); _focus(p)
-func _at(p: Vector2, sz: float) -> Vector2: return (p / Savanna.SIZE + Vector2(0.5, 0.5)) * sz
+func _at(p: Vector2, sz: float) -> Vector2: return ((p - _mid) / Savanna.SIZE * _zoom + Vector2(0.5, 0.5)) * sz
 func _seen(p: Vector2) -> bool: var c := Vector2i((p / Savanna.SIZE + Vector2(0.5, 0.5)) * M.CELLS); return M.walked[clampi(c.y, 0, M.CELLS - 1) * M.CELLS + clampi(c.x, 0, M.CELLS - 1)] > 110
 ## A small drawing on a paper edge, so that it stands out from the land.
 func _mark(d: Control, nm: String, at: Vector2, px: float, col: Color) -> void:
@@ -279,7 +361,7 @@ func _draw_chart(d: Control, sz: float) -> void:
 	var f := Look.font("ital"); var ink := Look.INK
 	for i in range(0, M.world.obstacles.size(), 2):                      # trees and stones, as a naturalist would dot them in
 		var o: Vector3 = M.world.obstacles[i]; var p := Vector2(o.x, o.y); if not _seen(p): continue
-		var q := _at(p, sz)
+		var q := _at(p, sz); if q.x < -8.0 or q.y < -8.0 or q.x > sz + 8.0 or q.y > sz + 8.0: continue
 		if o.z < 0.6: d.draw_line(q, q - Vector2(0, 4), Color(ink, 0.6), 1.0); d.draw_arc(q - Vector2(0, 3.5), 3.0, PI, TAU, 6, Color(ink, 0.6), 1.3)
 		elif o.z > 1.6: d.draw_arc(q, 1.4 + o.z * 0.45, PI * 0.95, TAU * 1.02, 6, Color(ink, 0.75), 1.4)
 	_ways(d, sz)
@@ -290,9 +372,10 @@ func _draw_chart(d: Control, sz: float) -> void:
 		var lands := [[Prides.HOME, Prides.REACH, Look.EARTH, "Taken" if M.prides.taken else "Your land"]]
 		for q: Pride in M.prides.list: if not q.nomads and q.met: lands.append([q.centre, q.radius, (Look.EARTH if q.scent >= 0.35 else Look.BLOOD) if q.yours else Color("6b3f93"), q.name + ("" if not q.yours else ", scent is old" if q.scent < 0.35 else ", kept by " + q.kin if q.kin != "" else ", yours")])
 		for q in lands:
-			var c := _at(q[0], sz); var r: float = q[1] / Savanna.SIZE * sz
+			var c := _at(q[0], sz); var r: float = q[1] / Savanna.SIZE * sz * _zoom
 			for i in 40: var a0 := TAU * i / 40.0; var a1 := a0 + TAU / 66.0; var w0 := r * (1.0 + 0.05 * sin(a0 * 3.0 + q[1])); var w1 := r * (1.0 + 0.05 * sin(a1 * 3.0 + q[1])); d.draw_line(c + Vector2.from_angle(a0) * w0, c + Vector2.from_angle(a1) * w1, Color(q[2], 0.85), 2.6, true)
 			said.append([q[3], c, r * 0.62, 17, q[2]])
+	said = said.filter(func(q: Array) -> bool: return Rect2(0, 0, sz, sz).grow(20.0).has_point(q[1]))
 	for q in said:
 		var w := f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[3]).x; var best := Rect2(); var least := INF
 		for k: Vector2 in [Vector2(0, -1), Vector2(0, 1), Vector2(0, -1.7), Vector2(0, 1.7), Vector2(0.55, -1.2), Vector2(-0.55, -1.2), Vector2(0.55, 1.2), Vector2(-0.55, 1.2), Vector2(0, -2.6), Vector2(0, 2.6), Vector2(0.7, 0), Vector2(-0.7, 0)]:
@@ -311,10 +394,14 @@ func _draw_chart(d: Control, sz: float) -> void:
 	if M.sister and not M.sister.gone: _mark(d, "paw", _at(Vector2(M.sister.me.position.x, M.sister.me.position.z), sz), 18.0, Color("b3693a"))
 	for c in M.life.cubs: _mark(d, "cub", _at(Vector2(c.me.position.x, c.me.position.z), sz), 14.0, Look.OCHRE)
 	if M.mate and not M.mate.gone: _mark(d, "paw", _at(Vector2(M.mate.me.position.x, M.mate.me.position.z), sz), 18.0, Color("7a3b1c"))
-	var L: Lion = M.lion; var g := _at(Vector2(L.position.x, L.position.z), sz); var n := Vector2(-sin(L.heading), -cos(L.heading)); var s := Vector2(-n.y, n.x); var tri := PackedVector2Array([g + n * 15, g - n * 9 + s * 9, g - n * 4, g - n * 9 - s * 9]); d.draw_colored_polygon(tri, Look.EARTH); tri.append(tri[0]); d.draw_polyline(tri, Look.PAPER, 1.5, true)
+	var L: Lion = M.lion; var g := _at(Vector2(L.position.x, L.position.z), sz)
+	if M.hud.goal.is_finite():
+		var e := _at(M.hud.goal, sz); var way := e - g; for i in int(way.length() / 14.0): d.draw_line(g + way.normalized() * (i * 14.0 + 3.0), g + way.normalized() * (i * 14.0 + 10.0), Color(Look.BLOOD, 0.8), 2.4, true)
+		d.draw_circle(e, 4.0, Look.PAPER); d.draw_circle(e, 2.8, Look.BLOOD); _mark(d, "flag", e + Vector2(8, -13), 28.0, Look.BLOOD)
+	var n := Vector2(-sin(L.heading), -cos(L.heading)); var s := Vector2(-n.y, n.x); var tri := PackedVector2Array([g + n * 15, g - n * 9 + s * 9, g - n * 4, g - n * 9 - s * 9]); d.draw_colored_polygon(tri, Look.EARTH); tri.append(tri[0]); d.draw_polyline(tri, Look.PAPER, 1.5, true)
 	var o := Vector2(sz - 62, 66); d.draw_arc(o, 26, 0, TAU, 40, ink, 1.4, true); d.draw_colored_polygon(PackedVector2Array([o + Vector2(0, -34), o + Vector2(7, 0), o + Vector2(-7, 0)]), Look.EARTH); d.draw_polyline(PackedVector2Array([o + Vector2(-7, 0), o + Vector2(0, 34), o + Vector2(7, 0)]), ink, 1.4, true); d.draw_string(Look.font("head"), o + Vector2(-7, -38), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, ink)
-	var k := Vector2(34, sz - 34); var len := 500.0 / Savanna.SIZE * sz; d.draw_line(k, k + Vector2(len, 0), ink, 2.0); for i in 3: d.draw_line(k + Vector2(len * i * 0.5, -5), k + Vector2(len * i * 0.5, 5), ink, 2.0)
-	d.draw_string(f, k + Vector2(0, -10), "500 metres", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
+	var k := Vector2(34, sz - 34); var far := 500.0 if _zoom < 2.2 else 200.0 if _zoom < 5.0 else 100.0; var len := far / Savanna.SIZE * sz * _zoom; d.draw_line(k, k + Vector2(len, 0), ink, 2.0); for i in 3: d.draw_line(k + Vector2(len * i * 0.5, -5), k + Vector2(len * i * 0.5, 5), ink, 2.0)
+	d.draw_string(f, k + Vector2(0, -10), "%d metres" % int(far), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
 
 # ---------------------------------------------------------------- journal and guide
 func _journal(back := "") -> void:
@@ -347,14 +434,29 @@ func _caps(t: String) -> String:
 	for r in Options.KEYS: if OS.get_keycode_string(r[2][0]) == t: return Options.key(r[0])
 	return t
 func _guide(back: String) -> void:
-	_open("guide", 0.5); _from = back; var p := _sheet(1220, 700, "Help"); var x := 48.0
+	_open("guide", 0.5); _from = back; var p := _sheet(1220, 740, "Help"); var x := 48.0
 	for g in GUIDE:
 		var v := _column(p, Vector2(x, 122), 9); v.add_child(Look.label(g[0], "head", 27, Look.EARTH)); x += 386.0
 		for l in g[1]: var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); var k := Look.label(_caps(l[0]), "bold", 20); k.custom_minimum_size.x = 142; row.add_child(k); row.add_child(Look.label(l[1], "", 20)); v.add_child(row)
-	var t := Look.label(Options.words("The paw print is your body: the pad is health, the toes are food, water, breath, and how well hidden you are.\nThe paws over your family fill the same way, with health in the last toe. The pad goes green, amber, red.\nHeavy prey costs more breath to hold and to drag. Meat laid in the den keeps. Your young carry on after you.\nDrive the males off a land and it is yours. Mark it (L) and roar there now and then, or strangers settle. A lone male may join you (B).\nOn another pride's land, violet marks show each of its lions. A face with a mane is a male.\nElephants and rhinos warn you once, then charge. Giraffes kick. Leopards and cheetahs give up their kill to a lion."), "ital", 20); t.position = Vector2(48, 466); p.add_child(t)
-	var key := HBoxContainer.new(); key.position = Vector2(48, 424); key.add_theme_constant_override("separation", 7); p.add_child(key)
+	var t := Look.label(Options.words("The paw print is your body: the pad is health, the toes are food, water, breath, and how well hidden you are.\nThe paws over your family fill the same way, with health in the last toe. The pad goes green, amber, red.\nHeavy prey costs more breath to hold and to drag. Meat laid in the den keeps. Your young carry on after you.\nDrive the males off a land and it is yours. Mark it (L) and roar there now and then, or strangers settle. A lone male may join you (B).\nOn another pride's land, violet marks show each of its lions. A face with a mane is a male.\nElephants and rhinos warn you once, then charge. Giraffes kick. Leopards and cheetahs give up their kill to a lion."), "ital", 20); t.position = Vector2(48, 510); p.add_child(t)
+	var key := HBoxContainer.new(); key.position = Vector2(48, 470); key.add_theme_constant_override("separation", 7); p.add_child(key)
 	for q in [["food", Look.BLOOD], ["water", Look.RIVER], ["breath", Look.OCHRE], ["hidden", Look.LEAF]]: key.add_child(Icons.rect(q[0], 22, q[1])); key.add_child(Look.label(q[0] + "  ", "", 19))
-	var k := _out(back); k.position = Vector2(42, 632); p.add_child(k); _focus(p)
+	var k := _out(back); k.position = Vector2(42, 674); p.add_child(k); _focus(p)
+
+# ---------------------------------------------------------------- Heshima and badges
+func _honours(back := "") -> void:
+	_open("honours", 0.5); _from = back; var H: Heshima = M.heshima; var p := _sheet(1330, 780, "Heshima"); var v := _column(p, Vector2(48, 116), 2); var r := H.rank()
+	v.add_child(Look.label(str(H.points), "head", 58, Look.EARTH)); v.add_child(Look.label("Respect to spend. %d earned in all" % H.total, "", 18)); v.add_child(_gap(8)); v.add_child(Look.label(Heshima.RANKS[r][1], "head", 25))
+	v.add_child(Look.label("The highest name there is" if r == Heshima.RANKS.size() - 1 else "%s at %d" % [Heshima.RANKS[r + 1][1], Heshima.RANKS[r + 1][0]], "ital", 18, Look.FADED)); v.add_child(_gap(10))
+	v.add_child(Look.label("How to earn it", "head", 22)); for t in ["Kills, more for bigger animals", "Half for kills you help with", "Places you find", "Fights with rivals, and their land", "Cubs born and raised", "Badges"]: v.add_child(Look.label(t, "", 18))
+	v.add_child(_gap(6)); v.add_child(Look.label("%s skips six months for %d" % [Options.key("later"), Heshima.SKIP], "ital", 18, Look.EARTH)); v.add_child(_gap(10)); v.add_child(Look.label("Lately", "head", 22)); if H.last.is_empty(): v.add_child(Look.label("Nothing yet", "ital", 18, Look.FADED))
+	for q in H.last.slice(0, 5): var row := HBoxContainer.new(); var a := Look.label("%+d" % q[1], "bold", 18, Look.EARTH if q[1] > 0 else Look.BLOOD); a.custom_minimum_size.x = 46; row.add_child(a); row.add_child(Look.label(q[0], "", 18)); v.add_child(row)
+	var t := Look.label("%d of %d badges" % [H.badges.size(), Heshima.BADGES.size()], "ital", 21, Look.EARTH); t.position = Vector2(1130, 56); p.add_child(t)
+	for i in Heshima.BADGES.size():
+		var b: Array = Heshima.BADGES[i]; var got := H.has(b[0]); var at := Vector2(372 + (i % 4) * 234, 118 + (i / 4) * 97); var m := Hud.medal(b[3], 60.0, got); m.position = at; p.add_child(m)
+		var c := _column(p, at + Vector2(70, 0), -2); c.add_child(Look.label(b[1], "bold", 18, Look.INK if got else Look.FADED)); var h := Look.label(b[2], "", 16, Look.EARTH if got else Look.FADED); h.custom_minimum_size.x = 156; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(h)
+	var k := _out(back); k.position = Vector2(42, 714); p.add_child(k); _focus(p)
+static func _gap(y: float) -> Control: var c := Control.new(); c.custom_minimum_size.y = y; return c
 
 # ---------------------------------------------------------------- turning points
 func chapter(head: String, text: String) -> void:
@@ -392,7 +494,11 @@ func later() -> void:
 	if no != "":
 		if page == "skip": _resume()
 		M.hud.say(no); return
+	if not M.heshima.can_skip():
+		if page == "skip": _hold = maxf(_hold, 1.5); return
+		M.hud.say("Skipping six months costs %d Heshima. You have %d" % [Heshima.SKIP, M.heshima.points]); return
 	if page != "skip": _snap(); _autosave(); _far = 0
+	M.heshima.spend(Heshima.SKIP, "six months skipped")
 	_leapt = true; _far += 6; M.life.leap(6)
 	if M.life.over: _still(false); M.hud.visible = false; return      # the last page of a life has opened
 	_look_at_family(2.6)
@@ -402,10 +508,10 @@ func _skipped(_months: int, changes: Array[String]) -> void:
 		_slip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 96); _slip.grow_horizontal = Control.GROW_DIRECTION_BOTH; _lines = VBoxContainer.new(); _lines.add_theme_constant_override("separation", 6); _lines.custom_minimum_size.x = 460.0; _slip.add_child(_lines)
 	for c in _lines.get_children(): _lines.remove_child(c); c.queue_free()
 	var y := _far / 12; var gone := "%d months later" % _far if _far < 12 else "%d year%s%s later" % [y, "" if y == 1 else "s", " and a half" if _far % 12 else ""]
-	var all := [Look.label(gone, "head", 34, Look.EARTH), Look.label("%s, %s years old, %s" % [M.life.his_name, Life._years(M.life.age), "in the rains" if M.day.wet() > 0.5 else "in the dry season"], "ital", 23)]
+	var all := [Look.label(gone, "head", 34, Look.EARTH), Look.label("%s, %s years old, %s" % [M.life.his_name, Life._years(M.life.age), {"drought": "in a drought", "dry season": "in the dry season"}.get(M.weather.called(M.day.days), "in " + M.weather.called(M.day.days))], "ital", 23)]
 	for t in changes.slice(0, 6): all.append(Look.label(t.trim_suffix("."), "", 23))
 	for l: Label in all: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 460.0; l.size.x = 460.0; _lines.add_child(l)
-	_lines.add_child(Look.label(Options.words("N  skip on"), "ital", 18, Color(Look.INK, 0.6))); (_lines.get_child(-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lines.add_child(Look.label("%s  skip on for %d Heshima, you have %d" % [Options.key("later"), Heshima.SKIP, M.heshima.points] if M.heshima.can_skip() else "%d Heshima left. Earn more to skip again" % M.heshima.points, "ital", 18, Color(Look.INK, 0.6))); (_lines.get_child(-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fit.call_deferred(); _hold = 1.4 + 0.7 * mini(changes.size(), 6); _flash()
 func _look_at_family(turn: float) -> void: M.cam.yaw = M.lion.heading + turn; M.cam.pitch = -0.12; M.cam._focus = M.lion.position + Vector3.UP; M.cam.reset_physics_interpolation()
 func _fit() -> void:
@@ -466,6 +572,7 @@ func _input(e: InputEvent) -> void:
 	elif M.cam.locked and not M.testing: pass
 	elif e.is_action_pressed("map"): _toggle("map", _chart)
 	elif e.is_action_pressed("journal"): _toggle("journal", _journal)
+	elif e.is_action_pressed("honours"): _toggle("honours", _honours)
 	elif e.is_action_pressed("help"): _toggle("guide", _guide.bind(""))
 	elif e.is_action_pressed("quicksave") and page == "": quick()
 	elif page == "" and e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE: _mouse(false)

@@ -167,7 +167,7 @@ func f_p2() -> void:
 
 # ---------------------------------------------------------------- pages for the shop: 1920 x 1080
 func screen(n: String) -> void:            # just what the player sees, with everything drawn on top but passing messages
-	var H: Hud = M.hud; Options.v.prompts = false; H.fresh(); H._hint_t = 0.0
+	var H: Hud = M.hud; Options.v.prompts = false; H.fresh()
 	for i in 3: await process_frame
 	paused = true
 	for c in [H._note_box, H._place, H._place_note, H._hint]: c.visible = false

@@ -21,7 +21,7 @@ func _face(d: Vector2) -> float: return atan2(-d.x, -d.y)
 var _rest := Vector2.INF
 var pool := 0                       # which water it lives in
 func home() -> Vector2: return Vector2(Savanna.pools[pool].x, Savanna.pools[pool].y)
-func level() -> float: return Savanna.pools[pool].z
+func level() -> float: return Savanna.pools[pool].z - Savanna.sunk[pool]
 func wide() -> float: return Savanna.pools[pool].w
 ## The nearest dry bank, looking a little to both sides of its own stretch of shore.
 func _bank() -> Vector2:

@@ -24,6 +24,7 @@ var _t := 0.0
 var _rescue := 0.0
 var _kick := 0.0
 signal event(text: String)
+signal felled(m: Prey, lead: bool)      # an animal is dead: lead means that he had it by the throat
 
 func herds() -> Array: return get_tree().get_nodes_in_group("herds")
 func _closest(dead: bool, reach: float) -> Prey:
@@ -108,7 +109,7 @@ func step(dt: float, attack: bool, holding: bool, take := false) -> bool:
 			if _lead: _stand_at(prey.rig.point("neck2"), 1.12, dt)
 			else: _stand_at(prey.rig.point("pelvis"), 1.12 + prey.girth() * 0.85, dt)
 			lion.rig.stalk = move_toward(lion.rig.stalk, 0.6, dt * 2.0)
-			if _t > 3.2: state = NONE; if _lead: kills[prey.kind] = kills.get(prey.kind, 0) + 1; event.emit("%s down" % (prey.kind.capitalize() if prey.kind != "cattle" else "Cow"))
+			if _t > 3.2: state = NONE; felled.emit(prey, _lead); if _lead: kills[prey.kind] = kills.get(prey.kind, 0) + 1; event.emit("%s down" % (prey.kind.capitalize() if prey.kind != "cattle" else "Cow"))
 			if state == NONE: prey = null
 		EAT:
 			_stand_at(prey.nearest(lion.global_position), 1.12 * lion.size + prey.girth() * 0.85, dt); lion.rig.lie = move_toward(lion.rig.lie, 0.0, dt); lion.rig.stalk = move_toward(lion.rig.stalk, 0.75, dt * 2.0); prompt = "Eating"

@@ -67,7 +67,8 @@ func _physics_process(dt: float) -> void:
 ## Legs that push through the water leave rings behind; the fur is dark as far up as the water came, drips, and dries again.
 func _lion(l: Lion, dt: float) -> void:
 	var w: Dictionary = _wet.get(l, {}); var d := minf(depth(l.position), 0.8) if l.visible and _away(l.position) < 55.0 else 0.0
-	if w.is_empty(): if d < 0.02 and l.hunt.state != Hunt.DRINK: return
+	var pour := Weather.rain if Weather.rain > 0.12 and l.visible and _away(l.position) < 55.0 and not Savanna.in_den(l.position.x, l.position.z) else 0.0      # rain wets all of him, slowly
+	if w.is_empty(): if d < 0.02 and l.hunt.state != Hunt.DRINK and pour == 0.0: return
 	if w.is_empty(): w = {h = 0.0, a = 0.0, t = 0.0, leg = 0, sent = -1.0, out = 9.0, shook = false, fling = 0.0, part = 0}; _wet[l] = w
 	w.t -= dt; var top := l.position.y + d
 	if d > 0.02:
@@ -75,9 +76,12 @@ func _lion(l: Lion, dt: float) -> void:
 		if l.speed > 0.3 and w.t <= 0.0:
 			w.leg = (int(w.leg) + 1) % 4; w.t = lerpf(0.30, 0.13, clampf(l.speed / 5.0, 0.0, 1.0)); var f: Vector3 = l.rig.foot(w.leg); ring(Vector3(f.x, top, f.z), (0.16 + 0.05 * minf(l.speed, 7.0)) * l.size)
 			if l.speed > 1.9: drops(Vector3(f.x, top, f.z), minf(0.55 + 0.16 * (l.speed - 1.9), 1.35) * l.size, l.velocity * 1.3)
+	elif pour > 0.0:
+		w.a = move_toward(w.a, 0.92, dt * pour / 14.0); w.h = 1.35 if w.a < 0.3 else move_toward(w.h, 1.35, dt * 0.08); w.out = 0.0; w.shook = false
+		if w.t <= 0.0 and w.a > 0.5: w.t = randf_range(0.25, 0.6); var f: Vector3 = l.rig.foot(randi() % 4); _drip(f + Vector3.UP * randf_range(0.25, 0.5) * l.size)
 	else:
 		w.a = move_toward(w.a, 0.0, dt / 75.0); w.out += dt
-		if w.out < 6.0 and w.t <= 0.0 and w.a > 0.2: w.t = 0.12 + w.out * 0.08; var f: Vector3 = l.rig.foot(randi() % 4); _drip(f + Vector3.UP * w.h * l.size * randf_range(0.3, 0.9))
+		if w.out < 6.0 and w.t <= 0.0 and w.a > 0.2: w.t = 0.12 + w.out * 0.08; var f: Vector3 = l.rig.foot(randi() % 4); _drip(f + Vector3.UP * minf(w.h, 0.6) * l.size * randf_range(0.3, 0.9))
 	if d < 0.02 and w.a > 0.55 and w.h > 0.2 and w.out > 0.8 and not w.shook and not l.rig.shaking() and l.speed < 2.4 * l.pace and l.hunt.state == Hunt.NONE and l.is_on_floor() and maxf(l.rig.lie, l.rig.sit) < 0.05 and not l.rig.is_roaring() and l._stagger <= 0.0:
 		w.shook = true; l.rig.shake(); _play(_flap, l.position + Vector3.UP * 0.7, lerpf(-15.0, -4.0, clampf((l.size - 0.3) / 0.6, 0.0, 1.0)), lerpf(1.3, 1.0, clampf(l.size, 0.3, 1.0))); count.shakes += 1
 	if d > 0.05: w.shook = false
@@ -91,7 +95,7 @@ func _lion(l: Lion, dt: float) -> void:
 		if _away(j) < 25.0: _play(_lap, j, -9.0, lerpf(1.35, 1.0, clampf(l.size, 0.3, 1.0)))
 	var send := snappedf(w.a, 0.02) + snappedf(w.h, 0.02) * 10.0
 	if send != w.sent: w.sent = send; l.rig.soaked(w.h, w.a)
-	if w.a <= 0.0 and d <= 0.02 and l.hunt.state != Hunt.DRINK: _wet.erase(l)
+	if w.a <= 0.0 and d <= 0.02 and pour == 0.0 and l.hunt.state != Hunt.DRINK: _wet.erase(l)
 func _fling(p: Vector3, way: Vector3, s: float) -> void:
 	var d := _drops[_di]; _di = (_di + 1) % _drops.size(); var pm: ParticleProcessMaterial = d.process_material; pm.direction = way; pm.spread = 32.0; pm.initial_velocity_min = 1.2 * s; pm.initial_velocity_max = 4.2 * s; d.amount_ratio = 0.5; d.global_position = p; d.restart()
 	if _away(p) < 14.0: var t := _sheets[_si]; _si = (_si + 1) % _sheets.size(); pm = t.process_material; pm.direction = way; pm.spread = 35.0; pm.initial_velocity_min = 0.8 * s; pm.initial_velocity_max = 2.4 * s; t.amount_ratio = 0.14; t.global_position = p; t.restart()

@@ -47,6 +47,7 @@ func _round_fire(d: Dictionary, r: float, k: float) -> Vector2: return home.fire
 func _daily(d: Dictionary) -> void:
 	var h := day.hour; var i: int = d.i; var out := _out(); var night := h >= 20.4 or h < 5.5; var who: String = FOLK[i]
 	if i in HERDERS and out: _herding(d); return
+	if Weather.rain > 0.28: _sleep(d); return      # everybody goes in until it stops
 	if night:
 		if i == 3: _go(d, _round_fire(d, 1.9, 0.0), home.fire, "sit", "spear")
 		elif i == 4: _go(d, home.pen_out + Vector2(2.2, 0).rotated(home._main + 1.57), home.on(home._main, 60.0), "lean" if int(h * 3.0) % 3 else "stand", "spear")
