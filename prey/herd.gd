@@ -19,6 +19,7 @@ var room := 1.0                # big animals keep further apart
 func young_at(i: int) -> bool: return count > 1 and (kind == "elephant" and i % 3 == 2 or kind == "giraffe" and i % 4 == 3 or kind == "rhino" and i == 1)
 ## Far from every lion a herd sleeps: nobody is drawn or thinks, the whole group just drifts towards its next pasture.
 var asleep := false
+var raid: Raid                  # they are after people
 var _nap := 0.0
 static var eye: Node3D          # while a film is shown, its camera keeps the animals around it awake
 func wake() -> void:
@@ -80,7 +81,7 @@ func cam_dist(p: Vector3) -> float: var c := get_viewport().get_camera_3d(); ret
 func on_screen(p: Vector3) -> bool: var c := get_viewport().get_camera_3d(); return c == null or c.global_basis.z.dot(p - c.global_position) < 0.0 and c.is_position_in_frustum(p + Vector3.UP)
 func alive() -> int: return members.reduce(func(n: int, m: Prey) -> int: return n + int(m.alive()), 0)
 ## A saved game is put back, or months go by: nothing from before still counts.
-func forget() -> void: fright = null; lazy = 1; _owed = 0.0
+func forget() -> void: fright = null; raid = null; lazy = 1; _owed = 0.0
 ## A calm herd far off takes its steps less often: every second, fourth or sixth time, each as long as it needs to be.
 var lazy := 1; var _beat := randi() % 12; var _owed := 0.0
 func _relax() -> void:
@@ -107,7 +108,7 @@ func _physics_process(dt: float) -> void:
 	if fright != null and (not is_instance_valid(fright) or fright.down() or fright.p2().distance_to(centre) > 130.0): fright = null
 	for m in members: m.settle = maxf(m.settle - dt, 0.0); m.think(dt, lions)      # the living too: otherwise a herd you once came near never rests again
 	for m in members.duplicate():                                  # carcasses fade from the world once left behind
-		if m.state == Prey.DEAD and not lions.any(func(l: Lion) -> bool: return l.hunt.prey == m) and (m.meat <= 0.0 and m.dead_for > 40.0 or m.dead_for > (2400.0 if m.stored else 240.0)) and cam_dist(m.position) > 35.0: members.erase(m); m.queue_free()
+		if m.state == Prey.DEAD and not lions.any(func(l: Lion) -> bool: return l.hunt.prey == m) and (m.meat <= 0.0 and m.dead_for > 900.0 or m.dead_for > (2400.0 if m.stored else 240.0)) and cam_dist(m.position) > 35.0: members.erase(m); m.queue_free()
 	if alive() < count:
 		_respawn += dt / (1.0 + 4.0 * Weather.lean)      # hardly any young in a drought
 		if _respawn > 75.0:

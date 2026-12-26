@@ -33,6 +33,8 @@ func _physics_process(dt: float) -> void:
 		return
 	var foes: Pride = realm.prides.hostile()
 	if foes and foes.bodies.size() and _with_them(foes, gap): return
+	var c := Clan.mobbing(boss)
+	if c and me.health > 0.3 and gap < 400.0: _go(c.centre if gap < 30.0 else _p(boss), "run"); return
 	if boss.hunt.state in [Hunt.HOLD, Hunt.FINISH, Hunt.EAT] and is_instance_valid(boss.hunt.prey) and gap < 60.0 and _at_kill(boss.hunt.prey): return
 	if me.hunt.state != Hunt.NONE and me.hunt.state != Hunt.EAT: me.hunt.let_go(); me.hunt.state = Hunt.NONE
 	_follow(v, gap, dt)

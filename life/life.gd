@@ -244,6 +244,7 @@ var leaping := false
 func no_leap() -> String:
 	if over or lion.held or together >= 0.0: return "Not now"
 	if prides and prides.is_inside_tree() and (prides.hostile() or prides.taken): return "Not while other lions are against you"
+	if Clan.mobbing(lion): return "Not while hyenas are around you"
 	if lion.hunt.state != Hunt.NONE or not lion.is_on_floor() or lion.springing: return "Finish this first"
 	if cubs.any(func(c: Cub) -> bool: return c.threat > 0.0): return "Not while a cub is in danger"
 	if lion.hunt.food < 0.10 or lion.hunt.water < 0.10 or health < 0.30: return "Too weak. Eat, drink and rest first"

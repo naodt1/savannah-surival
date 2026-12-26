@@ -453,7 +453,7 @@ func _honours(back := "") -> void:
 	for q in H.last.slice(0, 5): var row := HBoxContainer.new(); var a := Look.label("%+d" % q[1], "bold", 18, Look.EARTH if q[1] > 0 else Look.BLOOD); a.custom_minimum_size.x = 46; row.add_child(a); row.add_child(Look.label(q[0], "", 18)); v.add_child(row)
 	var t := Look.label("%d of %d badges" % [H.badges.size(), Heshima.BADGES.size()], "ital", 21, Look.EARTH); t.position = Vector2(1130, 56); p.add_child(t)
 	for i in Heshima.BADGES.size():
-		var b: Array = Heshima.BADGES[i]; var got := H.has(b[0]); var at := Vector2(372 + (i % 4) * 234, 118 + (i / 4) * 97); var m := Hud.medal(b[3], 60.0, got); m.position = at; p.add_child(m)
+		var b: Array = Heshima.BADGES[i]; var got := H.has(b[0]); var at := Vector2(372 + (i % 4) * 234, 112 + (i / 4) * 91); var m := Hud.medal(b[3], 58.0, got); m.position = at; p.add_child(m)
 		var c := _column(p, at + Vector2(70, 0), -2); c.add_child(Look.label(b[1], "bold", 18, Look.INK if got else Look.FADED)); var h := Look.label(b[2], "", 16, Look.EARTH if got else Look.FADED); h.custom_minimum_size.x = 156; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(h)
 	var k := _out(back); k.position = Vector2(42, 714); p.add_child(k); _focus(p)
 static func _gap(y: float) -> Control: var c := Control.new(); c.custom_minimum_size.y = y; return c

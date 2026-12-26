@@ -38,8 +38,9 @@ void fragment() {
 	float m = (1.0 - wet) * smoothstep(0.1, 0.6, rest.w) * mane * (1.0 - smoothstep(reach - 0.32, reach - 0.02, under.b - 0.03));
 	ALBEDO = mix(mix(signed_coat(marked(bleach(a) * tint, rest.xyz), rest.xyz), a, wet), mane_colour(under.g, 0.5) * 0.5, m);
 	ALBEDO = mix(ALBEDO, scar_colour(ALBEDO, cut.y), cut.x * (1.0 - wet) * 0.92); ALBEDO = no_glow(ALBEDO);
+	float gr = gored(rest.xyz); ALBEDO = bloodied(ALBEDO, gr * mix(1.0, 0.55, wet));
 	if (!FRONT_FACING) { ALBEDO = vec3(0.05, 0.012, 0.012); NORMAL = -NORMAL; }   // inside of the throat
 	ROUGHNESS = mix(mix(0.85, 0.5, wet), mix(0.62, 0.34, cut.y), cut.x);
 	SPECULAR = mix(0.2, 0.15, wet);
-	AO = mix(1.0, 0.45, wet); float dw = damp(rest.xyz); ALBEDO *= mix(1.0, 0.27, dw); ROUGHNESS = mix(ROUGHNESS, 0.55, dw); SPECULAR = mix(SPECULAR, 0.3, dw);
+	AO = mix(1.0, 0.45, wet); float dw = damp(rest.xyz); ALBEDO *= mix(1.0, 0.27, dw); ROUGHNESS = mix(ROUGHNESS, 0.55, dw); ROUGHNESS = mix(ROUGHNESS, 0.36, gr); SPECULAR = mix(SPECULAR, 0.3, dw);
 }

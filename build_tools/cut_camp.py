@@ -1,6 +1,7 @@
 """Cuts the campers' takes (ElevenLabs, one take per voice with long pauses) into single lines -> audio/people/lines, and the camp's sounds -> audio/people. Needs ffmpeg.
 python3 build_tools/cut_camp.py <folder with <voice>.mp3 and the sounds>
-python3 build_tools/cut_camp.py <folder with <voice>.mp3> 2      the second takes: fainting, running into the grass, coming back"""
+python3 build_tools/cut_camp.py <folder with <voice>.mp3> 2      the second takes: fainting, running into the grass, coming back
+... 3      the third takes: hyenas, a leopard, spears, and thanks"""
 import sys,os,subprocess,wave,numpy as np
 H=os.path.dirname(os.path.abspath(__file__)); A=f'{H}/../audio/people'; R=44100; D=sys.argv[1]
 # name: loudness wanted (whispers stay softer than screams), text only to check the length against
@@ -22,8 +23,19 @@ T2={
 'h':[('ch_knees',-20,'Oh dear. My knees, have resigned.'),('ch_howlong',-20,'How long was I gone? Did anyone touch my gin?'),('ch_gristle',-22,'I am mostly gristle. I give you my word.'),('ch_tree',-22,'If I stand perfectly still, I am a tree.'),('ch_leaving',-15,'The tree is leaving! The tree is leaving!'),('ch_england',-15.5,'I shall walk home! To England!'),('ch_scream',-20.5,'Nobody saw me scream, I trust.'),('ch_review',-19.5,'I shall be writing a very firm review.'),('ch_carried',-20,'In my day, one was carried.')],
 'g':[('cg_dead',-17,'Very good, sir! Play dead! He is playing, yes?'),('cg_trees',-22,'Sir. Lions can see trees.'),('cg_welcome',-19.5,'Welcome back to Acacia Camp. Yes. The same one.'),('cg_drive',-18,'Game drive! Hats, water, and nobody brings a sandwich, Steve.'),('cg_belts',-16,'Seat belts, please! Even now!'),('cg_count',-20,'Four, five... I am sure we had six this morning.'),('cg_thisway',-15.5,'The car is this way! This way!'),('cg_accountant',-21,'I should have been an accountant.')],
 'w':[('cw_asleep',-20,'Huyu amelala?'),('cw_swala',-18.5,'Wageni wanakimbia haraka kuliko swala!'),('cw_all',-16,'Simba! Umewafukuza wageni wangu wote!'),('cw_karibu',-19.5,'Karibuni tena.')]}
+# the third takes: hyenas and a leopard at the camp, spears, and a lion who helps
+T3={
+'l':[('cl_shoo',-14.5,'Get away from me! Shoo! Shoo!'),('cl_aswell',-18,"Oh, good. Now there's a lion as well."),('cl_saved',-19.5,'Did that lion, just save us?')],
+'k':[('ck_fell',-14.5,'I fell over! I fell over! Help!'),('ck_tv',-16,"They're much bigger than on television!"),('ck_team',-19.5,"Right. I'm on the lion's team now.")],
+'p':[('cp_shoe',-14.5,"Steve! It's got my shoe! It's got my shoe!"),('cp_laugh',-20.5,'Are they laughing? Why are they laughing?'),('cp_thanks',-20,"Thank you. Please don't come any closer.")],
+'j':[('cj_leg',-14.5,'Not the leg! I need that leg!'),('cj_goon',-14.5,'Go on, lion! Get them! Get them!'),('cj_deserves',-19,'That lion, deserves a sausage.')],
+'n':[('cn_content',-14.5,'Help! This is not content! This is not content!'),('cn_good',-21,'Okay. The lion is the good guy. Nobody panic.'),('cn_died',-18.5,'A lion saved our lives, and my battery died.')],
+'h':[('ch_hooligan',-15,'Unhand me, you spotted hooligan!'),('ch_nothing',-18,'The book said nothing about this.'),('ch_obliged',-19.5,'Much obliged, old boy. Much obliged.')],
+'g':[('cg_fisi',-14.5,'Hyenas! Everybody, stay together!'),('cg_chui',-18,'Leopard. Nobody run. Stay close to me.'),('cg_nobody',-21,'Nobody move. The lion is not here for us.'),('cg_twenty',-19.5,'Twenty years I do this job. I have never, ever, seen that.'),('cg_throw',-15.5,'Get back, simba! He will throw it!')],
+'w':[('cw_fisi',-14.5,'Fisi! Fisi! Amkeni nyote!'),('cw_chui',-14.5,'Chui! Chui yuko kambini!'),('cw_spear',-14.5,'Rudi nyuma! Nitatupa mkuki!'),('cw_asante',-20,'Asante, simba. Sasa nenda nyumbani.'),('cw_nani',-18.5,'Simba ametuokoa. Nani ataniamini?')],
+'a':[('ma_fisi',-14.5,"Fisi! Fisi! Lindeni ng'ombe!"),('ma_help',-16.5,'Simba ametusaidia! Mwacheni aende!'),('ma_mkuki',-14.5,'Simba! Mkuki huu ni wako!')]}
 SECOND=len(sys.argv)>2
-if SECOND: T=T2
+if SECOND: T={'2':T2,'3':T3}[sys.argv[2]]
 def load(f): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-ac','1','-ar',str(R),'-f','f32le','-'],capture_output=True,check=True).stdout,'<f4').astype(float)
 def loud(y):
     p=subprocess.run(['ffmpeg','-hide_banner','-nostats','-f','f32le','-ar',str(R),'-ac','1','-i','-','-af','apad=pad_dur=3,ebur128=peak=true','-f','null','-'],input=y.astype('<f4').tobytes(),capture_output=True).stderr.decode(); return float(p.rsplit('I:',1)[1].split('LUFS')[0])

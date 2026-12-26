@@ -86,7 +86,7 @@ func daily() -> void:
 
 func report(tag: String) -> void:
 	var near := INF; for d in vil.folk: if d.n.visible: near = minf(near, (d.at as Vector2).distance_to(vil._p(lion)))
-	print("%-14s %5.1f s  state %d  press %.1f warn %.1f  lion to fence/cattle %.0f  nearest person %.1f  spears flown %d  hits %d  in %d  fleeing %d" % [tag, clock, vil.state, vil._press, vil._warn, vil._off(vil._p(lion)), near, vil._fly.size(), hits, vil.folk.count(vil.folk[0]) * 0 + vil.folk.filter(func(d: Dictionary) -> bool: return not d.n.visible).size(), cattle.members.filter(func(m: Prey) -> bool: return m.state == Prey.FLEE).size()])
+	print("%-14s %5.1f s  state %d  press %.1f warn %.1f  lion to fence/cattle %.0f  nearest person %.1f  spears flown %d  hits %d  in %d  fleeing %d" % [tag, clock, vil.state, vil._press, vil._warn, vil._off(vil._p(lion)), near, vil.spears._fly.size(), hits, vil.folk.count(vil.folk[0]) * 0 + vil.folk.filter(func(d: Dictionary) -> bool: return not d.n.visible).size(), cattle.members.filter(func(m: Prey) -> bool: return m.state == Prey.FLEE).size()])
 var hits := 0
 func run_for(secs: float, tag: String, every := 4.0) -> void:
 	var left := secs; var n := 0.0
@@ -161,8 +161,8 @@ func stand_off() -> void:
 	for i in 2100:
 		await get_tree().physics_frame
 		if i % 20 == 0: put(vil._p(lion).move_toward(g, 0.6) if vil._p(lion).distance_to(g) > 24.0 else vil._p(lion), atan2(way.x, way.y))
-	var p := vil._p(lion); print("state ", vil.state, " warn ", vil._warn, " flown ", vil._fly.size()); look(g3(p + way * 5.0 + way.orthogonal() * 1.6, 1.7), g3(p - way * 12.0, 1.0), 50); await snap("so_a"); look(g3(p - way * 24.0 + way.orthogonal() * 5.0, 1.8), g3(p, 0.6), 45); await snap("so_b")
-	for s in vil._fly:
+	var p := vil._p(lion); print("state ", vil.state, " warn ", vil._warn, " flown ", vil.spears._fly.size()); look(g3(p + way * 5.0 + way.orthogonal() * 1.6, 1.7), g3(p - way * 12.0, 1.0), 50); await snap("so_a"); look(g3(p - way * 24.0 + way.orthogonal() * 5.0, 1.8), g3(p, 0.6), 45); await snap("so_b")
+	for s in vil.spears._fly:
 		if s.stuck: var o: Vector3 = s.n.global_position; look(o + Vector3(1.6, 0.8, 1.6), o, 45); await snap("so_spear"); break
 
 func hold() -> void:

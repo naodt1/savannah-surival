@@ -28,9 +28,11 @@ func _ready() -> void:
 	_yard = _loop("village", -7.0, 11.0, 170.0); _hum = _loop("hum", -5.0, 10.0, 150.0); _murmur = _loop("murmur", -5.0, 9.0, 170.0); _line = _voice(null, 0.0, 7.0, 110.0)
 	_side = _voice(null, 0.0, 6.5, 90.0); add_to_group("voices")
 	for i in 4: _cries.append(_voice(null, 0.0, 13.0, 260.0)); _whose.append(null)
-	if village: village.cried.connect(cry)
+	if village: village.cried.connect(cry); village.called.connect(_warrior)
 	if visitors: visitors.cried.connect(cry)
 	if camp: camp.talk.connect(_at_camp)
+## One of the young men calls out over everything else.
+func _warrior(f: String) -> void: var who := _of("a", _awake(170.0)); if who: _more.clear(); say(f, who, 2.0); _rest = randf_range(7.0, 11.0)
 ## A scream out of fright. Never more than four at once.
 func cry(who: Node3D, woman: bool, many: bool) -> void:
 	for i in _cries.size():

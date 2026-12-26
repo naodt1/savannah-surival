@@ -10,12 +10,22 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.1, Flesh, hyenas and spears (branch `park`)
+
+- **Dead animals look dead** (`prey/carcass.gd`, built by `prey/build_carcass.gd`): dull eyes, a sunken hide, blood on the ground. As you eat, the hide opens where you bite, then come flesh, ribs, a hollow belly and at last the skeleton. Hyenas, cats and the rest of the pride open it the same way, and a half eaten animal stays so in a saved game.
+- **Blood on the muzzle** after a meal. It fades slowly and washes off when you drink.
+- **Hyenas can mob a lion who is alone** (`prey/clan.gd`), above all a wounded one at night. Strike, roar, leave, or be saved by your family. A healthy lion is seldom bothered.
+- **Spears that are thrown** (`people/spears.gd`), by the watchman at the camp and the warriors at the homestead, always after a warning. A lion who leaves is let go.
+- **Hyenas and leopards raid the camp and the homestead** on some evenings (`people/raid.gd`). Nobody is killed. Drive them off and the people thank you, and leave you in peace for a while.
+- **Your seal** at the top left: name, age, Heshima, and a ring that fills until the next title. **Controls** at the top right, folded away until you press `I`.
+- **Badges with plain names** and a symbol of their own, 26 in all.
+
 ### 3.0, Weather, dark nights and Heshima (branch `park`)
 
 - **Weather with real seasons** (`world/weather.gd`): long rains, short rains, dry seasons and now and then a drought. Rain, storms with lightning, wind, wet fur, pools that shrink and fill, grass that turns green and yellow. Herds gather at the last water, the weakest die in a long drought, people go inside when it rains.
 - **Dark nights.** Only the moon and the stars give light. `V` opens the lion's night eyes. Prey sees a lion much later in the dark, a little sooner under a full moon.
 - **Eyes that shine** (`lion/eyeshine.gd`): lions, lionesses, cubs, leopards and cheetahs give the light back at night.
-- **Heshima** (`life/heshima.gd`), Swahili for respect: earned with kills, help, places, fights, land, cubs and 24 badges (`U`). Skipping to another season (`N`) costs 50.
+- **Heshima** (`life/heshima.gd`), Swahili for respect: earned with kills, help, places, fights, land, cubs and badges (`U`). Skipping to another season (`N`) costs 50.
 - **Males stand their ground.** The males of a pride no longer leave for a roar: they must be beaten, the first old male too. How strong a pride is shows only once you meet it.
 - **The keys that matter now** stand at the top left. **The map** can be zoomed and dragged, and a click sets a goal that shows on the compass and the small map.
 - **A new main menu**, and quiet sounds for every button.

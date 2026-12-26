@@ -63,8 +63,9 @@ void fragment() {
 	vec3 a = signed_coat(marked(bleach(texture(albedo_tex, UV).rgb) * tint, rest.xyz), rest.xyz); a = mix(a, a * vec3(0.55, 0.10, 0.08), smoothstep(0.02, 0.35, cut.x) * cut.y);
 	a = mix(a, mane_colour(under.g, 0.5) * 0.6, smoothstep(0.1, 0.6, rest.w) * mane * (1.0 - smoothstep(reach - 0.32, reach - 0.02, under.b - 0.03)));
 	ALBEDO = no_glow(a * mix(0.62, 1.22, h) * mix(0.86, 1.12, r.y) * mix(0.92, 1.08, clump));
+	float gr = gored(rest.xyz); ALBEDO = bloodied(ALBEDO, gr);
 	AO = mix(0.5, 1.0, h);
 	ROUGHNESS = 0.78;
-	SPECULAR = 0.25; float dw = damp(rest.xyz); ALBEDO *= mix(1.0, 0.27, dw); ROUGHNESS = mix(ROUGHNESS, 0.50, dw); SPECULAR = mix(SPECULAR, 0.38, dw);
+	SPECULAR = 0.25; float dw = damp(rest.xyz); ALBEDO *= mix(1.0, 0.27, dw); ROUGHNESS = mix(ROUGHNESS, 0.50, dw); ROUGHNESS = mix(ROUGHNESS, 0.38, gr); SPECULAR = mix(SPECULAR, 0.38, dw);
 	BACKLIGHT = no_glow(a) * 0.18 * h;
 }

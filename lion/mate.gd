@@ -247,6 +247,8 @@ func _defend() -> bool:
 			for h in herds:
 				if h.kind != "hyena" or h.asleep: continue
 				for m in h.members: if m.alive() and m.state != Prey.FLEE and m.position.distance_to(l.position) < 45.0 and (_foe == null or m.position.distance_to(l.position) < _foe.position.distance_to(l.position)): _foe = m
+	if _tick % 10 == 0 and _foe == null and _p(boss).distance_to(_p(me)) < (90.0 if _called <= 0.0 else 400.0) and mode != NURSE:      # hyenas all round him
+		var c := Clan.mobbing(boss); if c: for m in c.members: if m.alive() and m.state != Prey.FLEE and (_foe == null or m.position.distance_to(boss.position) < _foe.position.distance_to(boss.position)): _foe = m
 	if _foe == null: return false
 	if me.hunt.state != Hunt.NONE: me.hunt.let_go(); me.hunt.state = Hunt.NONE
 	var v := _foe.p2() - _p(me); me.pose = 0; _go(v, "run"); _look = _foe.position - me.position; if v.length() < 3.5 and _tick % 30 == 0: me.auto.attack = true

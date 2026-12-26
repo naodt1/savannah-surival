@@ -21,7 +21,7 @@ func _physics_process(dt: float) -> void:
 	super._physics_process(dt); hunger = minf(hunger + dt / 420.0, 1.0)
 	if asleep: _lose(); meal = null; return
 	_look -= dt
-	if _look <= 0.0: _look = 2.0; if meal == null and game == null and hunger > 0.55 and awake_now(): game = _choose()
+	if _look <= 0.0: _look = 2.0; if raid == null and meal == null and game == null and hunger > 0.55 and awake_now(): game = _choose()
 func _lose() -> void:
 	if game != null and is_instance_valid(game) and game.herd.fright != null and game.herd.fright in members: game.herd.fright = null
 	game = null
@@ -36,4 +36,6 @@ func _choose() -> Prey:
 			if d < bd and not lions.any(func(l: Lion) -> bool: return Vector2(l.position.x, l.position.z).distance_to(m.p2()) < 40.0): bd = d; best = m
 	return best
 func roar_heard(at: Vector3) -> void:
+	if raid and centre.distance_to(Vector2(at.x, at.z)) < 55.0:
+		for l in lions: if l.position.distance_to(at) < 6.0: for m in members: raid.driven(m, l)
 	if not asleep and centre.distance_to(Vector2(at.x, at.z)) < 70.0: for m in members: m.aware = maxf(m.aware, 0.9)

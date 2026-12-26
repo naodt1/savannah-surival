@@ -83,7 +83,7 @@ func people_there() -> void:
 func spears() -> void:
 	var L: Lion = M.lion; var V: Village = M.village; M.day.hour = 12.0; M.day.apply(); var g: Vector2 = V.home.gates[0].outer; var way := (g - V.centre).normalized(); var p := V.centre + way * (Homestead.R + 2.5); var most := 0
 	V.note.connect(func(t: String) -> void: print("   note: ", t)); L.auto = {x = 0.0}; L.global_position = Vector3(p.x, M.world.ground(p.x, p.y) + 0.1, p.y); L._safe = L.global_position; C.global_position = L.position + Vector3.UP * 3.0; V.forget(); var hp: float = M.life.health
-	for i in 60 * 50: await get_tree().physics_frame; most = maxi(most, V._fly.size())
+	for i in 60 * 50: await get_tree().physics_frame; most = maxi(most, V.spears._fly.size())
 	print("SPEARS after 50 s near the gate: state %d, thrown %d, health %.2f -> %.2f" % [V.state, most, hp, M.life.health]); way = way.rotated(1.2); L.auto = {x = 0.0, y = -1.0, yaw = atan2(-way.x, -way.y), sprint = true}; var had: float = M.life.health
 	for i in 60 * 25: await get_tree().physics_frame; C.global_position = L.position + Vector3.UP * 3.0
 	print("   foe ", V.foe, " me ", L, " at ", V.foe.position if V.foe else Vector3.ZERO); print("SPEARS after leaving: state %d, health %.2f -> %.2f, %d m away" % [V.state, had, M.life.health, int(Vector2(L.position.x, L.position.z).distance_to(V.centre))])

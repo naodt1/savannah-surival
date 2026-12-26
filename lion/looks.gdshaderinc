@@ -50,3 +50,8 @@ vec3 scar_colour(vec3 a, float fresh) { float l = dot(a, vec3(0.35, 0.5, 0.15));
 // Loose skin rolling round him while he shakes himself: skin.x the beat, skin.y how strongly.
 uniform vec2 skin = vec2(0.0);
 vec3 rolls(vec3 p, vec3 n) { vec3 t = normalize(vec3(-n.y, n.x, 0.0) + vec3(1e-4)); float body = smoothstep(0.42, 0.66, p.y) * smoothstep(-1.02, -0.72, p.z) * smoothstep(0.62, 0.40, p.z); return t * sin(skin.x - (p.z + 0.9) * 2.6) * skin.y * body * 0.030; }
+
+// Blood round the mouth after a meal: muzzle, lips and chin first, then the cheeks.
+uniform float gore = 0.0; uniform vec3 gore_at = vec3(0.0, 0.88, -1.12);
+float gored(vec3 p) { if (gore <= 0.01) return 0.0; float n = 0.5 + 0.25 * sin(p.x * 63.0 + p.y * 41.0) * sin(p.z * 57.0 - p.y * 23.0) + 0.25 * sin(p.x * 171.0 - p.z * 133.0) * sin(p.y * 149.0 + p.z * 71.0); float d = length((p - gore_at) * vec3(1.0, 0.92, 0.80)); return gore * smoothstep(0.055 + 0.115 * gore, 0.03 + 0.05 * gore, d + (n - 0.5) * 0.05); }
+vec3 bloodied(vec3 c, float k) { return mix(c, vec3(0.190, 0.010, 0.008) * (0.45 + 1.1 * dot(c, vec3(0.5))), clamp(k * 1.15, 0.0, 0.94)); }

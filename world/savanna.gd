@@ -287,7 +287,7 @@ func _terrain() -> void:
 	cs.shape = hs; cs.scale = Vector3(STEP, 1, STEP); sb.add_child(cs); add_child(sb)
 var map_paint: ImageTexture; var map_height: ImageTexture
 func _spread(m: Mesh, mat: Material, at: Vector3, w: float, lo: float, hi: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.position = at; mi.custom_aabb = AABB(Vector3(-w * 0.5, lo - 1.0, -w * 0.5), Vector3(w, hi - lo + 2.0, w)); add_child(mi); return mi
+	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.position = at; mi.layers = 1 | 1 << 10; mi.custom_aabb = AABB(Vector3(-w * 0.5, lo - 1.0, -w * 0.5), Vector3(w, hi - lo + 2.0, w)); add_child(mi); return mi
 ## A flat square of quads; the shader lifts it to the height of the land. One extra ring hangs down as a skirt and hides the seams.
 func _sheet(wide: int, st: int) -> ArrayMesh:
 	var q := wide / st; var v := PackedVector3Array(); var ix := PackedInt32Array(); var half := wide * STEP * 0.5; var e := q + 3

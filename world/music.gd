@@ -77,7 +77,7 @@ func danger() -> bool:
 	var low := L.rig.stalk > 0.5
 	for h: Herd in M.herds:
 		if h.centre.distance_to(Vector2(at.x, at.z)) > 90.0: continue
-		if h is Clan and h.quarry == L: return true
+		if h is Clan and h.quarry == L or h is Clan and h.mob == L or h.raid != null and h.raid.stage == Raid.ATTACK: return true
 		for p in h.members:
 			if p.state >= Prey.DYING or p.state == Prey.HELD: continue
 			var d := p.global_position.distance_to(at)

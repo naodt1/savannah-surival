@@ -194,6 +194,32 @@ func point(bone: String) -> Vector3: return global_transform * _pos[_id[bone]]
 func foot(i: int) -> Vector3: return _feet[i].pos
 ## Wet up to this height (as he was made, 1 m tall), and how wet.
 func soaked(h: float, a: float) -> void: for m in _hair_mats: m.set_shader_parameter("soak", Vector2(h, a))
+## Blood round the mouth: comes with eating, wears off in some minutes, sooner in water and rain.
+var gore := 0.0; var _gore := -1.0; var _pull := 0.0; var _scrap: MeshInstance3D; static var _scrap_mesh: ArrayMesh
+func _messy(dt: float) -> void:
+	if feed > 0.5 and chewing: gore = minf(gore + dt * 0.11, 1.0)
+	elif feed > 0.5 or grab > 0.5: gore = maxf(gore, minf(gore + dt * 0.05, 0.30))
+	else: gore = maxf(gore - dt * (0.0035 + 0.02 * Weather.rain), 0.0)
+	if absf(gore - _gore) > 0.012 or gore == 0.0 and _gore > 0.0:
+		_gore = gore; for i in 2: _hair_mats[i].set_shader_parameter("gore", gore); _hair_mats[i].set_shader_parameter("gore_at", _rest[_id.head] + JAW + Vector3(0, -0.035, -0.045))
+	# bite, pull a piece off, chew it
+	var c := fposmod(_time * 0.34, 1.0); var on := feed * float(chewing); _pull = on * smoothstep(0.30, 0.46, c) * (1.0 - smoothstep(0.62, 0.86, c)); var hold := on > 0.6 and c > 0.33 and c < 0.90
+	if hold and _scrap == null:
+		if _scrap_mesh == null: _scrap_mesh = _strip()
+		_scrap = MeshInstance3D.new(); _scrap.mesh = _scrap_mesh; add_child(_scrap)
+	if _scrap:
+		_scrap.visible = hold
+		if hold: var h := _bas[_id.head]; var s := smoothstep(0.90, 0.66, c); _scrap.transform = Transform3D(Basis(h.x, Vector3.UP.slerp(h.y, 0.5).normalized(), h.z).orthonormalized().scaled(Vector3(1.0, 0.25 + 0.75 * s, 1.0)), _pos[_id.head] + h * (JAW + Vector3(0.015, 0.005, -0.015)))
+## A strip of raw meat hanging from the teeth.
+static func _strip() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var r := RandomNumberGenerator.new(); r.seed = 4; var rows := []
+	for i in 8:
+		var t := i / 7.0; var w := lerpf(0.045, 0.020, t) * r.randf_range(0.8, 1.25) * (0.35 if i == 7 else 1.0); var c := Vector3(sin(t * 5.0) * 0.010, 0.012 - t * 0.155, cos(t * 4.0) * 0.010); var row := []
+		for s in 8: var a := TAU * s / 8.0; row.append(c + Vector3(cos(a) * w, 0, sin(a) * w * 0.45))
+		rows.append(row)
+	for i in 7:
+		for s in 8: for q: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)]: st.set_smooth_group(0); st.add_vertex(rows[i + q.x][(s + q.y) % 8])
+	st.index(); st.generate_normals(); var m := st.commit(); var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.42, 0.045, 0.035); mat.roughness = 0.3; mat.cull_mode = BaseMaterial3D.CULL_DISABLED; m.surface_set_material(0, mat); return m
 func jaw_position() -> Vector3: return global_transform * (_pos[_id.head] + _bas[_id.head] * JAW)
 func land(strength: float) -> void: _drop_v -= strength
 
@@ -490,7 +516,9 @@ func _solve_leg(f: Dictionary, dt: float, v: float, walk_w: float, rest_pose: fl
 	_bas[b[3]] = flat * Basis(Vector3.RIGHT, f.curl)
 
 # ==================================================================== head
+## Everything about head and mouth.
 func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float, trot_w: float, gal: float, move_w: float, rest_pose: float, pitch: float, flex: float, env: float) -> void:
+	_messy(dt)
 	var l := (g.basis.inverse() * look_dir).normalized()
 	var ly := clampf(atan2(-l.x, -l.z), -1.25, 1.25) * lerpf(1.0, 0.35, _ss(3.0, 9.0, v)); var lp := clampf(asin(clampf(l.y, -1, 1)), -0.5, 0.55)
 	if absf(atan2(-l.x, -l.z)) > 2.3: ly = 0.0                         # nobody can look straight behind
@@ -500,7 +528,7 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 	var nod := (sin(2.0 * ph - 0.6) * 0.045 * walk_w + sin(2.0 * ph) * 0.02 * trot_w + sin(ph - TAU * 0.10) * 0.07 * gal) * move_w
 	# neck carriage relative to neutral: level when walking, stretched out when galloping, low when stalking
 	var neck := -0.16 * walk_w * move_w - 0.12 * trot_w - 0.26 * gal - 0.42 * stalk + 0.05 * (1.0 - move_w) + 0.22 * lie + 0.10 * sit
-	neck += -0.62 * feed + grab * (lerpf(-0.62, -0.42, grab_lift) + sin(_time * 9.0) * 0.05) + (sin(_time * 5.0) * 0.07 + sin(_time * 1.7) * 0.05) * feed * float(chewing)
+	neck += -0.62 * feed + grab * (lerpf(-0.62, -0.42, grab_lift) + sin(_time * 9.0) * 0.05) + (sin(_time * 5.0) * 0.07 + sin(_time * 1.7) * 0.05) * feed * float(chewing) + _pull * (0.30 + 0.04 * sin(_time * 23.0))
 	neck += carry * (-lerpf(0.44, 0.50, carry_load) + sin(2.0 * ph) * 0.05 * carry_load * move_w)
 	var r1 := _ss(0.0, 0.45, _roar) * (1.0 - _ss(0.45, 0.9, _roar)) if _roar >= 0.0 else 0.0
 	neck += env * 0.02 - r1 * 0.25 + env * sin(_roar * 24.0) * 0.006
@@ -510,7 +538,7 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 	_child(_id.neck1, c, _bas[c].slerp(_euler(base, _look.x * 0.30 + 0.07 * tw - away * 0.6, 0.40 * _twist(0.06) + away), 0.8))
 	_child(_id.neck2, _id.neck1, _euler(base * 1.05 + _look.y * 0.25, _look.x * 0.62 + 0.10 * tw, 0.62 * _twist(0.03)))
 	var hp := -0.10 * walk_w * move_w + 0.10 * gal + _look.y * 0.8 - nod * 0.7 + stalk * 0.14 + env * 0.20 - r1 * 0.2
-	_child(_id.head, _id.neck2, _euler(hp, _look.x, -_look.x * 0.06 + env * sin(_time * 31.0) * 0.008 + 0.85 * tw))
+	_child(_id.head, _id.neck2, _euler(hp + 0.10 * _pull, _look.x + 0.34 * _pull * sin(_time * 8.5), -_look.x * 0.06 + env * sin(_time * 31.0) * 0.008 + 0.85 * tw))
 	# jaw: closed, panting, or roaring
 	var pant := exertion * _ss(0.35, 0.7, exertion) * (0.20 - 0.05 * cos(_breath))
 	_jaw = _damp(_jaw, maxf(pant * (1.0 - carry), maxf(carry * 0.30, maxf(env * (0.86 + 0.05 * sin(_time * 22.0)), grab * 0.34 + sin(minf(snarl, 1.0) * PI) * 0.36 * (1.0 - carry) + feed * (0.16 + (0.13 * sin(_time * 7.5) if chewing else 0.0))))), 14.0, dt)

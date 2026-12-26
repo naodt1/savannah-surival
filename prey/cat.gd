@@ -9,6 +9,8 @@ var _off := Vector2.ZERO
 func _on_hoof(_at: Vector3, _s: float) -> void: pass      # soft feet
 func _enter(m: int, secs := 0.0) -> void: mode = m; _timer = secs; _run = 0.0
 func _ready() -> void: super._ready(); rig.graze = 0.0; _off = Vector2.from_angle(randf() * TAU) * randf_range(2.0, 4.5); _enter(UP if kind == "leopard" and Savanna.daylight > 0.5 else REST, randf_range(8.0, 40.0))
+func speared() -> void: super.speared(); say(1.0); state = FLEE; _calm = 0.0; aware = 1.5; _enter(ROAM)
+func cuffed(by: Lion, harm: float) -> void: super.cuffed(by, harm); if herd.raid: herd.raid.driven(self, by)
 func spook(_delay := 0.0) -> void: aware = 1.5
 func seize(by: Lion) -> void: super.seize(by); rig.lie = 0.0; rig.perch = false; rig.ground = herd.world.ground; mode = ROAM; (herd as Cats)._lose()
 func think(dt: float, lions: Array[Lion]) -> void:
@@ -20,6 +22,15 @@ func think(dt: float, lions: Array[Lion]) -> void:
 		if night and _to_tree() < 60.0 and near != null and _to_tree() < Vector2(near.position.x, near.position.z).distance_to(c.bough.trunk) + 6.0: state = GRAZE; aware = 0.0; _enter(CLIMB, 14.0)
 		else: super.think(dt, lions); if state != FLEE: state = GRAZE; aware = 0.0; _enter(ROAM, 0.0)
 		return
+	if c.raid != null and mode < CHOKE:                            # after people: see Raid
+		state = GRAZE; rig.struggle = 0.0; rig.alert = 0.0; c.game = null
+		if near and (d < 9.0 or d < 24.0 and near.speed > 4.0): c.raid.driven(self, near)
+		if near and c.raid._gone.has(self) and d < 60.0: state = FLEE; _calm = 0.0; aware = 1.5; rig.lie = 0.0; rig.graze = 0.0; say(0.6); return
+		var g := c.raid.steer(self, dt); rig.look_at_point = g[2]; rig.graze = g[3]; rig.lie = move_toward(rig.lie, 0.30 if c.raid.stage == Raid.CREEP and g[1] < 4.0 else 0.0, dt); var w: Vector2 = g[0]
+		if w.length() > 0.1:
+			if _tick % 3 == 0: _steer = herd.steer(self, w)
+			w = w.normalized() + _steer
+		_move(dt, w, g[1]); _animate(dt); return
 	state = GRAZE; _timer -= dt; rig.alert = 0.0; rig.struggle = 0.0; rig.look_at_point = Vector3.INF; rig.graze = 0.0
 	var fear := _see(near) if near else 0.0
 	aware = minf(aware + dt * lerpf(0.5, 3.0, 1.0 - d / fear), 1.5) if d < fear else maxf(aware - dt * 0.12, 0.0)

@@ -40,6 +40,24 @@ func struck(push: Vector3, harm: float, by: String) -> void:
 	last_foe = by; foe_at = Time.get_ticks_msec(); hurt.emit(harm); if cam == null: health -= harm
 	_hush(); growl("snarl", 1.0); if hunt.state != Hunt.NONE: hunt.let_go()
 	Scars.blow(self, "lion", harm, -(global_basis.inverse() * push)); _shove = push; _stagger = maxf(_stagger, 0.22); speed *= 0.6; pose = 0
+## A hyena has got hold of a leg for a moment.
+func bitten(harm: float, push: Vector3) -> void:
+	if away and side == 0: return
+	harm /= Genes.guard(rig.genes, male); last_foe = "hyenas"; foe_at = Time.get_ticks_msec(); hurt.emit(harm); if cam == null: health -= harm
+	if randf() < 0.3: Scars.blow(self, "hyena", harm, Vector3.ZERO)
+	growl("snarl", 0.0); if hunt.state != Hunt.NONE and hunt.state != Hunt.HOLD: hunt.let_go()
+	_shove = push; _stagger = maxf(_stagger, 0.12); speed *= 0.75; pose = 0
+## His paw comes down on a hyena or a cat that is in front of him.
+func _cuff() -> void:
+	await get_tree().create_timer(LionRig.SWIPE_HITS, false).timeout
+	if _stagger > 0.3 or hunt.state != Hunt.NONE: return
+	var f := Vector2(-sin(heading), -cos(heading)); var here := Vector2(position.x, position.z); var best: Prey = null; var bd := 2.7 * size
+	for h: Herd in get_tree().get_nodes_in_group("herds"):
+		if h.asleep or not (h is Clan or h is Cats) or h.centre.distance_to(here) > 90.0: continue
+		for m in h.members: var v := m.p2() - here; var d := v.length(); if m.alive() and d < bd and (f.dot(v / maxf(d, 0.01)) > 0.2 or d < 0.8): bd = d; best = m
+	var ring := Clan.mobbing(self)
+	if ring and best == null and ring.swept(here, f): growl("snarl", 1.0)
+	if best: best.cuffed(self, 0.42 * vigour * Genes.strike(rig.genes, male) * randf_range(0.8, 1.25))
 var _clinch := 0.0; var _with: Lion
 ## Two lions rear up and grapple for a moment.
 func clinch(o: Lion, secs: float) -> void: _clinch = secs; _with = o
@@ -289,7 +307,7 @@ func _physics_process(dt: float) -> void:
 	if is_on_floor() and hv < speed - 0.4: speed = maxf(hv, 0.0)      # ran into something
 	_unwedge(dt, amount > 0.4 and goal > 0.2)
 	if _just("roar"): _roar_now(speed < 0.3 and amount < 0.1)
-	if attack and not springing and rig.swipe(): growl("snarl", -4.0); swiped.emit()
+	if attack and not springing and rig.swipe(): growl("snarl", -4.0); swiped.emit(); if cam: _cuff()
 	# ---- hand over to the animator
 	rig.speed = speed; rig.yaw_rate = yaw_rate; rig.grounded = is_on_floor() or _air_time < 0.09 and velocity.y <= 0.5
 	rig.vertical_speed = velocity.y

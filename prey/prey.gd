@@ -34,6 +34,8 @@ var brave := false
 var holders: Array[Lion] = []     # lions hanging on
 var foe: Lion                    # the one being charged
 var dead_for := 0.0
+var throat := false               # a lion ended it there
+var body: Carcass; var opened := 0.72
 var carrier: Lion                 # dragging or carrying the carcass
 var stored := false               # laid down in the den
 var young := false                # a calf: easy meat, but not left alone
@@ -159,6 +161,8 @@ func think(dt: float, lions: Array[Lion]) -> void:
 			if rig.fall >= 1.0: state = DEAD
 		DEAD:
 			dead_for += dt
+			if body: body.step(dt)
+			elif herd.cam_dist(position) < 90.0: body = Carcass.new(); add_child(body)
 			if carrier == null and rig.lifted > 0.0: rig.lifted = move_toward(rig.lifted, 0.0, dt * 1.6)
 	if want.length() > 0.1:
 		if _tick % 3 == 0: _steer = herd.steer(self, want)
@@ -214,6 +218,17 @@ func seize(by: Lion) -> void:
 func release(by: Lion) -> void:
 	holders.erase(by)
 	if state == HELD and holders.is_empty(): state = FLEE; _calm = 0.0; aware = 1.5; say()
+## A place to eat from: the flank, never head or legs.
+func table(p: Vector3) -> Vector3: var a := rig.point("chest"); var b := rig.point("pelvis"); return Geometry3D.get_closest_point_to_segment(p, a.lerp(b, 0.15), a.lerp(b, 1.1))
+## A spear: it hurts, and it is over with courage.
+func speared() -> void:
+	life = maxf(life - randf_range(0.25, 0.45), 0.12); herd.lazy = 1; rig.graze = 0.0; if herd.raid: herd.raid.driven(self, null)
+## A lion's paw.
+func cuffed(by: Lion, harm: float) -> void:
+	life -= harm; herd.lazy = 1; get_tree().call_group("dust", "puff", position, 0.7); rig.graze = 0.0; speed *= 0.4
+	if life > 0.0: return
+	life = 0.0; collapse([-1.0, 1.0].pick_random()); if by == null: return
+	by.hunt.kills[kind] = by.hunt.kills.get(kind, 0) + 1; by.hunt.felled.emit(self, true); by.hunt.event.emit("%s down" % kind.capitalize())
 func collapse(dir: float) -> void: state = DYING; rig.fall_dir = dir; rig.rush = clampf(speed / 8.0, 0.0, 1.0); speed = maxf(speed, 1.1); say(0.6)
 ## The body hits the ground: a dull thump and a ring of dust, bigger for bigger animals.
 func _thud(load: float) -> void:

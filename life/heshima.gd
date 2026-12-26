@@ -6,12 +6,13 @@ const KILLS := {impala = 8, warthog = 8, hyena = 10, cattle = 10, wildebeest = 1
 const FOUND := 10
 const RANKS := [[0, "Newcomer"], [100, "Known"], [300, "Respected"], [700, "Honoured"], [1500, "Feared by rivals"], [3000, "Legend of the plains"]]
 ## [id, name, what it takes, drawing, Heshima it gives]
-const BADGES := [["blood", "First blood", "Make your first kill", "claw", 15], ["hunter", "Hunter", "Make 25 kills", "food", 40], ["giant", "Giant slayer", "Bring down a buffalo, giraffe, rhino or elephant", "health", 40], ["together", "Side by side", "Help with 5 kills", "family", 25],
-	["taste", "Every taste", "Kill 6 kinds of animal", "carry", 40], ["rain", "Storm hunter", "Make a kill in the rain", "water", 25], ["night", "Night hunter", "Make 5 kills in the dark", "moon", 30], ["fight", "Stand your ground", "Beat rival lions in a fight", "rival", 25],
-	["land", "A land of your own", "Take the land of another pride", "flag", 40], ["three", "Three lands", "Take 3 lands", "map", 60], ["park", "City to river", "Hold every land in the park", "den", 200], ["wild", "The last hills", "Hold the wild land too", "tree", 200],
-	["guard", "Home guard", "Drive off strange males", "roar", 30], ["curious", "Curious", "Find 8 places", "eye", 25], ["corner", "Every corner", "Find every place", "go", 100], ["litter", "New life", "Have cubs", "cub", 20],
-	["raised", "Raised well", "Raise a cub until it is grown", "paw", 30], ["line", "Long line", "Raise 10 cubs", "leaf", 80], ["heir", "The line goes on", "Live on as a son or daughter", "sunrise", 40], ["drought", "Drought survivor", "Live through a drought", "hidden", 60],
-	["camp", "Party crasher", "Empty the tourist camp", "run", 25], ["thief", "Sausage thief", "Steal the camp's sausages", "breath", 15], ["old", "Old and wise", "Reach 10 years of age", "journal", 40], ["king", "Great name", "Earn 1000 Heshima in all", "save", 50]]
+const BADGES := [["blood", "First kill", "Make your first kill", "claw", 15], ["hunter", "Skilled hunter", "Make 25 kills", "food", 40], ["giant", "Big game hunter", "Kill a buffalo, giraffe, rhino or elephant", "horns", 40], ["together", "Team hunter", "Help with 5 kills", "paws", 25],
+	["taste", "Six kinds of prey", "Kill 6 kinds of animal", "hoof", 40], ["rain", "Rain hunter", "Make a kill in the rain", "rain", 25], ["night", "Night hunter", "Make 5 kills in the dark", "moon", 30], ["fight", "Fight winner", "Beat rival lions in a fight", "rival", 25],
+	["land", "First land won", "Take the land of another pride", "flag", 40], ["three", "Three lands won", "Take 3 lands", "flags", 60], ["park", "Ruler of the park", "Hold every land in the park", "crown", 200], ["wild", "Ruler of the wild land", "Hold the wild land too", "tree", 200],
+	["guard", "Home defender", "Drive off strange males", "shield", 30], ["curious", "Explorer", "Find 8 places", "compass", 25], ["corner", "Every place found", "Find every place", "pin", 100], ["litter", "First cubs", "Have cubs", "cub", 20],
+	["raised", "First cub raised", "Raise a cub until it is grown", "paw", 30], ["line", "Ten cubs raised", "Raise 10 cubs", "cubs", 80], ["heir", "Next generation", "Live on as a son or daughter", "sunrise", 40], ["drought", "Drought survivor", "Live through a drought", "sun", 60],
+	["camp", "Camp raider", "Empty the tourist camp", "tent", 25], ["thief", "Sausage thief", "Steal the camp's sausages", "sausage", 15], ["old", "Ten years old", "Reach 10 years of age", "hourglass", 40], ["king", "1000 Heshima", "Earn 1000 Heshima in all", "star", 50],
+	["mob", "Hyena fighter", "Drive off hyenas that ring and bite you", "hyena", 30], ["friend", "Protector of people", "Save people from hyenas or a leopard", "family", 40]]
 signal gained(n: int, why: String)
 signal badge(b: Array)
 signal rose(title: String)
@@ -36,6 +37,8 @@ func _ready() -> void:
 		M.prides.beat.connect(_beat); M.prides.took.connect(_took)
 		M.prides.slew.connect(func(own: bool) -> void: add(15 if own else 5, "rival killed"))
 		M.realm.crown.connect(func(all: bool) -> void: give("wild" if all else "park"))
+func rescued(kind: String) -> void: add(35, "people saved from %s" % ("a leopard" if kind == "leopard" else "hyenas")); did("saved")
+func stood(hurt: bool) -> void: add(20 if hurt else 8, "hyenas driven off"); if hurt: did("mobs")
 func has(id: String) -> bool: return badges.has(id)
 func can_skip() -> bool: return points >= SKIP
 func rank() -> int:
@@ -58,7 +61,7 @@ func give(id: String) -> void:
 func check() -> void:
 	var c := func(k: String) -> int: return int(n.get(k, 0))
 	for q in [["blood", c.call("kills") >= 1], ["hunter", c.call("kills") >= 25], ["giant", c.call("big") >= 1], ["together", c.call("assists") >= 5], ["taste", kinds.size() >= 6], ["rain", c.call("wet") >= 1], ["night", c.call("dark") >= 5], ["fight", c.call("beaten") >= 1], ["land", c.call("lands") >= 1], ["three", c.call("lands") >= 3],
-		["guard", c.call("strangers") >= 1], ["curious", c.call("places") >= 8], ["corner", c.call("places") >= Savanna.PLACES.size()], ["litter", c.call("litters") >= 1], ["raised", c.call("raised") >= 1], ["line", c.call("raised") >= 10], ["heir", c.call("heirs") >= 1], ["drought", c.call("droughts") >= 1], ["camp", c.call("raids") >= 1], ["thief", c.call("thefts") >= 1], ["old", M.life.age >= 10.0]]:
+		["guard", c.call("strangers") >= 1], ["curious", c.call("places") >= 8], ["corner", c.call("places") >= Savanna.PLACES.size()], ["litter", c.call("litters") >= 1], ["raised", c.call("raised") >= 1], ["line", c.call("raised") >= 10], ["heir", c.call("heirs") >= 1], ["drought", c.call("droughts") >= 1], ["mob", c.call("mobs") >= 1], ["friend", c.call("saved") >= 1], ["camp", c.call("raids") >= 1], ["thief", c.call("thefts") >= 1], ["old", M.life.age >= 10.0]]:
 		if q[1]: give(q[0])
 
 # ---------------------------------------------------------------- what earns it

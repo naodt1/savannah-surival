@@ -23,9 +23,9 @@ static func take(M: Node) -> Dictionary:
 	for i in M.herds.size():
 		var g: Herd = M.herds[i]; var ms := []
 		for m in g.members:
-			if m.state == Prey.DYING or m.state == Prey.DEAD: if m.meat <= 0.0: continue
+			if m.state == Prey.DYING or m.state == Prey.DEAD: if m.meat <= 0.0 and m.dead_for > 900.0: continue
 			if m.carrier == L: carry = [i, ms.size()]
-			ms.append([snappedf(m.position.x, 0.01), snappedf(m.position.z, 0.01), snappedf(m.heading, 0.001), int(m.alive()), snappedf(m.meat, 0.001), int(m.stored), snappedf(m.scale.x, 0.001), snappedf(m.fit, 0.001), m.rig.fall_dir, snappedf(m.dead_for, 0.1), int(m.brave), snappedf(m.life if m.alive() else 0.0, 0.01)])
+			ms.append([snappedf(m.position.x, 0.01), snappedf(m.position.z, 0.01), snappedf(m.heading, 0.001), int(m.alive()), snappedf(m.meat, 0.001), int(m.stored), snappedf(m.scale.x, 0.001), snappedf(m.fit, 0.001), m.rig.fall_dir, snappedf(m.dead_for, 0.1), int(m.brave), snappedf(m.life if m.alive() else 0.0, 0.01), int(m.throat), snappedf(m.body._start, 0.01) if m.body else 0.72])
 		hs.append({kind = g.kind, cx = g.centre.x, cz = g.centre.y, ax = g.anchor.x, az = g.anchor.y, members = ms})
 	var d := {v = 2, when = int(Time.get_unix_time_from_system()), days = M.day.days, hour = M.day.hour, life = M.life.to_dict(), herds = hs, carry = carry, known = M.hud.known.keys(), walked = Marshalls.raw_to_base64(M.walked), village = M.village.to_dict(), camp = M.camp.to_dict(), weather = M.weather.to_dict()}
 	if M.prides.is_inside_tree(): d.prides = M.prides.to_dict(); d.realm = M.realm.to_dict()
@@ -48,7 +48,8 @@ static func put(M: Node, d: Dictionary) -> void:
 		if g is Clan: g.food = null; g.bold = 0.0
 		for a in q.members:
 			g._spawn(Vector2(a[0], a[1])); var m: Prey = g.members[-1]; m.position = Vector3(a[0], M.world.ground(a[0], a[1]), a[1]); m.heading = a[2]; m.rotation.y = a[2]; m.meat = a[4]; m.stored = bool(int(a[5])); m.scale = Vector3.ONE * float(a[6]); m.sized(); m.fit = a[7]; m.brave = bool(int(a[10])); m._goal = m.p2()
-			if int(a[3]) == 0: m.state = Prey.DEAD; m.life = 0.0; m.dead_for = a[9]; m.rig.graze = 0.0; m.rig.fall_dir = a[8]; m.rig.fall = 1.0; m.settle = 1.5
+			if int(a[3]) == 0: m.state = Prey.DEAD; m.life = 0.0; m.dead_for = a[9]; if a.size() > 13: m.throat = bool(int(a[12])); m.opened = a[13]
+			if int(a[3]) == 0: m.rig.graze = 0.0; m.rig.fall_dir = a[8]; m.rig.fall = 1.0; m.settle = 1.5
 			else: m.life = maxf(a[11], 0.1)
 			m.rig.reset_pose(); m.rig.update_rig(0.016)
 	M.life.from_dict(d.life); if M.prides.is_inside_tree(): M.prides.from_dict(d.get("prides", {})); M.realm.from_dict(d.get("realm", {}))

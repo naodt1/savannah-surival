@@ -141,7 +141,8 @@ func _build(i: Intro = null) -> void:
 	heshima = Heshima.new(); heshima.M = self; life.heshima = heshima; add_child(heshima); hud.honour(heshima)
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
 	var veil := CanvasLayer.new(); veil.layer = 0; var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; var vm := ShaderMaterial.new(); vm.shader = load("res://ui/night.gdshader"); vr.material = vm; veil.add_child(vr); add_child(veil); day.veil = vm; day.apply()
-	for h in herds: if h is Clan: h.arrived.connect(func() -> void: hud.say("Hyenas are after the kill. Roar or rush them")); h.after.connect(func(l: Lion) -> void: hud.say("Hyenas are after %s!" % l.mind.called))
+	Clan.life = life; Clan.lull = 240.0; camp.saved.connect(heshima.rescued); village.saved.connect(heshima.rescued)
+	for h in herds: if h is Clan: h.arrived.connect(func() -> void: hud.say("Hyenas are after the kill. Roar or rush them")); h.after.connect(func(l: Lion) -> void: hud.say("Hyenas are after %s!" % l.mind.called)); h.mobbed.connect(_mobbed.bind(h))
 	for h in herds:
 		if h is Giants: h.warned.connect(func(k: String) -> void: hud.say("%s warns you. Back away" % ("The elephant" if k == "elephant" else "The rhino")))
 		elif h is Cats: h.killed.connect(func(k: String, of: Prey) -> void: if of.position.distance_to(lion.position) < 130.0: hud.say(("A %s has killed %s. You could take it" % [k, "a " + of.kind]).replace(" a impala", " an impala")))
@@ -151,6 +152,14 @@ func _build(i: Intro = null) -> void:
 	if tests.has("--shots"): add_child(load(ProjectSettings.globalize_path("res://build_tools/shots.gd")).new())
 	elif tests.has("--hunt"): add_child(load(ProjectSettings.globalize_path("res://build_tools/%s.gd" % ("park_test" if tests.has("park") else "people_test" if tests.has("people") else "goal_test" if tests.has("goal") else "hunt_test"))).new())
 	elif tests.has("--perf"): add_child(load(ProjectSettings.globalize_path("res://build_tools/perf.gd")).new())
+
+## Hyenas ring him, bite, or leave.
+var _bitten := false
+func _mobbed(stage: int, c: Clan) -> void:
+	match stage:
+		0: _bitten = false; hud.say("%d hyenas are closing in on you. Face them, strike, or roar" % c.alive())
+		1: _bitten = true; hud.say("They bite from behind. Keep turning" + (", or call your pride (Z)" if (mate and not mate.gone) or (realm and not realm.allies.is_empty()) else ""))
+		2: hud.say("The hyenas give up"); heshima.stood(_bitten); if _bitten: life.tell("Stood alone against a clan of hyenas.")
 
 func _sky() -> void:
 	var sun := DirectionalLight3D.new(); sun.shadow_enabled = true

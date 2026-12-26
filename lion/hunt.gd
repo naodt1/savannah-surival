@@ -24,6 +24,7 @@ var _t := 0.0
 var _rescue := 0.0
 var _kick := 0.0
 signal event(text: String)
+var _mobbed := false             # hyenas all round: no time to take hold of anything
 signal felled(m: Prey, lead: bool)      # an animal is dead: lead means that he had it by the throat
 
 func herds() -> Array: return get_tree().get_nodes_in_group("herds")
@@ -79,6 +80,8 @@ func step(dt: float, attack: bool, holding: bool, take := false) -> bool:
 				if holding and water < 0.98 and _shore(): state = DRINK; _t = 0.0; lion.speed = 0.0; return true
 				return false
 			if lion._stagger > 0.0: return false
+			if Engine.get_physics_frames() % 10 == 0: _mobbed = lion.cam != null and Clan.mobbing(lion) != null
+			if _mobbed: return false
 			var m := _closest(false, REACH)
 			if m and m.state != Prey.CHARGE:
 				prompt = "E   join in" if m.state == Prey.HELD else "E   pounce"
@@ -109,17 +112,19 @@ func step(dt: float, attack: bool, holding: bool, take := false) -> bool:
 			if _lead: _stand_at(prey.rig.point("neck2"), 1.12, dt)
 			else: _stand_at(prey.rig.point("pelvis"), 1.12 + prey.girth() * 0.85, dt)
 			lion.rig.stalk = move_toward(lion.rig.stalk, 0.6, dt * 2.0)
+			if prey: prey.throat = true
 			if _t > 3.2: state = NONE; felled.emit(prey, _lead); if _lead: kills[prey.kind] = kills.get(prey.kind, 0) + 1; event.emit("%s down" % (prey.kind.capitalize() if prey.kind != "cattle" else "Cow"))
 			if state == NONE: prey = null
 		EAT:
-			_stand_at(prey.nearest(lion.global_position), 1.12 * lion.size + prey.girth() * 0.85, dt); lion.rig.lie = move_toward(lion.rig.lie, 0.0, dt); lion.rig.stalk = move_toward(lion.rig.stalk, 0.75, dt * 2.0); prompt = "Eating"
+			_stand_at(prey.table(lion.global_position), 1.04 * lion.size + prey.girth() * 0.85, dt); if _t > 1.0 and prey.body: prey.body.open_at(lion.rig.jaw_position())
+			lion.rig.lie = move_toward(lion.rig.lie, 0.0, dt); lion.rig.stalk = move_toward(lion.rig.stalk, 0.75, dt * 2.0); prompt = "Eating"
 			if Engine.get_physics_frames() % 60 == 0 and randf() < 0.18: lion.growl("growl", -4.0)
 			if _t > 1.0: var bite := minf(dt * 0.07 * lion.size * share, prey.meat); food = minf(food + bite / lion.size, 1.0); prey.meat -= bite
 			if prey.carrier != null: state = NONE
 			elif not holding or prey.meat <= 0.0 or food >= 1.0: state = NONE; if food >= 1.0: event.emit("Full")
 		DRINK:
 			lion.speed = 0.0; lion.rig.stalk = move_toward(lion.rig.stalk, 0.8, dt * 2.0); lion.rig.look_dir = (-lion.global_basis.z + Vector3.DOWN * 0.5).normalized(); prompt = "Drinking"
-			if _t > 0.9: water = minf(water + dt / 7.0, 1.0)
+			if _t > 0.9: water = minf(water + dt / 7.0, 1.0); lion.rig.gore = maxf(lion.rig.gore - dt * 0.12, 0.0)
 			if not holding or water >= 1.0: state = NONE
 		LIFT: _lift(dt); if take and _t > 0.3: let_go()
 		CARRY:
