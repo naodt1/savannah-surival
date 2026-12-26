@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Savannah Survival"
-config/version="2.0.0"
+config/version="2.1.0"
 run/main_scene="res://main.tscn"
 config/icon="res://logo/icon.png"
 boot_splash/bg_color=Color(0.0705882, 0.0509804, 0.0352941, 1)
@@ -17,6 +17,7 @@ window/stretch/aspect="expand"
 
 [physics]
 common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=3
 common/physics_interpolation=false
 
 [rendering]

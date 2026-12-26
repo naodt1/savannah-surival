@@ -10,15 +10,23 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
-### 2.0, the edge of the city (branch `park`, in the making)
+### 2.1, Acacia Camp (branch `park`)
+- **Acacia Camp.** A safari camp in the east, near the Vulture Rocks: tents, a fire, two cars, six guests, a guide and a night watchman. Creep in through the grass behind the tents, steal the sausages, shake a tent, or roar in the middle of dinner and watch what happens. Most of them run for the cars, but one hides out in the grass, one films it, one runs in circles, and now and then somebody faints. The cars really drive away, out through the park gate to the town, and come home later by the same road. In the morning the guide takes a few guests on a game drive. They remember you.
+- **Mouths that move** with the words, and many new lines.
+- **Lead the lion from the drone.** Press O while flying.
+- **Resolution** can be chosen in Settings > Picture: Automatic, 720p, 900p, 1080p, 1440p, 4K or Full. Very large screens start low and work their way up. On a Mac the picture is sharpened by the graphics chip itself (MetalFX).
+- **A real blow with the paw.** The weight goes over to the other leg, the shoulder draws back, then the whole chest drives the paw round and down. Left and right in turn (`BLOW` and `_weigh_blow` in `lion/lion_rig.gd`).
+- **Shorter settings:** only what people really change.
+- **Much faster after a long walk.** Herds you had once come near never went back to resting, so the game became slower the more you explored. People, voices and sounds are now read while the game loads.
+
+### 2.0, the edge of the city
 - **A narrated opening.** A new life begins like a nature film: the sun comes up over the plains, the animals are introduced one by one, and at last you. It is filmed live among the herds, and is different for a lion and a lioness.
 - **A new land.** A long fence in the north, with Nairobi's skyline behind it that only comes into view when you get close to it; the park with its river, dam, forest and kopjes in the middle, and in the south no fence at all: across the Mbagathi river lie wild plains. The land is four times as large, with 965 animals.
 - **A goal, if you want one.** Start with no family, win a pride, take land after land until the whole park is yours, then the wild country beyond. Your family's story is told at the end, and life goes on.
 - **Allies, sons and daughters.** A lone male may join you. Sons stay to fight beside you, daughters settle on land you hold. Land you neglect loses your scent and slips away, slowly and with a warning.
 - **People.** A Maasai homestead with its cattle in the far south, safari cars on the tracks, visitors who stop to take pictures. They are not prey, but you can chase them: people scream and run, cars speed up or reverse away.
-- **Acacia Camp.** A safari camp in the east, near the Vulture Rocks: tents, a fire, two cars, six guests, a guide and a night watchman. Creep in through the grass behind the tents, steal the sausages, shake a tent, or roar in the middle of dinner and watch what happens. Most of them run for the cars, but one hides out in the grass, one films it, one runs in circles, and now and then somebody faints. The cars really drive away, out through the park gate to the town, and come home later by the same road. In the morning the guide takes a few guests on a game drive. They remember you.
-- **People who talk.** The homestead greets the morning, worries about rain and cattle, cheers the dancers, tells stories by the fire and falls silent when a lion roars in the dark. Visitors and their guides whisper about what you are doing right now, and shout when you come for them. Over two hundred recorded lines, in Swahili with a little Maa, and in English, and their mouths move with the words.
-- **A drone.** Press P and it lifts off: fly over the whole park, high above the plains or low among the herds. Your lion rests in safety meanwhile, or press O and lead him from up there while the drone follows.
+- **People who talk.** The homestead greets the morning, worries about rain and cattle, cheers the dancers, tells stories by the fire and falls silent when a lion roars in the dark. Visitors and their guides whisper about what you are doing right now, and shout when you come for them. Many recorded lines, in Swahili with a little Maa, and in English.
+- **A drone.** Press P and it lifts off: fly over the whole park, high above the plains or low among the herds. Your lion rests in safety meanwhile.
 - **Better land.** Matted straw, crumbly soil, clay that cracks in the dry season, mud with hoof prints by the water, bent grass that carries seed, and bushes with real leaves, silver, green or dried out.
 - **Living water.** It mirrors the land and ripples around you. Fur and mane get wet, and he shakes himself dry on the bank.
 - **Wild lions in natural colours.** The four types stay yours to choose, and your cubs inherit them. Manes are new: soft, in layers, right for every type and age. Lionesses are smaller than males, as in nature.
@@ -117,7 +125,7 @@ Wildebeest outrun the lion over distance. Buffalo are slower but charge, and her
 | Vultures | the sky by day | circle over a kill |
 
 965 animals in 111 herds live on the map (`ROSTER` in `main.gd`; new herds only ever go at the end, because saves count on the order). Herds wander, so these places change. Prey sees less far at night. A full day lasts about 18 minutes (`DAY_MINUTES` in `world/daytime.gd`).
-The game lowers its 3D resolution a little by itself when the computer is busy.
+With Settings > Picture > Resolution on Automatic, the game lowers its 3D resolution by itself when the computer is busy (`fit` and `_process` in `main.gd`). The writing always stays as sharp as the screen.
 
 ## Hunting with the lioness
 Lock an animal (Tab or right click) and she goes after the same one. With a lock, holding W steers you at it and the camera follows. Press E when the brackets turn orange to pounce, hold E to hang on (tap for a buffalo), then hold E to eat.
@@ -179,7 +187,7 @@ A mane is lighter around the face and darker at the outer edge, with a comb betw
 
 ## Small map
 
-The round map in the corner turns with your view and covers 120 metres around you: land, water, den, meat, family, borders you know, and other lions within 75 metres. Settings > On screen > Small map hides it.
+The round map in the corner turns with your view and covers 120 metres around you: land, water, den, meat, family, borders you know, and other lions within 75 metres. Settings > Game > Small map hides it.
 
 ## Other lions
 
@@ -201,7 +209,7 @@ Silent tests: `-- --hunt roles [female] night|alone|meat|hunt2|mark|grow mate si
 
 ## Settings
 
-`ui/options.gd` holds the settings, their limits and what each one does; `ui/settings_page.gd` draws the pages. They are kept in `user://settings.cfg`, apart from saved lives. Tests use `user://test_settings.cfg`. Silent tests: `-- --hunt settings [look] mate sister rivals`.
+`ui/options.gd` holds the settings, their limits and what each one does; `ui/settings_page.gd` draws the pages. Settings in `Options.GONE` are no longer in the menu and always keep their first value. They are kept in `user://settings.cfg`, apart from saved lives. Tests use `user://test_settings.cfg`. Silent tests: `-- --hunt settings [look] mate sister rivals`.
 
 ## Cubs
 
@@ -213,4 +221,4 @@ Hungry lionesses hunt by themselves, also while you walk, and keep some meat for
 
 ## Page motion
 
-Pages open and close through `Screens._open` and `_clear`, which animate them; `_through` goes through the dark. The setting "Menu motion" turns it off. Silent test with pictures: `-- --hunt rivals motion mate sister`.
+Pages open and close through `Screens._open` and `_clear`, which animate them; `_through` goes through the dark. `Options.v.motion` turns it off. Silent test with pictures: `-- --hunt rivals motion mate sister`.

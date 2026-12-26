@@ -1,6 +1,6 @@
 class_name SettingsPage
 extends Control
-## The settings: six pages of notebook paper. Every change is heard or seen at once, and kept.
+## The settings: five pages of notebook paper, only what people really change. Every change is heard or seen at once, and kept.
 static var now: SettingsPage
 static var tab := 0
 var U: Screens
@@ -11,48 +11,28 @@ const W := 980.0; const H := 740.0
 ## [setting, name, kind, choices or [least, most, step, unit], what it does]
 const TABS := [
 	["Sound", [["all", "Everything", "bar", [0.0, 1.0, 0.05, "%"], "How loud the whole game is."],
-		["music_on", "Music", "pick", ["Off", "On"], "Savanna music over the sounds of the plain, and drums when you are about to attack."],
-		["music", "Music volume", "bar", [0.0, 1.0, 0.05, "%"], "How loud the music is next to everything else."],
-		["sound_on", "Sounds", "pick", ["Off", "On"], "Everything but the music: the plain, lions, animals and steps."],
-		["nature", "Nature", "bar", [0.0, 1.0, 0.05, "%"], "Wind, insects and the night."],
-		["lions", "Lions", "bar", [0.0, 1.0, 0.05, "%"], "Roars, growls and calls, yours and those of other lions."],
-		["animals", "Animals and people", "bar", [0.0, 1.0, 0.05, "%"], "Herds, hyenas, birds, and the people at the edge of your land."],
-		["steps", "Steps", "bar", [0.0, 1.0, 0.05, "%"], "Paws, hooves and meat dragged over the ground."],
+		["music", "Music", "bar", [0.0, 1.0, 0.05, "%"], "How loud the music is. All the way down turns it off."],
+		["sounds", "Sounds and voices", "bar", [0.0, 1.0, 0.05, "%"], "Everything but the music: the plain, lions, animals and people."],
 		["quiet", "In another window", "pick", ["Keep playing", "Go silent"], "What the sound does while you use another window."]]],
-	["Picture", [["full", "Show in", "pick", ["A window", "Full screen"], "Full screen hides everything else. The game opens this way next time too. Command F switches as well."],
-		["look", "Quality", "look", ["Fast", "Balanced", "Beautiful"], "Sets the next four lines together. Choose Fast if the game stutters."],
-		["shadows", "Shadows", "pick", ["Off", "Near", "Medium", "Far"], "How far off things still cast a shadow."],
-		["grass", "Grass", "pick", ["Thin", "Medium", "Thick"], "Only how it looks. Tall grass hides you just as well."],
-		["edges", "Smooth edges", "pick", ["Off", "On", "Best"], "Softens jagged lines. Best also keeps fine grass and fur crisp."],
-		["corners", "Soft shade", "pick", ["Off", "On"], "Darkens hollows and the ground under bodies."],
-		["sharp", "Sharpness", "pick", ["Automatic", "Full", "80%", "60%"], "Automatic lowers it only when the game would stutter."],
+	["Picture", [["full", "Show in", "pick", ["A window", "Full screen"], "The game opens this way next time too. Command F switches as well."],
+		["res", "Resolution", "res", ["Automatic", "720p", "900p", "1080p", "1440p", "4K", "Full"], "Lower runs faster."],
+		["look", "Quality", "look", ["Fast", "Balanced", "Beautiful"], "Shadows, grass and smooth edges. Choose Fast if the game stutters."],
 		["fps", "Highest FPS", "pick", ["30", "60"], "Frames a second. 30 keeps the computer cooler and saves battery."],
 		["rate", "Show FPS", "pick", ["Hide", "Show"], "How many frames a second the game reaches, in the corner of the screen."],
-		["bright", "Brightness", "bar", [0.7, 1.4, 0.05, "%"], "Lift it if the nights are too dark on your screen."]]],
+		["bright", "Brightness", "bar", [0.7, 1.4, 0.05, "%"], "Lift it if the nights are too dark on your screen."],
+		["wide", "View width", "bar", [48.0, 75.0, 1.0, "°"], "Wider shows more to the sides. Narrower brings the lion closer."]]],
 	["Controls", [["mouse", "Mouse speed", "bar", [0.2, 3.0, 0.1, "x"], "How fast the view turns with the mouse."],
 		["stick", "Stick speed", "bar", [0.2, 3.0, 0.1, "x"], "How fast the view turns with a controller."],
 		["flip", "Look up and down", "pick", ["Normal", "Turned round"], "Turned round: push forward to look down."],
-		["run_once", "Run", "pick", ["Hold the key", "Press once"], "Press once to start running. It ends when you stop, or press again."],
-		["stalk_once", "Stalk", "pick", ["Hold the key", "Press once"], "Press once to go low, once more to rise."],
-		["follow", "Chosen animal", "pick", ["Look freely", "Keep in view"], "Whether the view swings round to the animal you chose."]]],
+		["run_once", "Run and stalk", "pick", ["Hold the key", "Press once"], "Press once to start, and once more to end it."]]],
 	["Keys", []],
-	["On screen", [["size", "Text and signs", "pick", ["Small", "Normal", "Large", "Largest"], "The size of everything written on the screen while you play."],
-		["colours", "Colours", "pick", ["Green to red", "Blue to orange"], "Blue to orange is easier if red and green look alike to you."],
-		["compass", "Compass", "pick", ["Hide", "Show"], "The strip at the top with the den, water and your family."],
+	["Game", [["size", "Text and signs", "pick", ["Small", "Normal", "Large", "Largest"], "The size of everything written on the screen while you play."],
 		["mini", "Small map", "pick", ["Hide", "Show"], "The round map in the corner. It turns with you and shows what is close."],
-		["paws", "Paws over family", "pick", ["Hide", "Show"], "The paw prints that show how your family is doing."],
-		["names", "Names by the paws", "pick", ["Hide", "Show"], "Each one's name beside its paw print."],
-		["prompts", "Key signs", "pick", ["Hide", "Show"], "The signs that say what you can do now."],
+		["prompts", "Hints", "pick", ["Off", "On"], "The signs that say what you can do now, and what a lion would do."],
+		["colours", "Colours", "pick", ["Green to red", "Blue to orange"], "Blue to orange is easier if red and green look alike to you."],
 		["shake", "View shakes", "pick", ["Off", "On"], "Roars and running shake the view. Turn it off if it makes you unwell."],
-		["motion", "Menu motion", "pick", ["Off", "On"], "Pages slide and fade. Turn it off to have them change at once."],
-		["wide", "View width", "bar", [48.0, 75.0, 1.0, "°"], "Wider shows more to the sides. Narrower brings the lion closer."]]],
-	["Living", [["need", "Hunger and thirst", "pick", ["Slow", "As in nature", "Fast"], "As in nature: a full belly lasts five days, water two and a half."],
-		["wounds", "Wounds", "pick", ["Light", "As in nature", "Heavy"], "How much blows and falls hurt you and your companions."],
-		["day", "A day lasts", "pick", ["10 min", "18 min", "30 min", "45 min"], "In real minutes. In a longer day you also age and hunger more slowly."],
-		["cars", "Cars and visitors", "pick", ["None", "Few", "More"], "People come to look at the animals. They keep to the tracks and leave at dusk."],
-		["natural", "Coats to choose", "pick", ["All four types", "Natural only"], "For your own lion, when you begin a new life. Wild lions always look as in nature."],
-		["tips", "Suggestions", "pick", ["Off", "On"], "Hints about what a lion would do. You never have to follow them."],
-		["save", "Save by itself", "pick", ["2 min", "4 min", "10 min", "Never"], "The game also saves when you leave."]]]]
+		["need", "Hunger and thirst", "pick", ["Slow", "As in nature", "Fast"], "As in nature: a full belly lasts five days, water two and a half."],
+		["day", "A day lasts", "pick", ["10 min", "18 min", "30 min", "45 min"], "In real minutes. In a longer day you also age and hunger more slowly."]]]]
 
 func _ready() -> void:
 	now = self; mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := U._view(); _sheet = Panel.new(); _sheet.add_theme_stylebox_override("panel", Look.paper()); _sheet.size = Vector2(W, H); _sheet.position = Vector2(56, (v.y - H) * 0.5); add_child(_sheet)
@@ -60,20 +40,28 @@ func _ready() -> void:
 	lines.draw.connect(func() -> void: Screens._contours(lines, Vector2(W * 0.95, H * 0.97), 420.0, 0.06); lines.draw_line(Vector2(48, 148), Vector2(W - 48, 148), Color(Look.EARTH, 0.8), 2.0); lines.draw_line(Vector2(48, H - 118), Vector2(W - 48, H - 118), Color(Look.INK, 0.18), 1.0))
 	var t := Look.label("Settings", "head", 38, Look.INK, 2); t.position = Vector2(48, 28); _sheet.add_child(t)
 	_why = Look.label("", "ital", 21, Look.INK); _why.position = Vector2(48, H - 108); _sheet.add_child(_why)
-	var foot := HBoxContainer.new(); foot.position = Vector2(42, H - 66); foot.add_theme_constant_override("separation", 26); _sheet.add_child(foot); foot.add_child(Look.button("Back", 26, leave)); foot.add_child(Look.button("Put this page back as it was", 22, _reset)); _fill(true)
+	var foot := HBoxContainer.new(); foot.position = Vector2(42, H - 66); foot.add_theme_constant_override("separation", 26); _sheet.add_child(foot); foot.add_child(Look.button("Back", 26, leave)); foot.add_child(Look.button("Put this page back as it was", 22, _reset)); _fill(true); get_window().size_changed.connect(_resized)
 func _exit_tree() -> void: if now == self: now = null
 ## The lines of this page. Without music files in the game there is nothing to set for them.
 func _rows() -> Array: return TABS[tab][1].filter(func(r: Array) -> bool: return Music.any() or not r[0].begins_with("music"))
 func leave() -> void:
 	Options.write(); if M.hud: M.hud.fresh()
 	U._back(back)
+## Another window size or another screen: other resolutions to choose from.
+func _resized() -> void:
+	M.fit(); if TABS[tab][0] == "Picture": _again("full", int(Options.v.full))
+func _tall() -> int: return DisplayServer.window_get_size().y
+## Which choice of resolution is in use: one that is too large for this screen is the same as all of it.
+func _lines() -> int: var i: int = Options.v.res; return i if i == 0 or Options.LINES[i] < _tall() else Options.LINES.size() - 1
+func _drawn() -> String:
+	var w := DisplayServer.window_get_size(); var k: float = M._res; return " Now %d × %d on a screen of %d × %d." % [roundi(w.x * k), roundi(w.y * k), w.x, w.y]
 var _from := -1
 func _fill(first := false) -> void:
 	if _body: _body.queue_free()
 	_wait = ""; _body = Control.new(); _sheet.add_child(_body); _why.text = ""
 	var bar := HBoxContainer.new(); bar.position = Vector2(42, 92); bar.add_theme_constant_override("separation", 6); _body.add_child(bar); var me: Button
 	for i in TABS.size():
-		var b := Icons.on(Look.button(TABS[i][0], 23, func() -> void: _from = tab; tab = i; _fill(true)), {"Sound": "roar", "Picture": "picture", "Controls": "mouse", "Keys": "key", "On screen": "eye", "Living": "tree"}.get(TABS[i][0], "paw"), 21); bar.add_child(b)
+		var b := Icons.on(Look.button(TABS[i][0], 23, func() -> void: _from = tab; tab = i; _fill(true)), {"Sound": "roar", "Picture": "picture", "Controls": "mouse", "Keys": "key", "Game": "tree"}.get(TABS[i][0], "paw"), 21); bar.add_child(b)
 		if i == tab: me = b; _ink(b, true)
 	if TABS[tab][0] == "Keys": _keys()
 	else:
@@ -92,7 +80,7 @@ func _ink(b: Button, on: bool) -> void:
 	for q in ["focus", "hover"]: b.add_theme_stylebox_override(q, f)
 	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, Look.PAPER if on else Look.INK); b.add_theme_color_override(c.replace("font_", "icon_") if c != "font_color" else "icon_normal_color", Look.PAPER if on else Look.EARTH)
 func _line(r: Array, y: float) -> void:
-	var l := Look.label(r[1], "bold", 23); l.position = Vector2(48, y); _body.add_child(l); var tell := func() -> void: _why.text = r[4] if OS.has_feature("macos") else r[4].replace("Command F", "F11"); _why.add_theme_color_override("font_color", Look.INK)
+	var l := Look.label(r[1], "bold", 23); l.position = Vector2(48, y); _body.add_child(l); var tell := func() -> void: _why.text = (r[4] if OS.has_feature("macos") else r[4].replace("Command F", "F11")) + (_drawn() if r[2] == "res" else ""); _why.add_theme_color_override("font_color", Look.INK)
 	if r[2] == "bar":
 		var s := HSlider.new(); s.min_value = r[3][0]; s.max_value = r[3][1]; s.step = r[3][2]; s.value = Options.v[r[0]]; s.position = Vector2(312, y + 2); s.size = Vector2(430, 30); U._slider(s); _body.add_child(s)
 		var n := Look.label("", "", 22); n.position = Vector2(764, y); _body.add_child(n)
@@ -102,15 +90,14 @@ func _line(r: Array, y: float) -> void:
 		say.call(s.value); s.value_changed.connect(func(x: float) -> void: say.call(x); _set_to(r[0], x))
 		return
 	var row := HBoxContainer.new(); row.position = Vector2(300, y - 1); row.add_theme_constant_override("separation", 6); _body.add_child(row); var all: Array[Button] = []
-	var on := Options.look() if r[2] == "look" else int(Options.v[r[0]])
+	var on := Options.look() if r[2] == "look" else _lines() if r[2] == "res" else int(Options.v[r[0]])
 	for i in r[3].size():
-		var b := Look.button(r[3][i], 21); row.add_child(b); all.append(b); _ink(b, i == on); b.focus_entered.connect(tell)
+		var b := Look.button(r[3][i], 21); row.add_child(b); all.append(b); _ink(b, i == on); b.focus_entered.connect(tell); b.visible = r[2] != "res" or i in [0, 6] or Options.LINES[i] < _tall()
 		b.pressed.connect(func() -> void:
 			if r[2] == "look":
 				for k in Options.LOOKS[i]: _set_to(k, Options.LOOKS[i][k])
 			else: _set_to(r[0], i == 1 if Options.DEF[r[0]] is bool else i)
 			_again(r[0], i))
-	if r[2] == "look" and on < 0: var o := Look.label("your own mix", "ital", 20, Look.EARTH); row.add_child(o)
 ## Draws the page again and keeps the chosen button in hand.
 func _again(k: String, i: int) -> void:
 	var rows: Array = _rows(); _fill(); var y := 166.0; var step := minf(49.0, (H - 128.0 - y) / rows.size())
@@ -119,19 +106,22 @@ func _again(k: String, i: int) -> void:
 		y += step
 func _set_to(k: String, x: Variant) -> void:
 	if typeof(Options.v[k]) == typeof(x) and Options.v[k] == x: return
-	Options.v[k] = x; Options.dirty = true; Options.apply(M, k)
+	Options.v[k] = x; if Options.WITH.has(k): Options.v[Options.WITH[k]] = x
+	Options.dirty = true; Options.apply(M, k)
 	if M.hud: M.hud.fresh()
-	if tab == 0 and k in ["all", "lions", "animals", "steps"]: _sample(k)
+	if tab == 0 and k in ["all", "sounds"]: _sample(k)
 ## A short sound, so that you hear what you are setting.
 func _sample(k: String) -> void:
 	if Time.get_ticks_msec() - int(_heard.get("t", 0)) < 450: return
 	_heard.t = Time.get_ticks_msec(); var p: AudioStreamPlayer = _heard.get("p")
 	if p == null: p = AudioStreamPlayer.new(); add_child(p); _heard.p = p
-	p.stream = load("res://audio/%s.wav" % {all = "growl", lions = "growl", animals = "zebra", steps = "step2"}[k]); p.bus = "Animals" if k == "animals" else "Steps" if k == "steps" else "Lions"; p.volume_db = -6.0; p.play()
+	p.stream = load("res://audio/growl.wav"); p.bus = "Lions"; p.volume_db = -6.0; p.play()
 func _reset() -> void:
 	if TABS[tab][0] == "Keys": Options.keys = {}; Options.bind(); Options.dirty = true
 	else:
-		for r in _rows(): if r[2] != "look": _set_to(r[0], Options.DEF[r[0]])
+		for r in _rows():
+			if r[2] != "look": _set_to(r[0], Options.DEF[r[0]])
+			else: for k in Options.LOOKS[1]: _set_to(k, Options.LOOKS[1][k])
 	if M.hud: M.hud.fresh()
 	_fill(); _why.text = "This page is as it was when the game was new."
 

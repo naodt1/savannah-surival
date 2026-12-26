@@ -158,7 +158,7 @@ func think(dt: float, lions: Array[Lion]) -> void:
 			if before < PreyRig.HIT and rig.fall >= PreyRig.HIT: _thud(load)
 			if rig.fall >= 1.0: state = DEAD
 		DEAD:
-			dead_for += dt; settle -= dt
+			dead_for += dt
 			if carrier == null and rig.lifted > 0.0: rig.lifted = move_toward(rig.lifted, 0.0, dt * 1.6)
 	if want.length() > 0.1:
 		if _tick % 3 == 0: _steer = herd.steer(self, want)

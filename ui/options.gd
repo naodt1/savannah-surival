@@ -2,8 +2,8 @@ class_name Options
 ## The player's own settings: kept in a file of their own, apart from any one life, and put to work at once.
 static var FILE := "user://settings.cfg"
 const DEF := {
-	all = 1.0, nature = 1.0, lions = 1.0, animals = 1.0, steps = 1.0, quiet = false, music = 0.7, music_on = true, sound_on = true,
-	full = false, sharp = 0, shadows = 2, grass = 1, edges = 1, corners = true, fps = 1, bright = 1.0,
+	all = 1.0, sounds = 1.0, nature = 1.0, lions = 1.0, animals = 1.0, steps = 1.0, quiet = false, music = 0.7, music_on = true, sound_on = true,
+	full = false, res = 0, shadows = 2, grass = 1, edges = 1, corners = true, fps = 1, bright = 1.0,
 	mouse = 1.0, stick = 1.0, flip = false, run_once = false, stalk_once = false, follow = true,
 	size = 1, colours = 0, compass = true, mini = true, paws = true, names = true, motion = true, prompts = true, shake = true, wide = 58.0, rate = false,
 	natural = false, cars = 1, tips = true, need = 1, wounds = 1, day = 1, save = 1}
@@ -11,6 +11,12 @@ const DEF := {
 const KEYS := [["forward", "Walk forward", [KEY_W, KEY_UP]], ["back", "Walk back", [KEY_S, KEY_DOWN]], ["left", "Walk left", [KEY_A, KEY_LEFT]], ["right", "Walk right", [KEY_D, KEY_RIGHT]], ["sprint", "Run", [KEY_SHIFT]], ["jog", "Trot", [KEY_F]], ["stalk", "Stalk low", [KEY_CTRL, KEY_C]], ["jump", "Leap", [KEY_SPACE]], ["rest", "Sit, lie down", [KEY_X]],
 	["lock", "Choose an animal", [KEY_TAB]], ["attack", "Attack, eat, drink", [KEY_E]], ["carry", "Carry a kill", [KEY_G]], ["roar", "Roar", [KEY_R]], ["ask", "Ask for help", [KEY_Q]], ["stay", "Wait or follow", [KEY_T]], ["family", "Call the family", [KEY_Z]], ["cubs", "Cubs come or hide", [KEY_K]],
 	["court", "Stay together", [KEY_B]], ["mark", "Mark the border", [KEY_L]], ["sight", "Night eyes", [KEY_V]], ["later", "Let time pass", [KEY_N]], ["map", "Map", [KEY_M]], ["journal", "Journal", [KEY_J]], ["help", "Help", [KEY_H]], ["quicksave", "Save now", [KEY_F5]], ["drone", "Fly the drone", [KEY_P]], ["steer", "Lead the lion from the drone", [KEY_O]]]
+## No longer in the menu: these always keep the value above, whatever an older settings file says.
+const GONE := ["nature", "lions", "animals", "steps", "music_on", "sound_on", "follow", "compass", "paws", "names", "motion", "wounds", "cars", "natural", "save"]
+## Two that are set together: the first is in the menu, the second follows it.
+const WITH := {run_once = "stalk_once", prompts = "tips"}
+## How many lines the land is drawn with. 0: the game finds out by itself. The last one: as many as the screen has.
+const LINES := [0, 720, 900, 1080, 1440, 2160, 100000]
 const LOOKS := [{shadows = 1, grass = 0, edges = 0, corners = false}, {shadows = 2, grass = 1, edges = 1, corners = true}, {shadows = 3, grass = 2, edges = 2, corners = true}]
 const BUSES := {nature = "Nature", lions = "Lions", animals = "Animals", steps = "Steps"}
 static var v := DEF.duplicate()
@@ -22,16 +28,20 @@ static func read() -> void:
 	v = DEF.duplicate(); keys = {}; var f := ConfigFile.new()
 	if f.load(FILE) == OK:
 		for k in DEF:
+			if k in GONE: continue
 			var x: Variant = f.get_value("settings", k, DEF[k])
 			if typeof(x) == typeof(DEF[k]): v[k] = x
-		_clamp()
+		_clamp(); for k in WITH: v[WITH[k]] = v[k]
+		if f.get_value("settings", "music_on", true) == false: v.music = 0.0      # from the time when each had a switch of its own
+		if f.get_value("settings", "sound_on", true) == false: v.sounds = 0.0
+		if look() < 0: v.merge(LOOKS[1], true)
 		for a in KEYS: var n: Variant = f.get_value("keys", a[0], 0); if n is int and n > 0: keys[a[0]] = n
 	bind()
-const LIMITS := {all = [0.0, 1.0], nature = [0.0, 1.0], lions = [0.0, 1.0], animals = [0.0, 1.0], steps = [0.0, 1.0], music = [0.0, 1.0], bright = [0.7, 1.4], mouse = [0.2, 3.0], stick = [0.2, 3.0], wide = [48.0, 75.0], cars = [0, 2], sharp = [0, 3], shadows = [0, 3], grass = [0, 2], edges = [0, 2], fps = [0, 1], size = [0, 3], colours = [0, 1], need = [0, 2], wounds = [0, 2], day = [0, 3], save = [0, 3]}
+const LIMITS := {all = [0.0, 1.0], sounds = [0.0, 1.0], nature = [0.0, 1.0], lions = [0.0, 1.0], animals = [0.0, 1.0], steps = [0.0, 1.0], music = [0.0, 1.0], bright = [0.7, 1.4], mouse = [0.2, 3.0], stick = [0.2, 3.0], wide = [48.0, 75.0], cars = [0, 2], res = [0, 6], shadows = [0, 3], grass = [0, 2], edges = [0, 2], fps = [0, 1], size = [0, 3], colours = [0, 1], need = [0, 2], wounds = [0, 2], day = [0, 3], save = [0, 3]}
 static func _clamp() -> void: for k in LIMITS: v[k] = clamp(v[k], LIMITS[k][0], LIMITS[k][1])
 static func write() -> void:
 	dirty = false; var f := ConfigFile.new()
-	for k in v: f.set_value("settings", k, v[k])
+	for k in DEF: if not k in GONE: f.set_value("settings", k, v[k])
 	for a in keys: f.set_value("keys", a, keys[a])
 	if f.save(FILE) != OK: push_warning("Settings could not be saved")
 
@@ -57,7 +67,7 @@ static func buses() -> void:
 static func levels() -> void:
 	AudioServer.set_bus_volume_linear(0, 0.0 if v.quiet and away else v.all * v.all)
 	for k in BUSES: AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(BUSES[k]), v[k] * v[k])
-	var mu := AudioServer.get_bus_index("Music"); AudioServer.set_bus_volume_linear(mu, v.music * v.music); AudioServer.set_bus_mute(mu, not v.music_on); AudioServer.set_bus_mute(AudioServer.get_bus_index("Sounds"), not v.sound_on)
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index("Sounds"), v.sounds * v.sounds); var mu := AudioServer.get_bus_index("Music"); AudioServer.set_bus_volume_linear(mu, v.music * v.music); AudioServer.set_bus_mute(mu, not v.music_on); AudioServer.set_bus_mute(AudioServer.get_bus_index("Sounds"), not v.sound_on)
 ## Every sound finds its own channel when it is added to the world.
 static func sort_sound(n: Node) -> void:
 	if not (n is AudioStreamPlayer3D or n is AudioStreamPlayer) or n.get_parent() is Music: return
@@ -72,6 +82,7 @@ static func apply(M: Node, only := "") -> void:
 	Engine.max_fps = 30 if v.fps == 0 else 0
 	if on.call(["full"]) and not M.testing and (only != "" or v.full) and v.full != whole(): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v.full else DisplayServer.WINDOW_MODE_WINDOWED)
 	if on.call(["edges"]): var w := M.get_viewport(); w.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][v.edges]      # multisampling halves the frame rate in all this grass
+	if on.call(["res", "full"]): M.fit(true)
 	if M.day == null: return
 	var e: Environment = M.day.env; e.ssao_enabled = v.corners; e.adjustment_brightness = v.bright; var s: DirectionalLight3D = M.day.sun
 	if on.call(["shadows"]):

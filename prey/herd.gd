@@ -91,7 +91,7 @@ func _physics_process(dt: float) -> void:
 	for a in _alarms: a[1] -= dt; if a[1] <= 0.0 and is_instance_valid(a[0]): a[0].spook()
 	_alarms = _alarms.filter(func(a: Array) -> bool: return a[1] > 0.0)
 	if fright != null and (not is_instance_valid(fright) or fright.down() or fright.p2().distance_to(centre) > 130.0): fright = null
-	for m in members: m.think(dt, lions)
+	for m in members: m.settle = maxf(m.settle - dt, 0.0); m.think(dt, lions)      # the living too: otherwise a herd you once came near never rests again
 	for m in members.duplicate():                                  # carcasses fade from the world once left behind
 		if m.state == Prey.DEAD and not lions.any(func(l: Lion) -> bool: return l.hunt.prey == m) and (m.meat <= 0.0 and m.dead_for > 40.0 or m.dead_for > (2400.0 if m.stored else 240.0)) and cam_dist(m.position) > 35.0: members.erase(m); m.queue_free()
 	if alive() < count:

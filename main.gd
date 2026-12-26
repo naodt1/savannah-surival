@@ -24,6 +24,7 @@ func _enter_tree() -> void:
 	var user := OS.get_cmdline_user_args(); if not user.is_empty(): Options.FILE = "user://test_settings.cfg"      # tests never touch the player's own settings
 	Options.buses(); if not get_tree().node_added.is_connected(Options.sort_sound): get_tree().node_added.connect(Options.sort_sound)
 	Options.read(); Options.levels(); if user.is_empty() and Options.v.full: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)      # before the intro begins
+	fit(true)
 	var pads := {sprint = JOY_BUTTON_RIGHT_SHOULDER, stalk = JOY_BUTTON_LEFT_SHOULDER, jump = JOY_BUTTON_A, roar = JOY_BUTTON_Y, jog = JOY_BUTTON_LEFT_STICK, rest = JOY_BUTTON_B, attack = JOY_BUTTON_X, ask = JOY_BUTTON_DPAD_UP, stay = JOY_BUTTON_DPAD_DOWN, lock = JOY_BUTTON_RIGHT_STICK, carry = JOY_BUTTON_DPAD_LEFT, family = JOY_BUTTON_DPAD_RIGHT}
 	for a in pads:
 		if InputMap.action_get_events(a).any(func(q: InputEvent) -> bool: return q is InputEventJoypadButton): continue
@@ -87,6 +88,18 @@ func _stands(i: Intro, part: float) -> void:
 	if i: i.part = part
 	elif is_instance_valid(screens.rings): screens.rings.part = part
 var _part := 0.0
+static var kept: Array[Resource] = []      # stays in memory, so that nothing has to be read from the disk while you play
+## Everybody's body and voice, and every sound that is otherwise read the first time it is heard.
+func _fetch(i: Intro) -> void:
+	if not kept.is_empty(): return
+	var l: Array[String] = []; for b: String in Tourist.WOMEN + Tourist.MEN + [Tourist.GUIDE]: l.append(Tourist.DIR + b + ".scn")
+	for b in ["moves_f.res", "moves_m.res"]: l.append(Tourist.DIR + b)
+	for d in ["res://audio/", "res://audio/people/", "res://audio/people/lines/"]:
+		for f in ResourceLoader.list_directory(d): if f.get_extension() in ["wav", "ogg"] or f.get_extension() == "mp3" and d != "res://audio/": l.append(d + f)
+	var t := Time.get_ticks_msec()
+	for f in l:
+		kept.append(load(f)); if Time.get_ticks_msec() - t > 12: await _step(i, minf(_part + 0.0005, 0.92)); t = Time.get_ticks_msec()
+	Scars.wild(9.0, true)
 func _build(i: Intro = null) -> void:
 	_sky(); await _step(i, 0.06)
 	world = Savanna.new(); world.gently = not testing; world.rest.connect(func() -> void: _stands(i, minf(_part + 0.03, 0.34))); add_child(world)
@@ -120,7 +133,7 @@ func _build(i: Intro = null) -> void:
 	visitors = Visitors.new(); visitors.world = world; visitors.lion = lion; visitors.lions = cattle.lions; visitors.herds = herds; visitors.day = day; visitors.tracks = Savanna.tracks(); visitors.lookouts.assign(Savanna.LOOKOUTS); add_child(visitors); await visitors.build()
 	camp = Camp.new(); camp.world = world; camp.city = city; camp.V = visitors; camp.day = day; camp.lion = lion; camp.life = life; add_child(camp); await camp.build(); lion.swiped.connect(camp.struck); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: camp.forget())
 	voices = Voices.new(); voices.village = village; voices.camp = camp; voices.visitors = visitors; voices.lion = lion; voices.day = day; voices.life = life; voices.realm = realm if prides.is_inside_tree() else null; add_child(voices)
-	await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); camp.note.connect(hud.say); hud.camp = camp; hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
+	await _step(i, 0.9); await _fetch(i); await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); camp.note.connect(hud.say); hud.camp = camp; hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
 	add_child(preload("res://world/dust.gd").new())
 	add_child(Ambience.new()); music = Music.new(); music.M = self; add_child(music)
 	var veil := CanvasLayer.new(); veil.layer = 0; var vr := ColorRect.new(); vr.set_anchors_preset(Control.PRESET_FULL_RECT); vr.mouse_filter = Control.MOUSE_FILTER_IGNORE; var vm := ShaderMaterial.new(); vm.shader = load("res://ui/night.gdshader"); vr.material = vm; veil.add_child(vr); add_child(veil); day.veil = vm; day.apply()
@@ -147,20 +160,27 @@ func _sky() -> void:
 	day = Daytime.new(); day.sun = sun; day.env = e; day.sky = p; add_child(day); day.apply()
 
 ## Keeps play smooth: when frames take too long, the 3D picture is drawn slightly smaller and sharpened up again.
-var _res := 1.0; var _top := 1.0; var _avg := 0.016; var _wait := 3.0
+var _res := 1.0; var _top := 1.0; var _avg := 0.016; var _wait := 3.0; var _tall := 0; var _fell := false
+## The land has a resolution of its own; the writing is always as sharp as the screen. A big screen starts low and works its way up.
+func fit(again := false) -> void:
+	var h := DisplayServer.window_get_size().y; if h <= 0 or h == _tall and not again or testing and Options.v.res == 0: return
+	_tall = h; _wait = 3.0; _avg = 0.016; _fell = false; _top = minf(1.0, (1100.0 if Options.v.res == 0 else float(Options.LINES[Options.v.res])) / h); _scale(_top)
 func _process(dt: float) -> void:
 	if testing or day == null: return
-	if Options.v.sharp > 0: _scale([1.0, 1.0, 0.8, 0.6][Options.v.sharp]); return
-	var goal := 1.0 / 30.0 if Options.v.fps == 0 else 1.0 / 60.0; var least := clampf(1100.0 / DisplayServer.window_get_size().y, 0.33, 0.6)      # a very large screen may go lower
+	fit(); if Options.v.res > 0: return
+	var goal := 1.0 / 30.0 if Options.v.fps == 0 else 1.0 / 60.0; var least := clampf(900.0 / _tall, 0.2, 0.6)      # a very large screen may go lower
 	_avg = lerpf(_avg, minf(dt, 0.1), 0.05); _wait -= dt
 	if _wait > 0.0: return
 	var to := _res
-	if _avg > goal * 1.17 and _res > least: to = maxf(_res - (0.12 if _avg > goal * 1.68 else 0.06), least); _top = to + 0.03; _wait = 1.0
+	if _avg > goal * 1.17 and _res > least: to = maxf(_res - (0.12 if _avg > goal * 1.68 else 0.06), least); _top = to + 0.03; _wait = 1.0; _fell = true
 	elif _avg < goal * 1.032 and _res < _top: to = minf(_res + 0.03, _top); _wait = 4.0
-	elif _avg < goal * 1.032 and _top < 1.0: _top = minf(_top + 0.03, 1.0); _wait = 20.0
+	elif _avg < goal * 1.032 and _top < 1.0: _top = minf(_top + (0.03 if _fell else 0.08), 1.0); _wait = 20.0 if _fell else 5.0
 	_scale(to)
 func _scale(to: float) -> void:
-	if to != _res: _res = to; var v := get_viewport(); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if to < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = to
+	if to != _res: _res = to; var v := get_viewport(); v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if to > 0.99 else _sharpener(); v.scaling_3d_scale = to
+## On a Mac the graphics chip has its own way to sharpen a smaller picture, four times as quick as the common one on a very large screen.
+func _sharpener() -> Viewport.Scaling3DMode:
+	var d := RenderingServer.get_rendering_device(); return Viewport.SCALING_3D_MODE_METALFX_SPATIAL if d and d.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL) else Viewport.SCALING_3D_MODE_FSR
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT or w == NOTIFICATION_APPLICATION_FOCUS_IN: Options.away = w == NOTIFICATION_APPLICATION_FOCUS_OUT; if day: Options.apply(self, "quiet")
 

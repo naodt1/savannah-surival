@@ -265,7 +265,7 @@ func arrive(n: int) -> Pride:
 
 # ---------------------------------------------------------------- blows
 func _land_blow(by: Lion) -> void:
-	await get_tree().create_timer(0.17, false).timeout
+	await get_tree().create_timer(LionRig.SWIPE_HITS, false).timeout
 	if by.health <= 0.0 or by._stagger > 0.0 or life.over: return
 	var fwd := Vector3(-sin(by.heading), 0, -cos(by.heading)); var best: Lion = null; var bd := 2.35
 	for o: Lion in get_tree().get_nodes_in_group("lions"):
