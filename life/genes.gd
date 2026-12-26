@@ -7,6 +7,14 @@ const PALE := [0.92, 0.46, 0.94, 0.26]                                          
 const MANE := [["b5aca0", "8b837a", "675f58"], ["b8986c", "5f4b38", "1d1915"], ["f7f0e0", "efe5cf", "e0d2b4"], ["a5865c", "594835", "2c241b"]]      # around the face, between, outer edge
 const OWN := ["muzzle", "cheeks", "limbs", "belly", "ears", "head", "height"]      # its own face and body, -1 .. 1
 const FINE := ["spots", "lines", "nose", "eyes"]                                    # 0 .. 1
+## How far each may go and still look like a lion, tried out on the model: a slimmer muzzle bares the teeth, larger ears belong in a cartoon. In the wild they stay
+## within -1 .. 1; the lion you make, and its cubs, may use all of it.
+const SPAN := {muzzle = [-1.2, 2.2], cheeks = [-2.0, 2.2], limbs = [-1.6, 1.5], belly = [-1.2, 2.0], ears = [-1.2, 1.0], head = [-1.2, 1.2], height = [-1.6, 1.6], shade = [-2.0, 2.0], marks = [-2.0, 2.0], build = [-1.0, 1.0],
+	spots = [0.0, 1.5], lines = [0.0, 1.0], nose = [0.0, 1.0], eyes = [0.0, 1.0], dark = [0.0, 1.0], gold = [0.08, 1.0], fur = [0.0, 1.0], reach = [0.05, 1.0]}
+## The colour of the eyes: brown, amber or gold; paler and greyer in white lions. Never blue as in a cub.
+static func iris(g: Dictionary) -> Vector3:
+	var x := float(g.eyes); var c := Vector3(0.50, 0.44, 0.42).lerp(Vector3(1.0, 1.0, 0.95), smoothstep(0.0, 0.45, x)).lerp(Vector3(1.45, 1.55, 1.05), smoothstep(0.5, 1.0, x))
+	return c.lerp(Vector3(1.0, 1.45, 2.6), 0.75) if kind(g) == WHITE else c
 ## build -1 lean .. 1 heavy; fur 0 thin .. 1 thick; reach: how far a mane covers shoulders and belly; shade: a touch lighter or darker than others of its type.
 ## marks -1 pale belly, legs and muzzle .. 1 dark back and dark legs.
 static func plain() -> Dictionary: return {dark = 0.85, gold = 0.45, kind = [BLACK_MANE, BLACK_MANE], shade = 0.0, build = 0.0, fur = 0.5, reach = 0.65, marks = 0.0, muzzle = 0.0, cheeks = 0.0, limbs = 0.0, belly = 0.0, ears = 0.0, head = 0.0, height = 0.0, spots = 0.25, lines = 0.3, nose = 0.7, eyes = 0.5, seed = 0.0}
@@ -22,9 +30,9 @@ static func own(g: Dictionary) -> void:
 ## A cub is of one parent's type, now and then of one that a parent only carried. Everything else lands between the two, usually nearer to one of them.
 static func mix(a: Dictionary, b: Dictionary) -> Dictionary:
 	var g := {}; a = read(a); b = read(b)
-	for k in ["build", "shade", "fur", "reach", "marks", "dark", "gold"]: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.16 if k in ["build", "marks"] else 0.08), 0.0 if k in ["fur", "reach", "dark", "gold"] else -1.0, 1.0)
-	for k in OWN: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.22), -1.0, 1.0)
-	for k in FINE: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.12), 0.0, 1.0)
+	for k in ["build", "shade", "fur", "reach", "marks", "dark", "gold"]: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.16 if k in ["build", "marks"] else 0.08), minf(SPAN[k][0], 0.0), SPAN[k][1])
+	for k in OWN: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.22), SPAN[k][0], SPAN[k][1])
+	for k in FINE: g[k] = clampf(lerpf(a[k], b[k], smoothstep(0.1, 0.9, randf())) + randfn(0.0, 0.12), SPAN[k][0], SPAN[k][1])
 	g.seed = randf() * 90.0
 	g.kind = [a.kind[int(randf() < 0.15)], b.kind[int(randf() < 0.15)]]; if randf() < 0.5: g.kind.reverse()
 	return g

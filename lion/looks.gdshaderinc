@@ -24,7 +24,7 @@ vec3 signed_coat(vec3 a, vec3 p) {
 	float lit = dot(a, vec3(0.35, 0.5, 0.15)); float w = max(near2(p, vec3(0.022, 0.846, -1.165), 0.052), max(0.62 * near2(p, vec3(0.045, 0.885, -1.215), 0.030), max(0.50 * near2(p, vec3(0.086, 1.016, -1.135), 0.017), 0.5 * near2(p, vec3(0.03, 0.84, -1.06), 0.075))));
 	w = max(w, 0.40 * (1.0 - smoothstep(0.03, 0.12, p.y)));
 	a = mix(a, vec3(0.84, 0.79, 0.71) * clamp(0.34 + lit * 1.9, 0.0, 1.05), clamp(w * 1.25, 0.0, 1.0) * bib);
-	return mix(a, vec3(0.52, 0.27, 0.23), signs.w * 0.85 * near2(p, vec3(0.0, 0.925, -1.25), 0.030));
+	return mix(a, vec3(0.50, 0.25, 0.215), signs.w * 0.85 * (1.0 - smoothstep(0.12, 0.26, lit)) * smoothstep(0.25, 0.6, near2(p, vec3(0.0, 0.905, -1.255), 0.050)) * (1.0 - smoothstep(0.925, 0.945, p.y)));      // only the bare skin of the nose, not the hair above it
 }
 // x = how much bare skin, y = how fresh, z = a piece is missing here
 vec3 scars(vec3 p) {

@@ -704,11 +704,11 @@ func rivals(a: PackedStringArray) -> void:
 		print("12 days: group counts ", seen, " hold %.2f" % P.hold, " taken ", P.taken); for l in F.story: print("  story ", l)
 
 func create_test() -> void:
-	var U: Screens = M.screens; var F: Life = M.life; U.title(); await frames(30); U._create(); U._hold_turn = 999.0; U._turn = 4.75; await frames(40); await snap("make_start"); var i := 0
+	var U: Screens = M.screens; var F: Life = M.life; U.title(); await frames(30); U._create(); LionPage._hold = 999.0; LionPage._turn = 4.75; await frames(40); await snap("make_start"); var i := 0
 	for q in [[true, -1.0, 0, 0.1], [true, 1.0, 1, 1.0], [true, 0.0, 2, 0.5], [true, 1.0, 3, 0.8], [false, -1.0, 1, 0.2], [false, 1.0, 3, 0.9]]:
 		F.male = q[0]; F.genes = Genes.plain(); F.genes.merge({build = q[1], kind = [q[2], q[2]], fur = q[3], reach = q[3], seed = 5.0}, true)
-		U._grown = i < 4; U._create(); U._hold_turn = 999.0; U._turn = 4.75; await frames(40); await snap("make_%d" % i); i += 1
-	F.male = true; U._grown = true; U._create(); U._grown = false; F.begin(); await frames(5); print("CREATE after begin: age ", F.age, " size ", snappedf(L.size, 0.01), " wanted ", snappedf(Life.size_at(F.age, true) * Life.frame(F.genes), 0.01))
+		LionPage._grown = i < 4; U._create(); LionPage._hold = 999.0; LionPage._turn = 4.75; await frames(40); await snap("make_%d" % i); i += 1
+	F.male = true; LionPage._grown = true; U._create(); LionPage._grown = false; F.begin(); await frames(5); print("CREATE after begin: age ", F.age, " size ", snappedf(L.size, 0.01), " wanted ", snappedf(Life.size_at(F.age, true) * Life.frame(F.genes), 0.01))
 func breed_test() -> void:
 	seed(4); var F: Life = M.life; L.auto = {x = 0.0}
 	for q in [[1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]]:

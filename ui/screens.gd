@@ -145,107 +145,13 @@ func _draw_title(c: Control) -> void:
 
 # ---------------------------------------------------------------- the opening
 # ---------------------------------------------------------------- making your lion
-var _turn := 0.9; var _hold_turn := 0.0; var _bars: Control
-## the coat, the mane's outer edge; and the name of a lioness of that type
-## With "natural only": what grows wild around the city. The numbers are how dark the mane is and how golden the coat.
-const NATURAL := [["Blond", Color("d6bf95"), Color("b99b6c"), "Sandy", 0.08, 0.15], ["Brown", Color("b3946c"), Color("5f4b38"), "Tawny", 0.5, 0.45], ["Black", Color("ba8f55"), Color("1d1915"), "Golden", 0.95, 0.75]]
-static func _pick_type(g: Dictionary, i: int) -> void:
-	if Options.v.natural: g.kind = [Genes.BLACK_MANE, Genes.BLACK_MANE]; g.dark = NATURAL[i][4]; g.gold = NATURAL[i][5]
-	else: g.kind = [i, i]; g.dark = 0.85; g.gold = 0.45
-const COATS := [["Greyish", Color("a59c91"), Color("675f58"), "Greyish"], ["Black mane", Color("b3946c"), Color("1b1618"), "Tawny"], ["White", Color("f4efe2"), Color("d8c7a4"), "White"], ["Dark brown", Color("b07a35"), Color("35241a"), "Dark brown"]]
-var _first: Pride; var _grown := false
-var _when: Panel; var _coats: Control
-var _marks := 0
-func _mark_lion() -> void:
-	var l: Array = []; var want: int = [0, 3, 8][_marks]; for i in 40: if l.size() < want: for s in Scars.wild(9.0, true): if l.size() < want: l.append(s)
-	for s in l: s.t = Scars.today - 30.0
-	M.lion.scars = l
-func _create() -> void:
-	if float(M.life.genes.get("seed", 0.0)) == 0.0: Genes.own(M.life.genes)      # a face of its own
-	if Options.v.natural and Genes.kind(M.life.genes) != Genes.BLACK_MANE: _pick_type(M.life.genes, 1)
-	if page != "create": M.lion.pose = 0; M.lion.rig.settle(0); _marks = 0; _grown = false; M.lion.scars = []
-	var again := page == "create"; var r := _open("create"); var F: Life = M.life; if not again: _turn = 4.75
-	M.day.hour = 8.6; M.day.apply(); for q in [M.mate, M.sister]: if q: q.me.visible = false
-	var pad := Control.new(); pad.set_anchors_preset(Control.PRESET_FULL_RECT); r.add_child(pad)                      # drag anywhere on the picture to turn him
-	pad.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: _turn -= e.relative.x * 0.008; _hold_turn = 5.0)
-	var side := Control.new(); side.set_anchors_preset(Control.PRESET_FULL_RECT); side.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(side)
-	side.draw.connect(func() -> void:
-		var h := _view().y; var edge := PackedVector2Array([Vector2.ZERO]); for i in 41: var y := h * i / 40.0; edge.append(Vector2(574.0 + 9.0 * sin(i * 1.9) + 6.0 * sin(i * 4.3 + 1.0), y))
-		edge.append(Vector2(0, h)); var sh := PackedVector2Array(); for p in edge: sh.append(p + (Vector2(9, 0) if p.x > 0 else Vector2.ZERO))
-		side.draw_colored_polygon(sh, Color(0, 0, 0, 0.25)); side.draw_colored_polygon(edge, Look.PAPER); _contours(side, Vector2(470, h * 0.97), 330.0, 0.09); side.draw_line(Vector2(64, 104), Vector2(520, 104), Color(Look.EARTH, 0.8), 2.0))
-	var t := Look.label("Your lion", "head", 40, Look.INK, 2); t.position = Vector2(64, 42); r.add_child(t); var y := 124.0
-	var nm := LineEdit.new(); nm.text = F.his_name; nm.max_length = 12; nm.position = Vector2(196, y - 4); nm.size = Vector2(300, 40); nm.add_theme_font_override("font", Look.font("hand")); nm.add_theme_font_size_override("font_size", 25); nm.add_theme_color_override("font_color", Look.INK); nm.add_theme_color_override("caret_color", Look.EARTH); nm.context_menu_enabled = false
-	for s in ["normal", "focus"]: var b := StyleBoxFlat.new(); b.bg_color = Color(1, 1, 1, 0.0); b.border_color = Look.EARTH if s == "focus" else Look.FADED; b.border_width_bottom = 2; b.content_margin_left = 4; nm.add_theme_stylebox_override(s, b)
-	r.add_child(nm); nm.text_changed.connect(func(q: String) -> void: F.his_name = q.strip_edges() if q.strip_edges() != "" else ("Jabari" if F.male else "Nia")); _row(r, "Name", y); y += 58
-	var sex := func(i: int) -> void:
-		var own: bool = F.his_name in (Life.SONS if F.male else Life.DAUGHTERS); F.male = i == 0
-		if own: F.his_name = (Life.SONS if F.male else Life.DAUGHTERS).pick_random(); nm.text = F.his_name
-	_row(r, "Sex", y); _choice(r, y, ["Lion", "Lioness"], 0 if F.male else 1, sex); y += 58
-	_row(r, "Build", y); _choice(r, y, ["Lean", "Medium", "Heavy"], 0 if F.genes.build < -0.33 else 2 if F.genes.build > 0.33 else 1, func(i: int) -> void: F.genes.build = i - 1.0); y += 58
-	_row(r, "Type", y); _coats = _swatches(r, y, NATURAL if Options.v.natural else COATS, (0 if F.genes.dark < 0.3 else 1 if F.genes.dark < 0.7 else 2) if Options.v.natural else Genes.kind(F.genes), func(i: int) -> void: _pick_type(F.genes, i)); y += 86
-	_row(r, "Fur", y); var s := HSlider.new(); s.min_value = 0.0; s.max_value = 1.0; s.step = 0.05; s.value = F.genes.fur; s.position = Vector2(196, y + 2); s.size = Vector2(300, 30); _slider(s); r.add_child(s); s.value_changed.connect(func(q: float) -> void: F.genes.fur = q; F.genes.reach = clampf(q * 1.1, 0.05, 1.0); _shown())
-	for e in [["thin", 196.0], ["thick", 462.0]]: var l := Look.label(e[0], "ital", 17, Look.FADED); l.position = Vector2(e[1], y + 28); r.add_child(l)
-	y += 66
-	_row(r, "Scars", y); _choice(r, y, ["None", "A few", "Many"], _marks, func(i: int) -> void: _marks = i; _mark_lion()); y += 54
-	_bars = Control.new(); _bars.position = Vector2(64, y); _bars.size = Vector2(460, 170); _bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(_bars); _bars.draw.connect(_draw_bars)
-	var row := HBoxContainer.new(); row.position = Vector2(58, _view().y - 82); row.add_theme_constant_override("separation", 26); r.add_child(row)
-	var go := Look.button("Begin", 30, func() -> void: _through(func() -> void: _grown = false; F.begin(); _bring(); _begin(), Color.BLACK, 0.1)); row.add_child(go)
-	row.add_child(Look.button("Surprise me", 24, func() -> void: F.male = randf() < 0.5; F.his_name = (Life.SONS if F.male else Life.DAUGHTERS).pick_random(); var g := Genes.wild(); g.build = [-1.0, 0.0, 1.0].pick_random(); _pick_type(g, randi() % (3 if Options.v.natural else 4)); g.reach = clampf(g.fur * 1.1, 0.05, 1.0); F.genes = g; _create()))
-	row.add_child(Look.button("Back", 24, title)); var hint := Look.label("Drag to turn.", "ital", 19, Color(1, 1, 1, 0.75)); r.add_child(hint); hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 30); _card = Control.new(); _card.size = Vector2(390, 470); _card.position = Vector2(_view().x - 420, 30); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(_card); _card.draw.connect(_draw_card); hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); hint.add_theme_constant_override("shadow_outline_size", 6); hint.add_theme_color_override("font_color", Color("f6ecd4"))
-	_when = Panel.new(); _when.add_theme_stylebox_override("panel", Look.paper()); _when.size = Vector2(404, 54); _when.position = Vector2(620, _view().y - 84); r.add_child(_when); _choice(_when, 17, ["Now, at three", "Grown, at five"], 1 if _grown else 0, func(i: int) -> void: _grown = i == 1); (_when.get_child(-1) as Control).position = Vector2(14, 9)
-	_shown(); go.grab_focus()
-func _row(r: Control, t: String, y: float) -> Label: var l := Look.label(t, "bold", 23); l.position = Vector2(64, y); r.add_child(l); return l
-func _choice(r: Control, y: float, names: Array, now: int, set_to: Callable) -> void:
-	var row := HBoxContainer.new(); row.position = Vector2(190, y - 6); row.add_theme_constant_override("separation", 8); r.add_child(row); var all: Array[Button] = []
-	for i in names.size(): var b := Look.button(names[i], 22); all.append(b); row.add_child(b)
-	var mark := func(k: int) -> void: for i in all.size(): var on := StyleBoxFlat.new(); on.bg_color = Color(Look.EARTH, 0.92 if i == k else 0.0); on.set_corner_radius_all(3); on.set_content_margin_all(6); on.content_margin_left = 12; on.content_margin_right = 12; all[i].add_theme_stylebox_override("normal", on); all[i].add_theme_stylebox_override("hover", on); all[i].add_theme_stylebox_override("pressed", on); for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]: all[i].add_theme_color_override(c, Look.PAPER if i == k else Look.INK)
-	mark.call(now); for i in all.size(): all[i].pressed.connect(func() -> void: set_to.call(i); mark.call(i); _shown())
-func _swatches(r: Control, y: float, of: Array, now: int, set_to: Callable) -> Control:
-	var row := HBoxContainer.new(); row.position = Vector2(196, y - 4); row.add_theme_constant_override("separation", 4); r.add_child(row); var pick := [now]
-	for i in of.size():
-		var b := Button.new(); b.flat = true; b.custom_minimum_size = Vector2(86, 64); row.add_child(b); for q in ["normal", "hover", "pressed", "focus", "disabled"]: b.add_theme_stylebox_override(q, StyleBoxEmpty.new())
-		b.draw.connect(func() -> void:
-			var mid := b.size.x * 0.5; var c := Vector2(mid, 21); b.draw_circle(c, 19.0, of[i][1], true, -1.0, true); if M.life.male: b.draw_arc(c, 15.5, 0, TAU, 40, of[i][2], 7.0, true)
-			b.draw_arc(c, 19.0, 0, TAU, 40, Color(Look.INK, 0.45), 1.2, true)
-			if pick[0] == i or b.has_focus() or b.is_hovered(): b.draw_arc(c, 23.5, 0, TAU, 44, Color(Look.EARTH, 1.0 if pick[0] == i else 0.4), 3.0, true)
-			var f := Look.font("ital"); var nm: String = of[i][0 if M.life.male else 3]; b.draw_string(f, Vector2(mid - f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x * 0.5, 61), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Look.INK if pick[0] == i else Look.FADED))
-		b.pressed.connect(func() -> void: pick[0] = i; set_to.call(i); _shown(); for o in row.get_children(): o.queue_redraw())
-		b.mouse_entered.connect(b.queue_redraw); b.mouse_exited.connect(b.queue_redraw)
-	return row
+var _first: Pride
+func _create() -> void: LionPage.open(self)
 func _slider(s: HSlider) -> void:
 	var line := StyleBoxFlat.new(); line.bg_color = Look.FADED; line.content_margin_top = 2; line.content_margin_bottom = 2; line.set_corner_radius_all(2); s.add_theme_stylebox_override("slider", line); var full: StyleBoxFlat = line.duplicate(); full.bg_color = Look.EARTH
 	for q in ["grabber_area", "grabber_area_highlight"]: s.add_theme_stylebox_override(q, full)
 	var g := GradientTexture2D.new(); var gr := Gradient.new(); gr.offsets = [0.0, 0.88, 1.0]; gr.colors = [Look.EARTH, Look.EARTH, Color(Look.EARTH, 0.0)]; g.gradient = gr; g.fill = GradientTexture2D.FILL_RADIAL; g.fill_from = Vector2(0.5, 0.5); g.fill_to = Vector2(1.0, 0.5); g.width = 22; g.height = 22
 	for q in ["grabber", "grabber_highlight"]: s.add_theme_icon_override(q, g)
-## Puts the choices onto the lion you see.
-func _shown() -> void:
-	M.life.apply(); if _grown and M.life.male: M.lion.set_size(Life.size_at(5.5, true) * Life.frame(M.life.genes)); M.lion.rig.set_age(5.5, true)
-	if is_instance_valid(_when): _when.visible = M.life.male
-	if is_instance_valid(_coats): for q in _coats.get_children(): q.queue_redraw()
-	if _bars: _bars.queue_redraw()
-	if is_instance_valid(_card): _card.queue_redraw()
-func _draw_bars() -> void:
-	var g: Dictionary = M.life.genes; var m: bool = M.life.male; var y := 14.0; var f := Look.font("")
-	for q in [["Speed", Genes.speed(g, m), 0.90, 1.12, "%d km/h" % roundi(Lion.GALLOP * 3.6 * Genes.speed(g, m) * M.lion.vigour * M.lion.pace)], ["Breath", Genes.wind(g), 0.80, 1.18, ""], ["Bite and hold", Genes.grip(g, m), 0.50, 1.35, ""], ["Fighting", Genes.strike(g, m) * Genes.guard(g, m), 0.35, 1.50, ""], ["Appetite", Genes.hunger(g, m), 0.70, 1.20, ""]]:
-		_bars.draw_string(f, Vector2(0, y + 5), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Look.INK); var w := 300.0 * clampf(inverse_lerp(q[2], q[3], q[1]), 0.04, 1.0); _bars.draw_rect(Rect2(132, y - 5, 300, 9), Color(Look.INK, 0.12)); _bars.draw_rect(Rect2(132, y - 5, w, 9), Look.BLOOD if q[0] == "Appetite" else Look.OCHRE)
-		if q[4] != "": _bars.draw_string(Look.font("ital"), Vector2(364, y - 9), q[4], HORIZONTAL_ALIGNMENT_RIGHT, 68, 16, Look.FADED)
-		y += 29.0
-	_bars.draw_string(Look.font("ital"), Vector2(0, y + 7), "Cubs take after both parents, each in its own way.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Look.EARTH)
-func _orbit(dt: float) -> void:
-	var L: Lion = M.lion; L.pose = 0; _hold_turn -= dt; if _hold_turn < 0.0: _turn += dt * 0.16
-	var a := L.heading + _turn; var mid := L.global_position + Vector3.UP * 0.72; var at := mid + Vector3(sin(a), 0.10, cos(a)) * 4.3; at.y = maxf(at.y, M.world.ground(at.x, at.z) + 0.5)
-	M.cam.fov = 40.0; M.cam.global_position = at; M.cam.look_at(mid); M.cam.global_position -= M.cam.global_basis.x * 0.52
-## How each sex lives in nature. A guide while choosing, never a rule.
-const LIVES := {true: ["How lions live", [["Alone first", "A young male has no pride. He beats the males of one, and its lionesses may choose him (B)."], ["The border", "Males walk it at dusk, mark it (L) and roar. Old scent draws strange males."], ["Strange males", "Males meet them. If they win, they kill small cubs and take the den."], ["Hunting", "The lionesses do most of it. Males do well from thick cover and on heavy prey."], ["At the meat", "Males eat first. The lionesses wait."], ["The young", "Sons leave when grown. Daughters often stay."]]],
-	false: ["How lionesses live", [["Hunting", "Sisters hunt together, one on each side. They go unseen even in the open."], ["Cubs", "She hides them in the den and nurses them. They need her back within a day. Sisters nurse each other's cubs."], ["The male", "He marks the border, meets strange males, and eats first."], ["New males", "If he is driven off, they kill small cubs, and one takes his place."], ["The young", "Daughters often stay on the land. Sons leave when grown."]]]}
-var _card: Control
-func _draw_card() -> void:
-	var w: Array = LIVES[M.life.male]; _card.draw_style_box(Look.paper(), Rect2(Vector2.ZERO, _card.size)); _card.draw_string(Look.font("head", 1), Vector2(24, 46), w[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Look.INK); _card.draw_line(Vector2(24, 60), Vector2(_card.size.x - 24, 60), Color(Look.EARTH, 0.8), 2.0); var y := 90.0; var f := Look.font(""); var wide := _card.size.x - 48.0
-	for q0 in w[1]:
-		var q := [q0[0], Options.words(q0[1])]
-		_card.draw_string(Look.font("bold"), Vector2(24, y), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Look.EARTH); _card.draw_multiline_string(f, Vector2(24, y + 22), q[1], HORIZONTAL_ALIGNMENT_LEFT, wide, 18, -1, Look.INK); y += 34.0 + f.get_multiline_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, wide, 18).y
-	_card.draw_string(Look.font("ital"), Vector2(24, y + 4), "Only a guide. Live as you like.", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Look.INK)
-	if absf(_card.size.y - y - 24.0) > 2.0: _card.set_deferred("size", Vector2(_card.size.x, y + 24.0)); _card.queue_redraw.call_deferred()
 ## How the land and the cubs stand, for the journal.
 func _news() -> Array:
 	var F: Life = M.life; var P: Prides = M.prides; var out := []
@@ -520,7 +426,7 @@ func _process(dt: float) -> void:
 	if page == "title":
 		var L: Lion = M.lion; for l: Lion in _seated: if is_instance_valid(l): l.pose = AT_EASE; l.rig.sit = float(AT_EASE == 1); l.rig.lie = float(AT_EASE == 2)
 		var t := Time.get_ticks_msec() * 0.00006; var a := L.heading + PI * 0.80 + 0.22 * sin(t * 3.0); var at := L.global_position + Vector3(-sin(a), 0, -cos(a)) * -4.4 + Vector3.UP * 1.25; at.y = maxf(at.y, M.world.ground(at.x, at.z) + 0.7); M.cam.fov = 44.0; M.cam.global_position = at; M.cam.look_at(L.global_position + Vector3.UP * 0.75); M.cam.global_position -= M.cam.global_basis.x * 0.95
-	elif page == "create": _orbit(dt)
+	elif page == "create" and is_instance_valid(LionPage.now): LionPage.now.orbit(dt)
 	elif page == "reel" and not _busy and film: film.roll(dt)
 	elif page in ["chapter", "skip"]:
 		_hold -= dt; if _hold <= 0.0: _resume(); _auto = 0.0 if _leapt else 999.0; _leapt = false

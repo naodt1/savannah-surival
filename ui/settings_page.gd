@@ -73,7 +73,7 @@ func _fill(first := false) -> void:
 		var way := 46.0 if tab > _from else -46.0; var t := create_tween().set_parallel(); t.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 		for c: Control in _body.get_children(): if c != bar: var x := c.position.x; c.position.x = x + way; c.modulate.a = 0.0; t.tween_property(c, "position:x", x, 0.28); t.tween_property(c, "modulate:a", 1.0, 0.24)
 	_from = -1
-func _ink(b: Button, on: bool) -> void:
+static func _ink(b: Button, on: bool) -> void:
 	var s := StyleBoxFlat.new(); s.bg_color = Color(Look.EARTH, 0.92 if on else 0.0); s.set_corner_radius_all(3); s.set_content_margin_all(5); s.content_margin_left = 11; s.content_margin_right = 11
 	var f: StyleBoxFlat = s.duplicate(); f.border_color = Look.INK if on else Look.EARTH; f.border_width_bottom = 3
 	for q in ["normal", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(q, s)

@@ -67,4 +67,4 @@ func pics() -> void:
 	U._chart(); for i in 40: await get_tree().process_frame
 	await snap("map"); U._resume(); U._journal(); for i in 40: await get_tree().process_frame
 	await snap("journal"); U._resume(); F.tell("Jabari and Tano go together from now on."); U.crowned(false); await get_tree().create_timer(6.5).timeout; await snap("crown"); U._resume()
-	Options.v.natural = true; U._create(); await get_tree().create_timer(1.5).timeout; await snap("create"); Options.v.natural = false; U._begin(); await get_tree().create_timer(3.5).timeout; await snap("reel")
+	U._create(); await get_tree().create_timer(1.5).timeout; await snap("create"); U._begin(); await get_tree().create_timer(3.5).timeout; await snap("reel")

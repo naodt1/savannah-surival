@@ -153,9 +153,7 @@ func _own_looks(a: float) -> void:
 		var m := _hair_mats[i]; m.set_shader_parameter("shape", Vector4(g.muzzle, g.cheeks, g.limbs, g.belly) * lerpf(0.6, 1.0, grown)); m.set_shader_parameter("seed", float(g.seed))
 		m.set_shader_parameter("signs", Vector4(lerpf(0.0, 0.75, float(g.spots)), 0.62 * (1.0 - smoothstep(0.2, 1.9, a)), g.lines, clampf(1.0 - float(g.nose) - 0.35 * smoothstep(3.0, 9.0, a) + 0.4 * (1.0 - grown), 0.0, 1.0)))
 	if _eye_mat == null: var e := skel.get_node("Eyes") as MeshInstance3D; _eye_mat = e.mesh.surface_get_material(0).duplicate(); e.set_surface_override_material(0, _eye_mat)
-	var c := Vector3(0.62, 0.55, 0.50).lerp(Vector3(1.0, 1.0, 0.95), smoothstep(0.0, 0.45, float(g.eyes))).lerp(Vector3(1.45, 1.55, 1.05), smoothstep(0.5, 1.0, float(g.eyes)))
-	if Genes.kind(g) == Genes.WHITE: c = c.lerp(Vector3(1.0, 1.45, 2.6), 0.75)
-	_eye_mat.set_shader_parameter("iris", c)
+	_eye_mat.set_shader_parameter("iris", Genes.iris(g))
 func show_scars(list: Array) -> void: for i in 2: Scars.paint(_hair_mats[i], list)
 func set_age(a: float, is_male: bool) -> void:
 	var on := is_male and a > 1.1; skel.get_node("Mane").visible = on; var g := smoothstep(0.9, 4.9, a) * lerpf(1.0, 0.82, smoothstep(10.0, 14.0, a)); var old := smoothstep(9.5, 14.0, a); var coat := Genes.tint(genes); var pale := Genes.pale(genes); var fur: float = genes.fur; var white := Genes.kind(genes) == Genes.WHITE

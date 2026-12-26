@@ -10,6 +10,13 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 2.2, Your lion (branch `park`)
+
+- **A new page for making your lion** (`ui/lion_page.gd`): five small tabs (Basics, Face, Body, Coat, Mane), the lion large beside it, and a camera that comes in close for the face and the mane. Drag to turn, scroll to come closer.
+- **New choices:** eyes, nose, muzzle, cheeks, ears, head, height, legs, belly, coat colour and shade, markings, leg spots, mane colour and spread.
+- **Only what real lions have.** `Genes.SPAN` holds how far each choice may go. Cubs inherit all of it within the same limits.
+- A pink nose now colours the bare skin of the nose, not the hair above it.
+
 ### 2.1, Acacia Camp (branch `park`)
 - **Acacia Camp.** A safari camp in the east, near the Vulture Rocks: tents, a fire, two cars, six guests, a guide and a night watchman. Creep in through the grass behind the tents, steal the sausages, shake a tent, or roar in the middle of dinner and watch what happens. Most of them run for the cars, but one hides out in the grass, one films it, one runs in circles, and now and then somebody faints. The cars really drive away, out through the park gate to the town, and come home later by the same road. In the morning the guide takes a few guests on a game drive. They remember you.
 - **Mouths that move** with the words, and many new lines.
