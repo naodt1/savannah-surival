@@ -9,8 +9,8 @@ var _shot: Image
 var film: Film                    # the opening of a new life
 var _auto := 0.0
 var _then := Callable(); var _hold := 0.0
-const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["P", "fly the drone, and back"], ["O", "lead the lion from the drone"], ["Mouse, wheel", "look, come closer"]]],
-	["Hunting", [["Tab, right click", "choose an animal"], ["E or click", "pounce, hang on, swipe"], ["hold E", "eat, drink"], ["G", "carry a kill, put it down"], ["R", "roar, warn off rivals"], ["Q", "ask for help hunting"], ["T", "companion waits, follows"], ["Z", "call the family"], ["K", "cubs come along, or hide"]]],
+const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap, onto prey too"], ["X", "sit, lie down, stand"], ["P", "fly the drone, and back"], ["O", "lead the lion from the drone"], ["Mouse, wheel", "look, come closer"]]],
+	["Hunting", [["Tab, right click", "choose an animal"], ["E or click", "pounce, hang on, swipe"], ["Space", "leap on it, drag it down"], ["hold E", "bite the throat; eat, drink"], ["G", "carry a kill, put it down"], ["R", "roar, warn off rivals"], ["Q", "ask for help hunting"], ["T", "companion waits, follows"], ["Z", "call the family"], ["K", "cubs come along, or hide"]]],
 	["Living", [["B", "stay together, have cubs"], ["M", "map, set a goal"], ["J", "journal"], ["U", "Heshima and badges"], ["N", "skip to another season"], ["V", "night eyes"], ["L", "mark your border"], ["F5", "save now"], ["Esc", "pause"]]]]
 
 func _ready() -> void:

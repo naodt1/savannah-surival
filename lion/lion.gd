@@ -102,6 +102,7 @@ var lock: Prey             # the animal being hunted; steering, camera and the l
 var quarry: Prey           # aimed at in mid-pounce
 var _lunge := false
 var springing := false     # in a deliberate leap
+var leapt := false         # with a run up, onto an animal
 var _stagger := 0.0
 var _shove := Vector3.ZERO
 var _air_time := 0.0
@@ -287,9 +288,12 @@ func _physics_process(dt: float) -> void:
 		_crouch += dt
 		if _crouch > lerpf(0.20, 0.07, clampf(speed / 8.0, 0, 1)):
 			_crouch = -1.0; speed = maxf(speed, 3.2 if amount > 0.1 else 2.0); velocity.y = lerpf(5.6, 6.4, clampf(speed / GALLOP, 0, 1)); grounded = false; floor_snap_length = 0.0; _air_time = 0.05; springing = true
+			var m: Prey = hunt.mark() if heft < 0.0 else null
+			if m:                                                     # flat and long, to come down on its back
+				quarry = m; leapt = speed > 5.0; var gap := m.p2().distance_to(Vector2(position.x, position.z)); velocity.y = 4.7; speed = clampf(m.speed + (gap - 1.0) / 0.5, speed, minf(speed + 5.0, 18.0)); stamina = maxf(stamina - 0.05, 0.0); growl("snarl")
 	if _lunge and is_instance_valid(quarry):
 		_lunge = false
-		if grounded: speed = clampf(maxf(speed + 2.0, quarry.speed + 6.5), 7.0, 19.0); velocity.y = 3.3; grounded = false; floor_snap_length = 0.0; _air_time = 0.05; springing = true; growl("snarl")
+		if grounded: speed = clampf(maxf(speed + 2.0, quarry.speed + 6.5), 7.0, 19.0); velocity.y = 3.3; leapt = false; grounded = false; floor_snap_length = 0.0; _air_time = 0.05; springing = true; growl("snarl")
 	if springing and is_instance_valid(quarry):                   # adjust in the air, like a cat
 		var q := quarry.p2() + quarry.fwd() * quarry.speed * 0.18 - Vector2(position.x, position.z); heading = lerp_angle(heading, atan2(-q.x, -q.y), 1.0 - exp(-14.0 * dt)); rotation.y = heading
 	var fwd := -global_transform.basis.z
@@ -300,7 +304,7 @@ func _physics_process(dt: float) -> void:
 	if is_on_floor():
 		if _air_time > 0.12: rig.land(clampf(-_fall * 0.42, 0.6, 3.6)); _play_step(1.0)
 		_air_time = 0.0; floor_snap_length = 0.45; springing = springing and velocity.y > 0.5
-		if not springing: quarry = null
+		if not springing: quarry = null; leapt = false
 	else: _air_time += dt
 	var hv := Vector2(velocity.x, velocity.z).length()
 	_stuck = _stuck + dt if lock and amount > 0.3 and goal > 0.5 and is_on_wall() and hv < 0.45 * goal and is_on_floor() and absf(diff) < 0.7 else 0.0

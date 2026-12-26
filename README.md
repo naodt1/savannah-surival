@@ -10,6 +10,13 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.2, People who remember, and a real kill (branch `park`)
+
+- **The village and the camp remember what you do** (`people/news.gd`, `village/village.gd`, `camp/camp.gd`). Take a cow and they mourn it, visit the body, hold a council under the tree and walk with the herd armed. Take more and the cattle stay in the pen, the gate is watched at night and a party of warriors follows your tracks. Empty the herd and it comes back slowly, as they buy new cows. Drive hyenas off and they greet you as a friend.
+- **They talk about it**, about 80 new lines. News travels: camp, village and the drivers on the road hear of each other's trouble. Swahili has English text below it (Settings, Game, Subtitles).
+- **The kill works as it does in nature** (`lion/hunt.gd`). From behind he hooks the rump, drags the hindquarters down and works his way to the neck. From the side, or out of a leap, his weight can bowl it over at once. Then comes the bite, at the throat or over the muzzle, until it has no breath left. Let go of a big animal too soon and it gets up again.
+- **Leap and kill.** `Space` on the run leaps onto the animal, `E` in the air puts the claws out, `Space` again drags it down, hold `E` for the bite. Small prey is tripped with a paw. Size, speed and angle decide: an impala goes down at once, a buffalo has to be worn out. A zebra kicks, a buffalo met head on throws you.
+
 ### 3.1, Flesh, hyenas and spears (branch `park`)
 
 - **Dead animals look dead** (`prey/carcass.gd`, built by `prey/build_carcass.gd`): dull eyes, a sunken hide, blood on the ground. As you eat, the hide opens where you bite, then come flesh, ribs, a hollow belly and at last the skeleton. Hyenas, cats and the rest of the pride open it the same way, and a half eaten animal stays so in a saved game.
@@ -96,7 +103,7 @@ From version 1.0.
 | Shift | run: an easy one for long ways (about 700 m on one breath), flat out when an animal is locked or close, or in a fight (about 16 s) |
 | F | toggle trot |
 | Ctrl / C | stalk |
-| Space | leap |
+| Space | leap, also onto prey; while hanging on: drag it down |
 | K | cubs come along with you, or hide and wait |
 | Z | soft call: the lioness and cubs who hear it (260 m) come to you |
 | E / click | swipe; pounce when close to prey; tap to hang on; hold to eat, or to drink at the water |
@@ -131,7 +138,7 @@ The game opens on the title page. A new life starts with the narrated opening, a
 - **Other prides**: step onto their land and a violet face marks each of its lions, in the open, on the compass, on the small map and on the chart. A face with a mane is a male. Close by, a violet paw shows how strong each one is.
 
 ## Hunting
-A wildebeest herd grazes ahead of the start, buffalo to the right past the waterhole. Stalk (Ctrl / C) to within about 15 m, using tall grass and coming from behind, then sprint and press E beside the animal. Tap E to hang on until it goes down. Hold E at the carcass to eat.
+A wildebeest herd grazes ahead of the start, buffalo to the right past the waterhole. Stalk (Ctrl / C) to within about 15 m, using tall grass and coming from behind, then sprint. Press E beside the animal, or Space a few metres behind it to leap onto it. Hang on with E, throw your weight back with Space until it goes down, then hold E for the bite. Hold E at the carcass to eat.
 Wildebeest outrun the lion over distance. Buffalo are slower but charge, and herd-mates may come to the rescue. Losses are replaced after a while.
 
 ## The animals

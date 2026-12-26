@@ -202,8 +202,9 @@ func _kitchen() -> void:
 	for k in 9: var a := _r.randf() * TAU; var d := _r.randf_range(0.35, 1.0); var c := Vector3(cos(a) * d * 0.7 + 0.55, 0.02, sin(a) * d); if k < 5: _stick(c, c + Vector3(0.13, 0.0, _r.randf_range(-0.06, 0.06)), 0.018, Color(0.55, 0.24, 0.16), 2.0, 7)
 	for k in 5: var a := _r.randf() * TAU; var c := Vector3(0.7 + cos(a) * 0.45, 0.033, sin(a) * 0.7); _stick(c, c + Vector3(cos(a * 2.0), 0, sin(a * 2.0)) * 0.115, 0.032, [Color(0.75, 0.12, 0.10), Color(0.82, 0.80, 0.76), Color(0.12, 0.42, 0.25)][k % 3], 2.0, 9)
 	_spill = _done(50.0, Transform3D(Basis(Vector3.UP, yaw_to(out)), v3(box_at, 0.012))); tidy()
-func tip() -> void: _box.transform = Transform3D(Basis(Vector3.UP, yaw_to(out)) * Basis(Vector3.BACK, -PI / 2.0), v3(box_at, 0.32)); _spill.visible = true
-func tidy() -> void: _box.transform = Transform3D(Basis(Vector3.UP, yaw_to(out) + 0.3), v3(box_at)); _spill.visible = false
+func tip() -> void: _box.visible = true; _box.transform = Transform3D(Basis(Vector3.UP, yaw_to(out)) * Basis(Vector3.BACK, -PI / 2.0), v3(box_at, 0.32)); _spill.visible = true
+func put_away(on: bool) -> void: _box.visible = not on      # in the car, where he does not get at it
+func tidy() -> void: _box.visible = true; _box.transform = Transform3D(Basis(Vector3.UP, yaw_to(out) + 0.3), v3(box_at)); _spill.visible = false
 func _washing() -> void:
 	var a := v3(on(14.8, 1.6)); var b := v3(on(15.4, 6.6)); _new(); var top := Vector3.UP * 1.95; for q: Vector3 in [a, b]: _stick(q - a - Vector3.UP * 0.2, q - a + top, 0.032, TEAK, 1.0, 7, 0.026); world.add_obstacle(Vector3(q.x, q.z, 0.15))
 	var d := b - a; var line := func(t: float) -> Vector3: return d * t + top - Vector3.UP * sin(t * PI) * 0.12

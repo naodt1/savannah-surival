@@ -48,7 +48,7 @@ func build() -> void:
 	site = CampSite.new(); site.world = world; site.C = CENTRE; site.out = OUT; add_child(site); await site.build()
 	for i in 2:
 		var c: SafariCar = SafariCar.new(); c.V = V; c.number = 7 + i; V.add_child(c); cars.append(c); _places.append([on(-6.5, 13.6) if i == 0 else on(6.5, 13.6), atan2(-OUT.x, -OUT.y) + (-0.45 if i == 0 else 0.45)]); await world._breathe()
-	V.camp = self; _routes(); spears = Spears.new(); spears.world = world; add_child(spears)
+	V.camp = self; _routes(); spears = Spears.new(); spears.world = world; add_child(spears); spears.landed.connect(func(_at: Vector3, who: Node3D) -> void: if who == lion: thrown_at())
 	for i in 6: _spots["F%d" % i] = {at = site.chairs[i].at, yaw = site.chairs[i].yaw, chair = i}
 	for i in 4: _spots["M%d" % i] = {at = site.chairs[6 + i].at, yaw = site.chairs[6 + i].yaw, chair = 6 + i}
 	for q: Array in [["cook", on(8.6, 7.9), on(8.6, 6.0), ["talk", "stand", "look"], ""], ["grill", on(8.6, 7.9), on(8.6, 6.0), ["talk", "stand", "look"], ""], ["cars", on(-3.6, 12.2), on(-6.5, 13.4), ["stand", "look", "phone"], ""], ["wood", on(1.6, 3.4), on(0, 0), ["stand", "talk", "look"], ""], ["stand", on(-0.4, 3.3), on(0, 0), ["talk", "stand", "talk", "look"], ""], ["view", on(-15.0, 5.0), on(-60, 40), ["binoculars", "binoculars", "point", "stand"], "binoculars"], ["view2", on(3.4, 17.0), on(20, 60), ["photo", "photo", "stand", "point"], "camera"], ["wash", on(14.0, 4.0), on(15.2, 4.1), ["stand", "look", "talk"], ""], ["film", on(-3.4, 6.6), on(-9.0, 14.0), ["photo", "talk", "photo", "phone"], "phone"], ["call", on(-13.6, 9.6), on(-20, 24), ["phone", "phone", "talk"], "phone"], ["gate", on(2.6, 19.5), on(4, 40), ["stand", "lean", "stand"], "spear"]]:
@@ -78,6 +78,7 @@ func _foe(p: Vector2) -> Node3D:
 	if raid == null or raid.stage != Raid.ATTACK: return lion
 	var m := raid.nearest(p); return m if m else lion
 func _ep(p := CENTRE) -> Vector2: var n := _foe(p); return Vector2(n.position.x, n.position.z)
+func thrown_at() -> void: News.once("hit", "camp", 0.2)
 func sleeping() -> bool: return state <= UNEASY and (day.hour > 22.6 or day.hour < 5.8)
 func prompt() -> String:
 	if not _here or lion.speed > 3.5 or lion.pose > 0: return ""
@@ -86,7 +87,7 @@ func prompt() -> String:
 	var f := _prey(); if f.is_empty(): return ""
 	return "E   wake them up" if f.down else "E   say hello" if f.go == "statue" else "E   surprise them" if state <= UNEASY else ""
 func _head() -> Vector2: return _lp() + Vector2(-sin(lion.heading), -cos(lion.heading)) * 0.9 * lion.size
-func _food_near() -> bool: return not stolen and _head().distance_to(site.box_at) < 1.9
+func _food_near() -> bool: return not stolen and not locked and _head().distance_to(site.box_at) < 1.9
 func _tent_near() -> int:
 	for i in 4: if site.to_tent(i, _head()) < 1.1 and folk.any(func(f: Dictionary) -> bool: return f.inside == i): return i
 	return -1
@@ -109,7 +110,7 @@ func forget() -> void:
 
 # ---------------------------------------------------------------- coming and going
 func _fresh() -> void:
-	state = CALM; stolen = false; site.tidy(); site.stand_up(); _hit = [0, 0, 0, 0]; _leave = [0.0, 0.0]; _sly = false; _in = 0.0; _quiet = 0.0; _soon.clear()
+	state = CALM; stolen = false; site.tidy(); _lock(); site.stand_up(); _hit = [0, 0, 0, 0]; _leave = [0.0, 0.0]; _sly = false; _in = 0.0; _quiet = 0.0; _soon.clear()
 	for f in folk: f.see = 0.0; f.inside = -1; f.car = null; f.seat = -1; f.up = false; _reset(f)
 	for i in 4: site.door(i, true)
 	for i in 2: var c := cars[i]; c._mark(false); c.keep = false; c._empty(true); c._show(false); c.fear = 0.0; c.lane = 0.0; c._lane_to = 0.0; c._steer = 0.0; c.busy = false; c.park(_places[i][0], _places[i][1]); trip[i] = ""; _plan[i] = ""
@@ -124,10 +125,22 @@ func _clear() -> void:
 func _away(f: Dictionary) -> bool: return f.car != null and trip[cars.find(f.car)] != ""
 func _want(k: String) -> String:
 	if Weather.rain > 0.28 and k != "w": return "T"      # into the tents until it stops
-	for s: Array in DAY[k]: if day.hour < s[0]: return s[1]
-	return "T"
+	var w := "T"; for s: Array in DAY[k]: if day.hour < s[0]: w = s[1]; break
+	if not nervous() or k == "w": return w
+	if k == "g": return "stand" if day.hour > 19.4 or day.hour < 5.8 else w      # the guide keeps watch with the watchman
+	return "T" if day.hour > 20.0 else CLOSE.get(w, w)
+## What he did here is not forgotten the next day: they stay together, go to their tents early, and lock the food away. After some quiet days they relax.
+const CLOSE := {view = "F1", view2 = "F5", wash = "F3", film = "M3", call = "M3"}
+func _news(k: String, within: float) -> bool: return not News.last(k, "camp", within).is_empty()
+func nervous() -> bool: return not trusts() and (_news("campraid", 1.8) or _news("prints", 0.9) or not News.last("cow", "camp", 0.9).is_empty())
+## He drove the hyenas off, and has done them no harm since.
+func trusts() -> bool:
+	var s := News.last("campsaved", "camp", 6.0); if s.is_empty() or lion.cub: return false
+	var r := News.last("campraid", "camp", 6.0); return r.is_empty() or float(r.day) < float(s.day)
+func _lock() -> void: locked = _news("stolen", 1.6); site.put_away(locked and not stolen)
+var locked := false
 func _arrive() -> void:
-	_here = true; var i := 0
+	_here = true; var i := 0; if not stolen: _lock()
 	for f in folk:
 		i += 1; f.wait = i * 0.07; if _away(f): continue
 		_reset(f); f.see = 0.0; f.doing = ""; f.spot = _want(f.id); f.inside = -1
@@ -212,7 +225,7 @@ func _round_again(i: int) -> void:
 	c.ring = w[0]; c.at = w[1]; c.busy = false; c.subject = null; trip[i] = "tour"; _due[i] = day.days + 0.02
 func _home(i: int) -> void:
 	var c := cars[i]; c.park(_places[i][0], _places[i][1]); c.busy = false; trip[i] = ""; _plan[i] = ""; _leave[i] = 0.0; var l := c.crew.duplicate(); var k := 0
-	if state == EMPTY: state = CALM; stolen = false; site.tidy(); site.stand_up(); _hit = [0, 0, 0, 0]; _sly = false; _in = 0.0
+	if state == EMPTY: state = CALM; stolen = false; site.tidy(); _lock(); site.stand_up(); _hit = [0, 0, 0, 0]; _sly = false; _in = 0.0
 	for f: Dictionary in l:
 		if _here and f.n != null: _get_out(f); f.late = 0.3 + k * 0.7; k += 1
 		else: c.crew.erase(f); if f.n: V.give_back(f.n); f.n = null
@@ -239,7 +252,7 @@ func _beasts(dt: float) -> void:
 	if raid != null:
 		raid.step(dt); if not raid.over: return
 		var r := raid; _end_raid(); _next_raid = day.days + randf_range(1.4, 2.8); var fought := r.stage == Raid.ATTACK
-		if r.by_lion > 0: _truce = 50.0; saved.emit(r.herd.kind); note.emit("The camp is safe. They saw who did it" if fought else "They never knew you were there"); if life: life.tell("Drove %s away from a camp full of people." % ("a leopard" if r.herd.kind == "leopard" else "a clan of hyenas"))
+		if r.by_lion > 0: _truce = 50.0; News.add("campsaved", "camp"); saved.emit(r.herd.kind); note.emit("The camp is safe. They saw who did it" if fought else "They never knew you were there"); if life: life.tell("Drove %s away from a camp full of people." % ("a leopard" if r.herd.kind == "leopard" else "a clan of hyenas"))
 		if fought: _relief(r.by_lion > 0)
 		return
 	if _tick % 60 or not _here or state != CALM or _truce > 0.0 or Lion.away or lion.held or life == null or life.leaping or life.over: return
@@ -271,6 +284,7 @@ func _watch(dt: float) -> void:
 		var much := 0.0; var close := INF; for l: Lion in ls: much = maxf(much, _notices(f, l)); close = minf(close, f.p.distance_to(Vector2(l.position.x, l.position.z)))
 		f.see = clampf(f.see + (much * dt if much > 0.0 else -0.16 * dt), 0.0, 1.3 if close < 30.0 or state >= SEEN and close < 45.0 else maxf(0.6, f.see - 0.3 * dt)); if f.see > top: top = f.see; who = f      # far away he only makes them uneasy
 	if d < 16.0 and state <= UNEASY and lion.visible: _in += dt
+	if _sly and d > 45.0 and state <= UNEASY: _sly = false; _in = 0.0; News.once("prints", "camp", 0.4)      # they find his prints later
 	if _in > 2.5 and not _sly: _sly = true; note.emit("You are in the camp. Nobody has seen you")
 	match state:
 		CALM:
@@ -281,7 +295,7 @@ func _watch(dt: float) -> void:
 		SEEN:
 			var near := INF; for f in folk: if outside(f.id): near = minf(near, f.p.distance_to(here))
 			var visible_ := top > 0.7; _quiet = 0.0 if visible_ else _quiet + dt; _nerve -= dt * (1.0 + clampf((20.0 - near) / 5.0, 0.0, 3.0)) if visible_ and near < 34.0 else 0.0
-			if near < 6.5 or _nerve <= 0.0: panic()
+			if near < (2.2 if trusts() else 6.5) or _nerve <= 0.0: panic()
 			elif _quiet > 14.0 and near > 26.0: _calm()
 		PANIC:
 			if folk.all(func(f: Dictionary) -> bool: return f.id == "w" or _away(f) or f.down or f.go in ["foot", "back"] and f.p.distance_to(CENTRE) > 34.0): _won(); return
@@ -292,15 +306,16 @@ func _watch(dt: float) -> void:
 func _notices(f: Dictionary, l: Lion) -> float:
 	var at := Vector2(l.position.x, l.position.z); var v: Vector2 = at - f.p; var d := v.length(); if d > 60.0: return 0.0
 	var dark := 1.0 - Savanna.daylight; var by_fire := smoothstep(17.0, 8.0, at.distance_to(CENTRE)); var reach := 15.0 if l.pose > 0 else lerpf(34.0, lerpf(15.0, 8.5, world.cover(at.x, at.y)), clampf(l.rig.stalk, 0.0, 1.0)) if l.speed < 4.0 else 46.0
-	reach *= lerpf(1.0, lerpf(0.5, 0.95, by_fire), dark) * lerpf(0.75, 1.0, l.size) * (1.0 + 0.08 * minf(raids, 4)); if f.id == "w": reach *= 1.35; if f.id == "n": reach *= 0.8
+	reach *= lerpf(1.0, lerpf(0.5, 0.95, by_fire), dark) * lerpf(0.75, 1.0, l.size) * (1.0 + 0.04 * minf(raids, 4) + (0.22 if nervous() else 0.0)); if f.id == "w": reach *= 1.35; if f.id == "n": reach *= 0.8
 	var front := Vector2(-sin(f.h), -cos(f.h)).dot(v / maxf(d, 0.01)); reach *= 1.0 if front > 0.25 else 0.62 if front > -0.35 else 0.22; if f.doing == "phone": reach *= 0.6
 	if f.id == "w" and dark > 0.5 and front > 0.93 and d < 20.0: reach = 24.0      # his torch
 	if site.hides(f.p, at): reach = 0.0
 	var ear := maxf(l.speed - 1.6, 0.0) * 2.3 * (1.0 - clampf(l.rig.stalk, 0.0, 1.0) * 0.7); reach = maxf(reach, ear)      # heavy feet behind them
 	return 0.0 if d > reach else lerpf(0.45, 2.6, pow(1.0 - d / reach, 0.8))
 func _seen(f: Dictionary) -> void:
-	state = SEEN; _nerve = 7.5; _quiet = 0.0; var again := raids > 0 and randf() < 0.75
+	state = SEEN; _nerve = 45.0 if trusts() else 4.5 if nervous() else 7.5; _quiet = 0.0; var again := raids > 0 and randf() < 0.75
 	for o in folk: if o.n: o.late = 0.0 if o == f else randf_range(0.25, 1.3)
+	if trusts(): talk.emit([["cg_pass"], ["ck_paw"], ["cw_let"], ["cj_earned"]], true); return
 	talk.emit(([["ck_him"], ["cg_back"]] if again else [{g = ["cg_norun"], h = ["ch_real"], k = ["ck_kitty"], n = ["cn_rec"], w = ["cw_who", "cg_norun"], j = ["cg_norun"]}.get(f.id, ["ch_real"]), ["cg_norun"], ["ch_real", "ck_kitty"]]), true)
 func roar_heard(from: Vector3) -> void:
 	if not _here or state == EMPTY: return
@@ -369,7 +384,7 @@ func _tent_for(f: Dictionary, here: Vector2) -> int:
 	for i in 4: var q := site.door_at(i); var s: float = f.p.distance_to(q) + 14.0 * smoothstep(9.0, 2.0, Geometry2D.get_closest_point_to_segment(here, f.p, q).distance_to(here)) + (0.0 if i == CAST[f.id][1] else 3.0) + 2.5 * _hit[i]; if s < bs: bs = s; best = i
 	return best
 func _won() -> void:
-	raids += 1; _gone_at = day.days; state = EMPTY; for i in 4: site.door(i, true)
+	raids += 1; News.add("campraid", "camp", {food = stolen}); _gone_at = day.days; state = EMPTY; for i in 4: site.door(i, true)
 	for i in 2: if trip[i] in ["out", "town"]: _due[i] = maxf(_due[i], day.days + 0.10)
 	note.emit("The camp is yours" + (". They left the sausages" if not stolen else "")); if life: life.tell("Chased a whole camp of tourists away." if raids == 1 else "Emptied the camp again, for the %s time." % ["second", "third", "fourth", "fifth"][mini(raids - 2, 3)] if raids < 6 else "The camp ran from him once more.")
 	_say(2.5, [["cw_gone"], ["cw_all"]])
@@ -386,8 +401,10 @@ func struck() -> void:
 	elif state < PANIC: panic()
 func _play(p: AudioStreamPlayer3D, at: Vector3, db: float) -> void: p.position = at; p.volume_db = db; p.pitch_scale = randf_range(0.93, 1.06); p.play()
 func _steal() -> void:
-	stolen = true; site.tip(); _play(_clank, site.v3(site.box_at, 0.4), 0.0); _bite = 1.9; lion.hunt.food = minf(lion.hunt.food + 0.16, 1.0); if life: life.tell("Stole the sausages out of a tourist camp.")
+	stolen = true; if not trusts(): News.once("stolen", "camp", 0.05)
+	site.tip(); _play(_clank, site.v3(site.box_at, 0.4), 0.0); _bite = 1.9; lion.hunt.food = minf(lion.hunt.food + 0.16, 1.0); if life: life.tell("Stole the sausages out of a tourist camp.")
 	for f in folk: if outside(f.id) and f.p.distance_to(site.box_at) < 16.0: f.see = maxf(f.see, 0.75)
+	if trusts(): talk.emit([["cj_earned"]], true); return
 	talk.emit([["cj_let", "ch_bacon"], ["ck_sausage", "ch_bacon"], ["ch_bacon"]], true)
 func _rattle(i: int) -> void:
 	site.shake(i, 1.35); _shake.stream = load("res://audio/people/shake%d.wav" % randi_range(1, 2)); _play(_shake, site.tents[i].mark.position + Vector3.UP, 2.0); _hit[i] += 1; var there := folk.filter(func(f: Dictionary) -> bool: return f.inside == i and f.id != "w")
@@ -564,7 +581,7 @@ func _thrown(from: Transform3D) -> void:
 	f.spears -= 1; spears.fling(from.origin, f.mark, 1.8)
 ## A lion too close to the tents: first a warning, then the spear. Who turns to go is let go.
 func _bothers(f: Dictionary, d: float) -> bool:
-	var on_ := state in [SEEN, PANIC] or state == EMPTY and d < 15.0; if not on_ or f.go == "tent" or _truce > 0.0 or lion.cub or not lion.visible or d > (22.0 if f.warn == 0 else 30.0) or d < 3.5: f.warn = 0; return false
+	var on_ := state in [SEEN, PANIC] or state == EMPTY and d < 15.0; if not on_ or f.go == "tent" or _truce > 0.0 or state != PANIC and trusts() or lion.cub or not lion.visible or d > (22.0 if f.warn == 0 else 30.0) or d < 3.5: f.warn = 0; return false
 	if f.warn == 0:
 		f.warn = _tick; f.next = maxi(f.next, _tick + 200); if f.spears > 0: talk.emit([["cw_spear"], ["cw_spear", "cg_throw"]], true)
 		if f.spears > 0 and day.days - _warned > 0.02: _warned = day.days; note.emit("The watchman raises his spear. Back off")

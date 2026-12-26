@@ -72,7 +72,7 @@ func _kill(m: Prey, lead: bool) -> void:
 	kinds[m.kind] = true; if m.kind in ["buffalo", "giraffe", "rhino", "elephant"]: n.big = int(n.get("big", 0)) + 1
 	if Weather.rain > 0.12: n.wet = int(n.get("wet", 0)) + 1
 	if Savanna.daylight < 0.25: n.dark = int(n.get("dark", 0)) + 1
-	add(_worth(m), m.title().to_lower()); did("kills")
+	add(_worth(m), m.title().to_lower()); did("kills"); if M.lion.hunt.clean: add(ceili(_worth(m) * 0.3), "brought down in one leap")
 func _assist(m: Prey) -> void: add(ceili(_worth(m) * 0.5), "helped with %s" % m.title().to_lower()); did("assists")
 ## A lioness has the kill: it counts for him too if he was there and took part.
 func _theirs(m: Prey, lead: bool, by: Mate) -> void:

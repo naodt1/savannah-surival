@@ -23,6 +23,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", 0); add_child(col); col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 30); col.grow_vertical = Control.GROW_DIRECTION_BEGIN; col.position.x += 180
 	_doing = _text("", 18, col); _she = _text("ital", 18, col)
 	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 12); mid.alignment = BoxContainer.ALIGNMENT_END; add_child(mid); mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 54); mid.grow_horizontal = Control.GROW_DIRECTION_BOTH; mid.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_sub_box = PanelContainer.new(); var dark := StyleBoxFlat.new(); dark.bg_color = Color(Look.INK, 0.66); dark.set_corner_radius_all(4); dark.set_content_margin_all(8); dark.content_margin_left = 18; dark.content_margin_right = 18; _sub_box.add_theme_stylebox_override("panel", dark); _sub_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; mid.add_child(_sub_box); _sub = Look.label("", "ital", 23, Look.PAPER); _sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _sub_box.add_child(_sub); _sub_box.visible = false
 	_note_box = PanelContainer.new(); _note_box.add_theme_stylebox_override("panel", Look.paper(Look.PAPER, 12)); _note_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; mid.add_child(_note_box); _note = Look.label("", "ital", 23); _note_box.add_child(_note); _note_box.modulate.a = 0.0
 	_grip = ProgressBar.new(); _grip.show_percentage = false; _grip.max_value = 1.0; _grip.step = 0.001; _grip.custom_minimum_size = Vector2(280, 9); _grip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var bg := StyleBoxFlat.new(); bg.bg_color = Color(Look.INK, 0.6); var fg := StyleBoxFlat.new(); fg.bg_color = Look.PAPER; _grip.add_theme_stylebox_override("background", bg); _grip.add_theme_stylebox_override("fill", fg); mid.add_child(_grip)
 	_tags = HBoxContainer.new(); _tags.alignment = BoxContainer.ALIGNMENT_CENTER; _tags.add_theme_constant_override("separation", 14); _tags.custom_minimum_size.y = 42; mid.add_child(_tags)
@@ -236,6 +237,12 @@ func _canvas(f: Callable) -> Control:
 	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.draw.connect(f); add_child(c); return c
 func _text(kind: String, sz: int, p: Node, space := 0) -> Label:
 	var l := Look.label("", kind, sz, Color("f6ecd4"), space); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75)); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 5); p.add_child(l); return l
+## What somebody close by says in Swahili, in English.
+var _sub: Label; var _sub_box: PanelContainer; var _sub_t := 0.0
+func speech(line: String, secs: float, far: float) -> void:
+	if not Options.v.subs or far > 85.0 or not Words.EN.has(line): _sub_t = minf(_sub_t, 0.2); return
+	var t: String = Words.EN[line]; if t.length() > 64: var k := t.rfind(" ", int(t.length() * 0.56)); t = t.left(k) + "\n" + t.substr(k + 1)
+	_sub.text = t; _sub_t = secs + 0.7; _sub_box.visible = true; _sub_box.reset_size()
 func say(t: String) -> void: if life == null or not life.leaping: _note.text = Options.words(t); _note_t = 4.5; _note_box.reset_size()
 var _queue: Array = []            # two at once: one after the other
 func _next_up() -> void:
@@ -251,11 +258,11 @@ func _view() -> Vector2: return get_viewport().get_visible_rect().size
 # ---------------------------------------------------------------- the locked animal
 func _draw_lock() -> void:
 	var m := lion.lock; var c := get_viewport().get_camera_3d()
-	if m == null or not is_instance_valid(m) or lion.hunt.state == Hunt.HOLD or c == null: return
+	if m == null or not is_instance_valid(m) or lion.hunt.state in [Hunt.HOLD, Hunt.FINISH] or c == null: return
 	var h := m.rig.back_height * (0.35 if m.down() else 0.62); var at := m.position + Vector3.UP * h
 	if c.is_position_behind(at): return
 	var p := c.unproject_position(at); var r := clampf(absf(c.unproject_position(at + c.global_basis.y * m.rig.back_height * 0.85).y - p.y), 13.0, 170.0); var gap := m.position.distance_to(lion.position)
-	var hot := lion.hunt.prompt.ends_with("pounce") or lion.hunt.prompt.ends_with("eat"); var col := Color(1.0, 0.62, 0.25) if hot else Color(1, 0.97, 0.9, 0.9); var l := r * 0.42; var w := r * 1.25
+	var hot := lion.hunt.prompt.contains("pounce") or lion.hunt.prompt.contains("leap") or lion.hunt.prompt.ends_with("eat"); var col := Color(1.0, 0.62, 0.25) if hot else Color(1, 0.97, 0.9, 0.9); var l := r * 0.42; var w := r * 1.25
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:
 			var k := p + Vector2(sx * w, sy * r); var q := PackedVector2Array([k - Vector2(0, sy * l), k - Vector2(sx * 3, sy * 3), k - Vector2(sx * l, 0)]); _frame.draw_polyline(q, Color(0, 0, 0, 0.45), 5.0); _frame.draw_polyline(q, col, 2.5)
@@ -428,7 +435,8 @@ func _process(dt: float) -> void:
 	if Engine.get_process_frames() % 12 == 0: _tense = Clan.mobbing(lion) != null; for q: Object in [camp, get_parent().village]: if q and q.raid: var beast: Prey = q.raid.nearest(here_()); if beast and beast.p2().distance_to(here_()) < 12.0: _tense = true
 	if _tense and h.state == Hunt.NONE: p = "E   strike     R   roar"
 	if (p == "" or p.begins_with("B ") or p.begins_with("L ")) and prides and prides.hostile(): p = "E   strike     R   roar" if prides.rival_near(lion.position, 9.0) else "R   roar     Shift   run away"
-	_set_tags(p); _grip.modulate.a = 1.0 if h.state == Hunt.HOLD else 0.0; _grip.value = h.grip
+	_set_tags(p); _grip.modulate.a = 1.0 if h.state == Hunt.HOLD or h.state == Hunt.FINISH and h.lead() else 0.0; _grip.value = h.grip
+	_sub_t -= dt; _sub_box.modulate.a = clampf(_sub_t * 4.0, 0.0, 1.0); if _sub_t <= 0.0 and _sub_box.visible: _sub_box.visible = false
 	_note_t -= dt; _note_box.modulate.a = clampf(_note_t * 2.0, 0.0, 1.0); _place_t -= dt; var a := clampf(_place_t, 0.0, 1.0) * clampf((6.0 - _place_t) * 1.2, 0.0, 1.0); _place.modulate.a = a; _place_note.modulate.a = a; _honours(dt); _unfold(dt)
 	if Engine.get_process_frames() % 20 == 0:
 		if _rate.visible: _rate.text = "%d FPS" % roundi(Engine.get_frames_per_second())

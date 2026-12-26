@@ -8,6 +8,7 @@ var dist := 4.2
 var _dist := 4.2
 var _focus := Vector3.ZERO
 var _shake := 0.0
+var kick := 0.0           # a hard blow: he hits an animal
 var _free := 9.0          # seconds since the player last moved the view
 var locked := false       # test runner drives the camera
 
@@ -42,7 +43,7 @@ func _physics_process(dt: float) -> void:
 	if r: want = maxf(_focus.distance_to(r.position) - 0.3, 0.8)
 	_dist = lerpf(_dist, want, 1.0 - exp(-(20.0 if want < _dist else 4.0) * dt))
 	fov = lerpf(fov, Options.v.wide + 14.0 * run, 1.0 - exp(-3.0 * dt))
-	_shake = lion.rig.roar_level() * 0.012 + run * run * 0.003 if Options.v.shake else 0.0
+	_shake = lion.rig.roar_level() * 0.012 + run * run * 0.003 + kick * 0.035 if Options.v.shake else 0.0; kick = move_toward(kick, 0.0, dt * 2.2)
 	var tm := Time.get_ticks_msec() * 0.001
 	global_transform = Transform3D(b * Basis.from_euler(Vector3(sin(tm * 37.0), sin(tm * 43.0 + 1.0), 0) * _shake), _focus + b.z * _dist + b.x * 0.18)
 	global_position.y = maxf(global_position.y, Savanna.surface(Vector2(global_position.x, global_position.z)) + 0.22)

@@ -5,7 +5,7 @@ const DEF := {
 	all = 1.0, sounds = 1.0, nature = 1.0, lions = 1.0, animals = 1.0, steps = 1.0, quiet = false, music = 0.7, music_on = true, sound_on = true,
 	full = false, res = 0, shadows = 2, grass = 1, edges = 1, corners = true, fps = 1, bright = 1.0,
 	mouse = 1.0, stick = 1.0, flip = false, run_once = false, stalk_once = false, follow = true,
-	size = 1, colours = 0, compass = true, mini = true, paws = true, names = true, motion = true, prompts = true, shake = true, wide = 58.0, rate = false,
+	size = 1, colours = 0, subs = true, compass = true, mini = true, paws = true, names = true, motion = true, prompts = true, shake = true, wide = 58.0, rate = false,
 	natural = false, cars = 1, tips = true, need = 1, wounds = 1, day = 1, save = 1}
 ## [action, name, its keys: the first can be changed, the others stay as spares]
 const KEYS := [["forward", "Walk forward", [KEY_W, KEY_UP]], ["back", "Walk back", [KEY_S, KEY_DOWN]], ["left", "Walk left", [KEY_A, KEY_LEFT]], ["right", "Walk right", [KEY_D, KEY_RIGHT]], ["sprint", "Run", [KEY_SHIFT]], ["jog", "Trot", [KEY_F]], ["stalk", "Stalk low", [KEY_CTRL, KEY_C]], ["jump", "Leap", [KEY_SPACE]], ["rest", "Sit, lie down", [KEY_X]],

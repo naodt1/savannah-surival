@@ -44,6 +44,8 @@ var _kn := 0.0; var _hk := 0.0; var _ro := 0.0; var _jolt := 0.0      # front kn
 func _stages() -> void:
 	var q := fall; _kn = smoothstep(0.0, 0.30, q); _hk = smoothstep(lerpf(0.13, 0.20, rush), 0.46, q); var u := clampf((q - 0.20) / (HIT - 0.20), 0.0, 1.0); _ro = pow(u, 2.3); _jolt = 0.0
 	if q > HIT: var w := (q - HIT) / (1.0 - HIT); _jolt = absf(sin(w * PI * 2.5)) * pow(1.0 - w, 2.6); _ro = 1.0 - 0.085 * _jolt
+var haul := 0.0; var haul_side := 1.0; var _haul := 0.0      # a lion hangs on the rump: the hindquarters are dragged down, to its right with +1
+var thrash := 0.0                                        # down but alive: the legs kick
 var fall_dir := 1.0                                      # +1 falls to its right
 var phase := randf()
 var skel: Skeleton3D
@@ -118,7 +120,7 @@ func _put(i: int, b: Basis, p: Vector3) -> void: _bas[i] = b; pos[i] = p
 func _child(i: int, p: int, b: Basis, k := 1.0) -> void: _bas[i] = b; pos[i] = pos[p] + _bas[p] * (rest[i] - rest[p]) * k
 
 func update_rig(dt: float) -> void:
-	_time += dt; _stages()
+	_time += dt; _stages(); _haul = _damp(_haul, haul * (1.0 - fall), 6.0, dt)
 	var g := global_transform; var vel := (g.origin - _last) / maxf(dt, 1e-4) if _last.distance_to(g.origin) < 3.0 else Vector3.ZERO; _last = g.origin
 	var real := maxf(speed, absf(yaw_rate) * 0.45); var v := real / sqrt(size); var moving := real > 0.12 and fall <= 0.0
 	var walk_w := 1.0 - smoothstep(1.9, 2.9, v); var gal := smoothstep(4.6, 6.4, v); var trot_w := (1.0 - walk_w) * (1.0 - gal); if _amble: walk_w = 1.0; gal = 0.0; trot_w = 0.0
@@ -142,12 +144,12 @@ func update_rig(dt: float) -> void:
 		var sw := 0.30 * size; _cross = _damp(_cross, atan2(_snap(g * Vector3(sw, 0, 0)).y - _snap(g * Vector3(-sw, 0, 0)).y, 2.0 * sw), 9.0, dt)
 	_sink = _damp(_sink, clampf(_sink + _over, 0.0, 0.17 * size) * (1.0 - fall) * float(air < 0.0), 30.0 if _over > 0.0 else 3.0, dt); _over = -0.15
 	var slope := atan2(_h.y - _h.x, hz - cz); _slope = slope; var heave := sin(_time * 23.0) * 0.05 * struggle
-	var pitch := slope * (1.0 - minf(_ro, 1.0)) - (0.30 + 0.22 * rush) * (_kn - _hk) * float(fall > 0.0) + cos(ph - TAU * 0.30) * 0.085 * gal * mw * minf(_bend, 1.5) + sin(2.0 * ph) * 0.008 * trot_w * mw - _g.w * _graze + (cos(air * PI) * 0.30 if air >= 0.0 else 0.0) + sin(_time * 9.0) * 0.10 * struggle
+	var pitch := slope * (1.0 - minf(_ro, 1.0)) - (0.30 + 0.22 * rush) * (_kn - _hk) * float(fall > 0.0) + cos(ph - TAU * 0.30) * 0.085 * gal * mw * minf(_bend, 1.5) + sin(2.0 * ph) * 0.008 * trot_w * mw - _g.w * _graze + (cos(air * PI) * 0.30 if air >= 0.0 else 0.0) + sin(_time * 9.0) * 0.10 * struggle + 0.24 * _haul
 	var bob := (cos(2.0 * ph - 1.4) * 0.010 * walk_w + cos(2.0 * ph - 2.8) * 0.020 * trot_w + cos(ph - TAU * 0.80) * 0.045 * gal) * mw * size
-	var low := (-0.060 * gal * mw - 0.03 * _graze - 0.07 * struggle) * size + sin(_time * lerpf(1.3, 5.0, clampf(v / 8.0, 0, 1))) * 0.003 + heave * 0.4 - _sink + _rise * (1.0 - fall) - _lay * (rest[id.chest].y - 0.17 * size) * 0.86
+	var low := (-0.060 * gal * mw - 0.03 * _graze - 0.07 * struggle) * size + sin(_time * lerpf(1.3, 5.0, clampf(v / 8.0, 0, 1))) * 0.003 + heave * 0.4 - _sink + _rise * (1.0 - fall) - _lay * (rest[id.chest].y - 0.17 * size) * 0.86 - 0.11 * size * _haul
 	var mid := Vector3(sin(ph + 0.5) * 0.012 * walk_w * mw + heave * 0.6, (_h.x + _h.y) * 0.5 - g.origin.y + low + bob, 0)
 	var flex := cos(ph - TAU * 0.86) * gal * mw * _bend; var hy := -cos(ph) * 0.045 * walk_w * mw
-	var hr := -cos(ph - TAU * 0.30) * 0.035 * walk_w * mw + clampf(yaw_rate * speed * 0.014, -0.18, 0.18) + _cross * 0.62 * (1.0 - _ro) + sin(_time * 7.0) * 0.10 * struggle
+	var hr := -cos(ph - TAU * 0.30) * 0.035 * walk_w * mw + clampf(yaw_rate * speed * 0.014, -0.18, 0.18) + _cross * 0.62 * (1.0 - _ro) + sin(_time * 7.0) * 0.10 * struggle - haul_side * 0.17 * _haul
 	var s2: int = id.spine2; var m0 := rest[s2]; var mp := m0 + mid
 	var b1 := _euler(pitch + flex * 0.09, hy * 0.5 - _curve * 0.3, hr)
 	_put(id.root, Basis(), Vector3.ZERO); _put(s2, _euler(pitch, _curve * 0.15, hr), mp)
@@ -235,7 +237,7 @@ func _leg(f: Hoof, g: Transform3D, dt: float, v: float) -> void:
 	if fall > 0.0:
 		var upper := f.side * fall_dir < 0.0; var e := smoothstep(0.36, 0.72, fall) if upper else smoothstep(0.28, 0.64, fall)
 		var flop := sin(PI * clampf((fall - 0.62) / 0.24, 0.0, 1.0)); var kick := sin(clampf((fall - 0.84) / 0.16, 0.0, 1.0) * TAU) * 0.05      # legs swing up with the hit and drop, then one last twitch
-		var limp := f.home + Vector3(0, 0.10 + (0.06 if upper else 0.0), (-0.24 if f.fore else 0.16) + (0.12 if upper else 0.0) + kick) * size; var q := _F * limp
+		var limp := f.home + Vector3(0, 0.10 + (0.06 if upper else 0.0), (-0.24 if f.fore else 0.16) + (0.12 if upper else 0.0) + kick) * size + Vector3(0, 0.05 + 0.05 * sin(_time * 8.0 + f.home.z * 9.0), 0.17 * sin(_time * 8.0 + f.side + f.home.z * 5.0)) * size * thrash * maxf(sin(_time * 1.9 + f.home.z), 0.0); var q := _F * limp
 		var floor_y := gi.basis.y.y * (_snap(g * q).y - g.origin.y); q.y = floor_y + (0.13 if upper else 0.07) + flop * (0.30 if upper else 0.07) * size
 		ball = ball.lerp(q, e); meta = meta.lerp(_F.basis * (Basis(Vector3.RIGHT, -0.35 if f.fore else 0.25) * f.meta), e); pole = (_F.basis * pole).lerp(pole, 1.0 - e); side_ref = side_ref.lerp(_F.basis.x, e); fy = Basis(fy.get_rotation_quaternion().slerp(_F.basis.get_rotation_quaternion(), e))
 	var ankle := ball + meta; var d := ankle - root

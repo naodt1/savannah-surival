@@ -29,6 +29,7 @@ const TABS := [
 	["Game", [["size", "Text and signs", "pick", ["Small", "Normal", "Large", "Largest"], "The size of everything written on the screen while you play."],
 		["mini", "Small map", "pick", ["Hide", "Show"], "The round map in the corner. It turns with you and shows what is close."],
 		["prompts", "Hints", "pick", ["Off", "On"], "The signs that say what you can do now, and what a lion would do."],
+		["subs", "Subtitles", "pick", ["Off", "On"], "What people say in Swahili, written in English."],
 		["colours", "Colours", "pick", ["Green to red", "Blue to orange"], "Blue to orange is easier if red and green look alike to you."],
 		["shake", "View shakes", "pick", ["Off", "On"], "Roars and running shake the view. Turn it off if it makes you unwell."],
 		["need", "Hunger and thirst", "pick", ["Slow", "As in nature", "Fast"], "As in nature: a full belly lasts five days, water two and a half."],

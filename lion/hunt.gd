@@ -22,6 +22,14 @@ var _side := 1.0
 var _lead := true          # takes the throat; the helper takes the haunch
 var _t := 0.0
 var _rescue := 0.0
+var how := ""              # how he caught it: leap, pounce, run or join
+var clean := false         # it went down with the first blow of a leap
+var _spot := 1.0           # where he hangs: 0 on the rump .. 1 over the shoulders
+var _hook := false         # claws out while he is still in the air
+var _heave := 1.0          # seconds since he last threw his weight back
+var _clamp := 1.0          # how firmly his jaws are closed
+var _muzzle := false       # over the mouth and nose instead of the throat
+const MASS := {impala = 50.0, hyena = 60.0, cheetah = 45.0, leopard = 60.0, warthog = 75.0, wildebeest = 210.0, zebra = 270.0, cattle = 320.0, buffalo = 620.0, giraffe = 950.0, rhino = 1600.0, elephant = 4000.0}
 var _kick := 0.0
 signal event(text: String)
 var _mobbed := false             # hyenas all round: no time to take hold of anything
@@ -35,7 +43,7 @@ func _closest(dead: bool, reach: float) -> Prey:
 		for m: Prey in h.members:
 			if absf(m.position.y - lion.position.y) > 1.9 or m.down() != dead or dead and (m.state != Prey.DEAD or m.meat <= 0.0 or m.carrier != null) or m.position.distance_squared_to(lion.position) > 64.0: continue
 			var q := m.nearest(head); var d := Vector2(q.x - head.x, q.z - head.z).length()
-			if m == lion.lock and d < reach: d *= 0.4
+			if (m == lion.lock or m == lion.quarry) and d < reach: d *= 0.4
 			if d < bd: bd = d; best = m
 	return best
 ## Two lions on one animal take opposite sides.
@@ -70,7 +78,7 @@ func _read_stealth() -> void:
 ## Returns true while the hunt is in control of the lion.
 func step(dt: float, attack: bool, holding: bool, take := false) -> bool:
 	prompt = ""; _t += dt; _cool -= dt
-	lion.rig.grab = move_toward(lion.rig.grab, 1.0 if state == HOLD else 0.0, dt * (5.0 if state == HOLD else 2.6))
+	lion.rig.grab = move_toward(lion.rig.grab, 1.0 if state == HOLD or _riding() else 0.0, dt * (5.0 if state == HOLD else 7.0 if _riding() else 2.6))
 	lion.rig.feed = move_toward(lion.rig.feed, 1.0 if (state == FINISH or state == EAT or state == DRINK) and _t > 0.35 else 0.0, dt * 2.2); lion.rig.chewing = state == EAT or state == DRINK
 	if not tame and Engine.get_physics_frames() % 10 == 0: _read_stealth()
 	match state:
@@ -82,11 +90,14 @@ func step(dt: float, attack: bool, holding: bool, take := false) -> bool:
 			if lion._stagger > 0.0: return false
 			if Engine.get_physics_frames() % 10 == 0: _mobbed = lion.cam != null and Clan.mobbing(lion) != null
 			if _mobbed: return false
+			if not lion.springing: _hook = false
+			elif attack: _hook = true
 			var m := _closest(false, REACH)
 			if m and m.state != Prey.CHARGE:
 				prompt = "E   join in" if m.state == Prey.HELD else "E   pounce"
-				if attack or lion.springing and lion.velocity.y < 4.5: _seize(m); return true
+				if attack or lion.springing and lion.velocity.y < (1.5 if lion.leapt else 4.5): _seize(m); return true
 				return false
+			if lion.springing and lion.leapt and lion.quarry != null: prompt = "" if _hook else "E   claws out"; return false
 			var c := _closest(true, 2.5)
 			if c and lion.speed < 4.5:
 				var w := c.load_of()
@@ -104,17 +115,13 @@ func step(dt: float, attack: bool, holding: bool, take := false) -> bool:
 			if far and far.state != Prey.CHARGE and lion.is_on_floor():
 				var v := (far.p2() - Vector2(lion.position.x, lion.position.z)).normalized()
 				if v.dot(Vector2(-sin(lion.heading), -cos(lion.heading))) > 0.6:
-					prompt = "E   pounce"
+					prompt = "E   pounce" + ("     Space   leap" if lion.speed > 5.0 else "")
 					if attack and _cool <= 0.0: _cool = 0.8; lion.lunge(far)
+			if prompt == "" and lion.cam != null and lion.speed > 5.0 and lion.is_on_floor() and mark() != null: prompt = "Space   leap on it"
 			return false
 		HOLD: _hold(dt, attack, holding)
 		FINISH:
-			if _lead: _stand_at(prey.rig.point("neck2"), 1.12, dt)
-			else: _stand_at(prey.rig.point("pelvis"), 1.12 + prey.girth() * 0.85, dt)
-			lion.rig.stalk = move_toward(lion.rig.stalk, 0.6, dt * 2.0)
-			if prey: prey.throat = true
-			if _t > 3.2: state = NONE; felled.emit(prey, _lead); if _lead: kills[prey.kind] = kills.get(prey.kind, 0) + 1; event.emit("%s down" % (prey.kind.capitalize() if prey.kind != "cattle" else "Cow"))
-			if state == NONE: prey = null
+			_finish(dt, holding); if state == NONE: prey = null
 		EAT:
 			_stand_at(prey.table(lion.global_position), 1.04 * lion.size + prey.girth() * 0.85, dt); if _t > 1.0 and prey.body: prey.body.open_at(lion.rig.jaw_position())
 			lion.rig.lie = move_toward(lion.rig.lie, 0.0, dt); lion.rig.stalk = move_toward(lion.rig.stalk, 0.75, dt * 2.0); prompt = "Eating"
@@ -181,45 +188,102 @@ func put_down() -> void:
 	if m.meat > 0.0 and Savanna.in_den(m.position.x, m.position.z): m.stored = true; event.emit("Safe in the den")
 	elif m.meat > 0.0: m.stored = false
 
+## The animal he would come down on if he leapt now.
+func mark() -> Prey:
+	if tame or _mobbed: return null
+	var f := Vector2(-sin(lion.heading), -cos(lion.heading)); var here := Vector2(lion.position.x, lion.position.z)
+	var fits := func(m: Prey, wide: float) -> bool: var v := m.p2() - here; var d := v.length(); return m.alive() and m.state != Prey.CHARGE and d > 1.2 and d < 9.0 and f.dot(v / d) > wide and (m.young or float(MASS[m.kind]) < 1200.0)
+	if lion.lock != null and is_instance_valid(lion.lock) and fits.call(lion.lock, 0.45): return lion.lock
+	var m := _closest(false, 7.6); return m if m and fits.call(m, 0.75) else null
+func _share(m: Prey) -> float:
+	var mine := 190.0 * (1.0 if lion.male else 0.85) * pow(lion.size, 2.4) * sqrt(clampf(power, 0.2, 1.5)); var its := float(MASS[m.kind]) * (pow(m.scale.x, 3.0) if m.young else 1.0); return mine / (mine + its)
+## The first contact. What counts is his weight against its own, and how he comes: from the side and out of the air he bowls it over,
+## from behind he hooks the rump and has to drag it down, and from the front he meets the horns.
 func _seize(m: Prey) -> void:
 	lion._hush(); lion.growl("snarl", 2.0); prey = m; if lion.lock: lion.lock = m      # whichever he actually caught is now the one that matters
-	state = HOLD; _t = 0.0; _rescue = 0.0; _kick = randf_range(1.2, 2.4); lion.springing = false
-	var to := lion.global_position - m.position; var r := Vector3(cos(m.heading), 0, -sin(m.heading)); var f := Vector3(-sin(m.heading), 0, -cos(m.heading)); _side = 1.0 if to.dot(r) >= 0.0 else -1.0
-	var front := clampf(to.normalized().dot(f), -1.0, 1.0)      # horns first is a bad idea
-	lion.rig.grab_lift = clampf((m.rig.back_height * (m.scale.x if m.young else 1.0) - 1.25) / 0.27, -1.2, 1.0); grip = clampf(0.72 + 0.10 * float(lion.rig.genes.build) - maxf(front, 0.0) * 0.35 + lion.speed * 0.012 + randf_range(-0.10, 0.06), 0.25, 0.9)
+	how = "join" if m.state == Prey.HELD else "leap" if lion.springing and lion.leapt else "pounce" if lion.springing else "run"
+	state = HOLD; _t = 0.0; _rescue = 0.0; _kick = randf_range(1.2, 2.4); lion.springing = false; lion.leapt = false; _heave = 1.0; clean = false
+	var to := lion.global_position - m.position; to.y = 0.0; var r := Vector3(cos(m.heading), 0, -sin(m.heading)); var f := Vector3(-sin(m.heading), 0, -cos(m.heading)); _side = 1.0 if to.dot(r) >= 0.0 else -1.0
+	var front := clampf(to.normalized().dot(f), -1.0, 1.0); var across := lion.speed * absf(sin(angle_difference(lion.heading, m.heading))); var unseen := m.state < Prey.FLEE and m.aware < 1.0
+	if m.kind == "buffalo" and not m.young and front > 0.75 and not unseen and lion.cam != null and m.holders.is_empty() and randf() < 0.5:      # horns first is a bad idea
+		state = NONE; prey = null; lion.knocked(f * (5.0 + m.speed * 0.4), 0.12, "horn"); m.say(); m.spook(); event.emit("Thrown by the horns"); return
+	_spot = clampf((to.dot(f) + 0.75 * m.rig.size) / (1.1 * m.rig.size), 0.0, 1.0); if m.rig.back_height * m.scale.x > 1.75: _spot = 0.0
+	lion.rig.grab_lift = clampf((m.rig.back_height * (m.scale.x if m.young else 1.0) - 1.25) / 0.27, -1.2, 1.0); grip = clampf(0.72 + 0.10 * float(lion.rig.genes.build) - maxf(front, 0.0) * 0.35 + lion.speed * 0.012 + (0.10 if _hook else 0.0) + randf_range(-0.10, 0.06), 0.25, 0.95)
 	if not m.holders.is_empty(): _side = -m.holders[0].hunt._side; grip = maxf(grip, 0.7)
-	m.seize(lion)
+	var blow := _share(m) * (0.34 + 0.055 * across + 0.02 * m.speed + (0.34 if how == "leap" else 0.18 if how == "pounce" else 0.0) + (0.12 if _hook else 0.0) + (0.22 if unseen else 0.0)) * (1.0 - 0.5 * maxf(front, 0.0)) + randf_range(-0.05, 0.05); _hook = false
+	m.seize(lion); m._thud(clampf(blow * 1.3, 0.1, 0.8)); if lion.cam: lion.cam.kick = clampf(blow * 1.6, 0.2, 1.0)
+	if blow > 0.42 * lerpf(0.55, 1.0, m.life):
+		clean = how == "leap"; _aim_paws(m); _fell(m, true); if how == "run" and m.load_of() < 0.4: lion.rig.speed = lion.speed; lion.rig.swipe()      # a small one running for its life only has to be tripped
+	else: m.life = maxf(m.life - maxf(blow, 0.0) * 0.5, minf(m.life, 0.12))
+## Down it goes, and he goes for the throat.
+func _fell(m: Prey, hard: bool) -> void:
+	var v := m.speed; m.life = 0.0; m.collapse(-_side, lerpf(2.2, 7.5, smoothstep(0.1, 1.05, m.load_of()))); if hard: m.speed = v; m.rig.rush = clampf(maxf(v, 5.0) / 8.0, 0.0, 1.0)
+	m.holders.erase(lion); m.holders.push_front(lion); _lead = true; state = FINISH; _t = 0.0; _clamp = 1.0; _muzzle = m.load_of() >= 0.7 and randf() < 0.4; lion.speed = 0.0 if not hard else minf(v, 6.0)
+func lead() -> bool: return _lead
+## Still on its back while it goes over.
+func _riding() -> bool: return state == FINISH and _lead and _t < 0.4 and how != "run" and prey != null and prey.load_of() >= 0.4
+## The bite that kills: throat or muzzle, held until it has no breath left. A big animal gets up again if he lets go too soon.
+func _finish(dt: float, holding: bool) -> void:
+	var m := prey
+	if not is_instance_valid(m) or m.alive(): state = NONE; event.emit("It got up again"); return
+	if not m.holders.is_empty(): _lead = m.holders[0] == lion
+	if m.speed > 0.4: var s := m.fwd() * m.speed * dt; lion.global_position += Vector3(s.x, 0, s.y)
+	if _riding(): _aim_paws(m)
+	if _lead: _stand_at(m.rig.point("head") if _muzzle else m.rig.point("neck2"), 1.12, dt)
+	else: _stand_at(m.rig.point("pelvis"), 1.12 + m.girth() * 0.85, dt)
+	lion.rig.stalk = move_toward(lion.rig.stalk, 0.6, dt * 2.0)
+	if _lead and m.air > 0.0 and m.rig.fall > 0.7 and _t > 0.7:
+		var firm := holding or lion.cam == null or not lion.auto.is_empty() and lion.auto.has("firm"); m.throat = true
+		_clamp = move_toward(_clamp, 1.0 if firm else 0.0, dt * (3.0 if firm else 0.25)); m.air -= dt * lerpf(0.30, 1.0, _clamp) * (1.0 + 0.25 * (m.holders.size() - 1))
+		if _clamp <= 0.0 and m.load_of() >= 0.6 and m.air > m.air_all * 0.35: m.holders.erase(lion); if m.holders.is_empty(): m.rise(); state = NONE; lion._stagger = 0.35; event.emit("It got up again"); return
+	grip = 1.0 - clampf(m.air / m.air_all, 0.0, 1.0); prompt = "" if not _lead else "Hold E   " + ("bite the neck" if m.load_of() < 0.4 else "close its muzzle" if _muzzle else "bite the throat")
+	if _t > 1.0 and m.air <= 0.0 and m.rig.fall >= 1.0:
+		state = NONE; m.throat = true; felled.emit(m, _lead); if _lead: kills[m.kind] = kills.get(m.kind, 0) + 1; event.emit("%s down" % (m.kind.capitalize() if m.kind != "cattle" else "Cow"))
 
 func _hold(dt: float, attack: bool, holding: bool) -> void:
 	var m := prey
 	if Engine.get_physics_frames() % 60 == 0 and randf() < 0.55: lion.growl("snarl", -2.0)
-	if m.down(): state = FINISH; _t = 0.0; _lead = m.holders[0] == lion; lion.speed = 0.0; return
+	if m.down(): state = FINISH; _t = 0.0; _lead = not m.holders.is_empty() and m.holders[0] == lion; _muzzle = false; clean = false; lion.speed = 0.0; return
 	var tired := lerpf(0.65, 1.0, m.breath)
 	if attack: grip = minf(grip + 0.10, 1.0)
 	elif holding: grip = minf(grip + 0.10 * dt, 1.0)      # just holding on is enough for a wildebeest, not for a buffalo
 	# weight tells: a buffalo empties him in about ten seconds, an impala hardly at all, and tired forelegs slip
 	lion.stamina = maxf(lion.stamina - lerpf(0.01, 0.10, minf(m.load_of(), 1.3)) * lerpf(0.5, 1.0, m.life) * (0.5 if _partner() else 1.0) * dt, 0.0)
 	grip -= lerpf(1.3, 1.0, smoothstep(0.0, 0.25, lion.stamina)) * float(m.k.drain) * lerpf(0.55, 1.0, m.life) * tired * dt / power * (0.4 if _partner() else 1.0); m.life -= dt / float(m.k.hold) * lerpf(0.6, 1.0, grip)
-	prompt = "Tap E   hang on" if m.load_of() >= 1.0 else "Hold or tap E   hang on"
+	prompt = ("Tap E   hang on" if m.load_of() >= 1.0 else "Hold or tap E   hang on") + ("     Space   drag it down" if _heave > 0.75 and lion.stamina > 0.03 else "")
 	_kick -= dt
 	if _kick <= 0.0:
 		_kick = randf_range(1.6, 3.0)
 		if m.kind == "giraffe" and not m.young and randf() < (0.10 if _partner() else 0.42):      # one kick can break a jaw
 			var bk := Basis(Vector3.UP, m.heading); m.release(lion); state = NONE; prey = null; lion.knocked(bk * Vector3(_side * 3.4, 0, 3.0), 0.18, "hoof"); event.emit("Kicked off"); return
+		if m.kind == "zebra" and _spot < 0.4 and lion.cam != null and not _partner() and randf() < 0.13:      # straight behind a zebra is where the hooves are
+			var bz := Basis(Vector3.UP, m.heading); m.release(lion); state = NONE; prey = null; lion.knocked(bz * Vector3(_side * 2.2, 0, 3.0), 0.08, "hoof"); event.emit("Kicked off"); return
 		if m.kind == "leopard" and randf() < 0.5: lion.hurt.emit(0.04); Scars.blow(lion, "lion", 0.04, Vector3(0, 0, -1)); m.say()
 	if m.kind == "buffalo" and m.life < 0.55 and _rescue == 0.0: _rescue = 1.0; if randf() < 0.8: m.herd.rescue(m)
-	# hind feet on the ground beside the flank, forepaws over the back, jaws at the withers
-	var b := Basis(Vector3.UP, m.heading); var s := m.scale.x; var hw := m.rig.half_width * s; var at := m.position + b * Vector3(_side * (hw + (0.50 if m.load_of() >= 1.0 else 0.40)), 0, 0.42 * s * lerpf(1.0, m.rig.size, 0.6))
-	at.y = m.herd.world.ground(at.x, at.z); _glide(at, m.heading + _side * 0.80, dt, 13.0, m.speed)
-	var top := m.rig.point("chest"); var bh := m.rig.back_height * s; var tall := bh > 1.75; bh = minf(bh, 1.6); var up := m.position.y + bh + m.rig.pos[m.rig.id.spine2].y * s - m.rig.rest[m.rig.id.spine2].y * s; if tall: top.y = minf(top.y, m.position.y + 1.9)
-	var paw := func(x: float, y: float, z: float) -> Vector3: var q := m.position + b * Vector3(_side * x * hw, 0, z * s); q.y = up + y; return q
-	var near: Vector3 = paw.call(0.80, -0.26, -0.28); var far: Vector3 = paw.call(0.05, 0.0, 0.02) if not tall else paw.call(0.95, 0.0, 0.30)      # too tall to reach over: both paws on the flank
-	lion.rig.grab_r = near if _side < 0.0 else far; lion.rig.grab_l = far if _side < 0.0 else near
-	lion.rig.look_dir = (top + b * Vector3(0, 0.12, -0.30) - lion.rig.head_position()).normalized()
-	if m.life <= 0.0: m.collapse(-_side); m.holders.erase(lion); m.holders.push_front(lion); _lead = true; state = FINISH; _t = 0.0; lion.speed = 0.0
+	# he throws his weight back and pulls
+	_heave += dt; if _heave > 0.75 and lion.stamina > 0.03 and lion._just("jump"): _heave = 0.0; lion.stamina = maxf(lion.stamina - 0.03 - 0.06 * minf(m.load_of(), 1.3), 0.0); grip -= 0.07 * minf(m.load_of(), 1.3); m.life -= 0.29 * _share(m) * lerpf(0.6, 1.0, grip); m.say(0.4); if lion.cam: lion.cam.kick = maxf(lion.cam.kick, 0.25)
+	if m.rig.back_height * m.scale.x <= 1.75 and m.life < 0.6: _spot = move_toward(_spot, 1.0, dt * 0.6)      # its legs give: he works his way up to the neck
+	m.rig.haul_side = _side; m.rig.haul = clampf(lerpf(0.35 + 0.65 * (1.0 - m.life), 0.25 * (1.0 - m.life), _spot) + 0.55 * sin(PI * clampf(_heave / 0.6, 0.0, 1.0)), 0.0, 1.2)
+	# hind feet on the ground: beside the flank with the forepaws over the back, or behind with the claws in the rump
+	var b := Basis(Vector3.UP, m.heading); var s := m.scale.x; var hw := m.rig.half_width * s; var tug := 0.14 * sin(PI * clampf(_heave / 0.6, 0.0, 1.0))
+	var over := Vector3(hw + (0.50 if m.load_of() >= 1.0 else 0.40), 0, 0.42 * s * lerpf(1.0, m.rig.size, 0.6)); var rear := Vector3(hw * 0.6 + 0.22, 0, m.rig.rest[m.rig.id.pelvis].z * s + 0.80); var w := over.lerp(rear, 1.0 - _spot)
+	var at := m.position + b * Vector3(_side * (w.x + tug), 0, w.z + tug); at.y = m.herd.world.ground(at.x, at.z); _glide(at, m.heading + _side * lerpf(0.32, 0.80, _spot), dt, 13.0, m.speed)
+	_aim_paws(m)
+	if m.life <= 0.0: _fell(m, false)
 	elif grip <= 0.0: m.release(lion); state = NONE; prey = null; lion.knocked(b * Vector3(_side * 2.6, 0, 1.6)); event.emit("Shaken off")
+## Forepaws and eyes: over the back, or on the rump.
+func _aim_paws(m: Prey) -> void:
+	var b := Basis(Vector3.UP, m.heading); var s := m.scale.x; var hw := m.rig.half_width * s; var id := m.rig.id; var hz: float = m.rig.rest[id.pelvis].z
+	var top := m.rig.point("chest"); var bh := m.rig.back_height * s; var tall := bh > 1.75; bh = minf(bh, 1.6); var up := m.position.y + bh + m.rig.pos[id.spine2].y * s - m.rig.rest[id.spine2].y * s; if tall: top.y = minf(top.y, m.position.y + 1.9)
+	var low := minf(m.rig.point("pelvis").y + (m.rig.back_height - m.rig.rest[id.pelvis].y) * s - 0.05, m.position.y + 1.62)
+	var paw := func(x: float, y: float, z: float, h: float) -> Vector3: var q := m.position + b * Vector3(_side * x * hw, 0, z * s); q.y = h + y; return q
+	var near: Vector3 = paw.call(0.80, -0.26, -0.28, up); var far: Vector3 = paw.call(0.05, 0.0, 0.02, up) if not tall else paw.call(0.95, 0.0, 0.30, up)      # too tall to reach over: both paws on the flank
+	near = near.lerp(paw.call(0.95, -0.22, hz - 0.02, low), 1.0 - _spot); far = far.lerp(paw.call(-0.25 if not tall else 0.5, -0.04, hz + 0.06, low), 1.0 - _spot)
+	lion.rig.grab_r = near if _side < 0.0 else far; lion.rig.grab_l = far if _side < 0.0 else near
+	var bite := (top + b * Vector3(0, 0.12, -0.30)).lerp(paw.call(0.3, 0.05, hz - 0.12, low), 1.0 - _spot); lion.rig.look_dir = (bite - lion.rig.head_position()).normalized()
 func let_go() -> void:
 	if state == HOLD: prey.release(lion)
+	elif state == FINISH and is_instance_valid(prey) and prey.air > 0.0: prey.holders.erase(lion)
 	if state >= LIFT and is_instance_valid(prey): prey.carrier = null; prey.settle = 2.0; prey.rig.bite = Vector3.INF
 	if _drag: _drag.queue_free(); _drag = null
 	state = NONE; prey = null

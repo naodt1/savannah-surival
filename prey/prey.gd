@@ -35,6 +35,9 @@ var holders: Array[Lion] = []     # lions hanging on
 var foe: Lion                    # the one being charged
 var dead_for := 0.0
 var throat := false               # a lion ended it there
+var air := 0.0                    # seconds it still has to live, once a lion has it down by the throat
+var air_all := 1.0
+var _loose := 0.0                 # down, but nobody holds it any more
 var body: Carcass; var opened := 0.72
 var carrier: Lion                 # dragging or carrying the carcass
 var stored := false               # laid down in the den
@@ -124,7 +127,7 @@ func think(dt: float, lions: Array[Lion]) -> void:
 	var d := p2().distance_to(Vector2(lion.position.x, lion.position.z)); var want := Vector2.ZERO; var goal := 0.0
 	_timer -= dt
 	if state < CHARGE: aware = minf(aware + dt * lerpf(0.35, 2.6, 1.0 - worst), 1.5) if worst < 1.0 else maxf(aware - dt * 0.10, 0.0)
-	rig.alert = 0.0; rig.struggle = 0.0; rig.look_at_point = Vector3.INF
+	rig.alert = 0.0; rig.struggle = 0.0; rig.look_at_point = Vector3.INF; rig.thrash = 0.0; if state != HELD: rig.haul = 0.0
 	match state:
 		GRAZE:
 			goal = _feed(dt); want = _way
@@ -158,12 +161,18 @@ func think(dt: float, lions: Array[Lion]) -> void:
 		DYING:
 			var before := rig.fall; var load := minf(load_of(), 1.25); rig.fall = minf(rig.fall + dt / lerpf(1.05, 1.95, load), 1.0); rig.struggle = maxf(0.5 - rig.fall * 1.6, 0.0)
 			if before < PreyRig.HIT and rig.fall >= PreyRig.HIT: _thud(load)
-			if rig.fall >= 1.0: state = DEAD
+			if rig.fall >= 1.0 and air <= 0.0: state = DEAD
+			elif rig.fall > 0.8: rig.thrash = clampf(air / air_all, 0.0, 1.0); rig.struggle = 0.30 * rig.thrash
+			if air > 0.0:
+				_loose = _loose + dt if holders.is_empty() else 0.0
+				if _loose > 0.6: if air > air_all * 0.35: rise()
+				else: air = 0.0
 		DEAD:
 			dead_for += dt
 			if body: body.step(dt)
 			elif herd.cam_dist(position) < 90.0: body = Carcass.new(); add_child(body)
 			if carrier == null and rig.lifted > 0.0: rig.lifted = move_toward(rig.lifted, 0.0, dt * 1.6)
+	if rig.fall > 0.0 and alive(): rig.fall = maxf(rig.fall - dt / 1.25, 0.0); want = Vector2.ZERO; goal = 0.0      # scrambling back on its feet
 	if want.length() > 0.1:
 		if _tick % 3 == 0: _steer = herd.steer(self, want)
 		want = want.normalized() + _steer
@@ -190,7 +199,7 @@ func _move(dt: float, want: Vector2, goal: float) -> void:
 	if want.length() > 0.005 and not down():
 		var diff := angle_difference(heading, atan2(-want.x, -want.y)); var cap: float = minf(2.4 if goal > 2.0 else 0.9, k.turn / maxf(speed, 0.1)); turn = clampf(diff * 3.0, -cap, cap); goal *= clampf(remap(absf(diff), 0.6, 2.4, 1.0, 0.3), 0.3, 1.0)
 	yaw_rate = lerpf(yaw_rate, turn, 1.0 - exp(-6.0 * dt)); heading = wrapf(heading + yaw_rate * dt, -PI, PI)
-	speed = move_toward(speed, 0.0 if down() else goal, (k.accel if goal > speed else (2.0 if rig.fall < PreyRig.HIT else 9.0) if down() else 4.5) * dt); breath = clampf(breath + (-dt / 14.0 * (1.0 + 0.5 * Weather.lean) if speed > 7.0 else dt / 25.0), 0.0, 1.0)
+	speed = move_toward(speed, 0.0 if down() else goal, (k.accel if goal > speed else ((9.0 if rig.rush > 0.6 else 2.0) if rig.fall < PreyRig.HIT else 9.0) if down() else 4.5) * dt); breath = clampf(breath + (-dt / 14.0 * (1.0 + 0.5 * Weather.lean) if speed > 7.0 else dt / 25.0), 0.0, 1.0)
 	var p := p2() + fwd() * speed * dt
 	if not down() and (speed > 0.05 or _tick % 10 == 0): p = herd.unblock(self, p)
 	p = Savanna.keep(p, 4.0)
@@ -216,7 +225,7 @@ func seize(by: Lion) -> void:
 	if state == HELD: return
 	state = HELD; rig.graze = 0.0; say(); herd.alarm(self, 0.0)
 func release(by: Lion) -> void:
-	holders.erase(by)
+	holders.erase(by); rig.haul = 0.0
 	if state == HELD and holders.is_empty(): state = FLEE; _calm = 0.0; aware = 1.5; say()
 ## A place to eat from: the flank, never head or legs.
 func table(p: Vector3) -> Vector3: var a := rig.point("chest"); var b := rig.point("pelvis"); return Geometry3D.get_closest_point_to_segment(p, a.lerp(b, 0.15), a.lerp(b, 1.1))
@@ -229,7 +238,10 @@ func cuffed(by: Lion, harm: float) -> void:
 	if life > 0.0: return
 	life = 0.0; collapse([-1.0, 1.0].pick_random()); if by == null: return
 	by.hunt.kills[kind] = by.hunt.kills.get(kind, 0) + 1; by.hunt.felled.emit(self, true); by.hunt.event.emit("%s down" % kind.capitalize())
-func collapse(dir: float) -> void: state = DYING; rig.fall_dir = dir; rig.rush = clampf(speed / 8.0, 0.0, 1.0); speed = maxf(speed, 1.1); say(0.6)
+## Up again: the bite was not held.
+func rise() -> void: state = FLEE; air = 0.0; life = maxf(life, 0.32); throat = false; _calm = 0.0; aware = 1.5; speed = 0.0; _loose = 0.0; herd.lazy = 1; say()
+## Off its feet. With seconds to live it lies there kicking until the bite ends it, or gets up if the lion lets go.
+func collapse(dir: float, secs := 0.0) -> void: air = secs; air_all = maxf(secs, 0.1); _loose = 0.0; rig.haul = 0.0; state = DYING; rig.fall_dir = dir; rig.rush = clampf(speed / 8.0, 0.0, 1.0); speed = maxf(speed, 1.1); say(0.6)
 ## The body hits the ground: a dull thump and a ring of dust, bigger for bigger animals.
 func _thud(load: float) -> void:
 	if herd.cam_dist(position) > 60.0: return

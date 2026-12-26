@@ -41,6 +41,7 @@ static func frame(g: Dictionary) -> float: return 1.0 + 0.030 * float(g.build) +
 func begin() -> void:
 	Scars.today = day.days; if day.weather: day.weather.begin()
 	if heshima: heshima.begin()
+	News.now = day.days; News.clear()                     # nobody knows this lion yet
 	her_name = (DAUGHTERS if male else SONS).filter(func(q: String) -> bool: return q != his_name).pick_random(); her_age = 3.4 if male else 4.6; story.clear(); her_genes = Genes.wild(); sis_name = _girl(); sis_age = 3.2; sis_genes = Genes.mix(her_genes if male else genes, Genes.wild()); stolen.clear()
 	if mate: mate.me.scars = Scars.wild(her_age, not male)
 	if sister: sister.me.scars = Scars.wild(sis_age, false)
@@ -431,7 +432,7 @@ func die(cause: String) -> void:
 	tell("%s dies of %s, aged %d." % [his_name, {age = "old age"}.get(cause, cause), int(age)]); died.emit(cause, heir())
 ## The son takes his father's place, some years on if he was still small.
 func carry_on(c: Cub) -> void:
-	var wait := maxf(3.0 - c.age, 0.0); var father := his_name; _past.append(father); generation += 1; passed_on.emit.call_deferred()
+	var wait := maxf(3.0 - c.age, 0.0); var father := his_name; _past.append(father); generation += 1; News.older(6.0); passed_on.emit.call_deferred()
 	lion.global_position = Vector3(Savanna.DEN.x, Savanna.DEN_FLOOR + 0.1, Savanna.DEN.y) + Vector3(Savanna.DEN_OUT.x, 0, Savanna.DEN_OUT.y) * 5.0; lion.heading = atan2(-Savanna.DEN_OUT.x, -Savanna.DEN_OUT.y); lion.rotation.y = lion.heading; lion.speed = 0.0; lion.velocity = Vector3.ZERO
 	male = c.male; his_name = c.called; genes = c.me.genes; lion.scars = c.me.scars; her_genes = Genes.wild(); age = maxf(c.age, 3.0)
 	var sons := cubs.filter(func(q: Cub) -> bool: return q != c and q.male and q.age > 1.8 and q.me.health > 0.0).map(func(q: Cub) -> Dictionary: return {name = q.called, age = maxf(q.age + wait, 3.0), genes = q.me.genes, scars = q.me.scars, son = true})

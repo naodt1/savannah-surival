@@ -16,6 +16,7 @@ const CAMP := [[6.0, 10.0, "cn_filter"], [6.2, 10.0, "ch_tea"], [7.3, 11.0, "cl_
 ## Lines that are answered by somebody else in the car.
 const PAIR := {k_pet = "g_pet", p_charge = "g_charge", j_looks = "l_looks", j_spy = "p_spy"}
 const KINDS := {giraffe = ["l_giraffe", "g_giraffe"], elephant = ["k_elephant", "g_elephant"], rhino = ["p_rhino"], cheetah = ["p_cheetah"], buffalo = ["j_buffalo"]}
+signal said(line: String, secs: float, far: float)      # for the words under the picture
 var village: Village; var camp: Camp; var visitors: Visitors; var lion: Lion; var day: Daytime; var life: Life; var realm: Realm
 var ear: Node3D                         # from where all this is heard, when that is not the lion: the drone
 var _cries: Array[AudioStreamPlayer3D] = []; var _whose: Array = []
@@ -32,7 +33,11 @@ func _ready() -> void:
 	if visitors: visitors.cried.connect(cry)
 	if camp: camp.talk.connect(_at_camp)
 ## One of the young men calls out over everything else.
-func _warrior(f: String) -> void: var who := _of("a", _awake(170.0)); if who: _more.clear(); say(f, who, 2.0); _rest = randf_range(7.0, 11.0)
+func _warrior(f: String) -> void:
+	for q: String in [f] + ({nf_cry = ["na_mine", "nb_catch"], na_mine = ["nb_catch"], nb_catch = ["na_mine"]}.get(f, []) as Array):
+		var who := _of(_whose_line(q), _awake(170.0)); if who: _more.clear(); say(q, who, 2.0); _rest = randf_range(5.0, 9.0); return
+## In the news the second letter says who speaks. The elder and the watchman share a voice.
+static func _whose_line(f: String) -> String: return "e" if f.begins_with("cw_") else f[1] if f[2] == "_" and f[0] == "n" else "a"
 ## A scream out of fright. Never more than four at once.
 func cry(who: Node3D, woman: bool, many: bool) -> void:
 	for i in _cries.size():
@@ -51,7 +56,7 @@ func _level(p: AudioStreamPlayer3D, on: bool, at: Vector3) -> void:
 	elif not near and p.volume_db <= -59.0 and p.playing: p.stop()
 static func _file(f: String) -> String: return DIR + ("lines/%s.mp3" if ResourceLoader.exists(DIR + "lines/%s.mp3" % f) else "%s.wav") % f
 func say(f: String, who: Node3D, db := 0.0, pitch := 1.0) -> void:
-	_line.stream = load(_file(f)); _line.volume_db = db; _line.pitch_scale = pitch; _by = who; _line.global_position = who.global_position + Vector3.UP * 1.5; _line.play(); spoken[f] = spoken.get(f, 0) + 1; _used.erase(f); _used.append(f)
+	_line.stream = load(_file(f)); _line.volume_db = db; _line.pitch_scale = pitch; _by = who; _line.global_position = who.global_position + Vector3.UP * 1.5; _line.play(); spoken[f] = spoken.get(f, 0) + 1; _used.erase(f); _used.append(f); said.emit(f, _line.stream.get_length(), who.global_position.distance_to(_here()))
 	if _used.size() > 60: _used.pop_front()
 ## Laughter, children, a lullaby: behind the talking, not instead of it.
 func _beside(f: String, at: Vector3, db := 0.0) -> void:
@@ -74,6 +79,7 @@ func _of(v: String, from: Array) -> Node3D:
 func _mouth(p: AudioStreamPlayer3D, who: Node3D) -> void:
 	if who.has_method("mouth"): var m := Mouths.at(p.stream.resource_path.get_file().get_basename(), p.get_playback_position() + AudioServer.get_time_since_last_mix() * p.pitch_scale); who.call("mouth", m.x, m.y)
 func _process(dt: float) -> void:
+	if village: village.speaker = _by if _line.playing else null
 	if _line.playing and is_instance_valid(_by): _line.global_position = _by.global_position + Vector3.UP * 1.5; _mouth(_line, _by)
 	Mouths.busy = _line.playing
 	for i in _cries.size(): if _cries[i].playing and is_instance_valid(_whose[i]): _cries[i].global_position = (_whose[i] as Node3D).global_position + Vector3.UP * 1.5; _mouth(_cries[i], _whose[i])
@@ -98,6 +104,7 @@ func _tents(step: float) -> void:
 	var o := camp.folk.filter(func(f: Dictionary) -> bool: return f.n != null and f.inside < 0 and f.car == null); _level(_murmur, o.size() > 3 and camp.state <= Camp.UNEASY, camp.site.v3(Camp.CENTRE, 1.3)); _level(_yard, false, _yard.global_position); _level(_hum, false, _hum.global_position)
 	if _line.playing or not _more.is_empty() or _rest > 0.0: return
 	if camp.state == Camp.CALM:
+		if _of_late(_camp_news(), func(t: Array) -> bool: return t.all(func(f: String) -> bool: return camp.body(f[1]) != null and (camp.outside(f[1]) or f[1] == "w") and camp.body(f[1]).position.distance_to(_here()) < 75.0), func(f: String) -> Node3D: return camp.body(f[1])): _rest = randf_range(10.0, 20.0); return
 		var can := {}
 		for t: Array in CAMP: if day.hour >= t[0] and day.hour <= t[1] and t.slice(2).all(func(f: String) -> bool: return camp.outside(f[1]) and camp.body(f[1]).position.distance_to(_here()) < 75.0): can[t[2]] = t.slice(2)
 		if can.is_empty(): _rest = 3.0; return
@@ -117,6 +124,7 @@ func _home(v: Village) -> void:
 		if _was == Village.CALM and v.foe == lion and not all.is_empty(): _more.clear(); _shouted = 0; _shout(v, all, men, close)
 		elif calm and _shouted > 0 and not men.is_empty(): _more = [["ok1" if randf() < 0.5 else "ok2", null, 1.5]]; _more[0][1] = _of("a" if _more[0][0] == "ok1" else "b", men); _rest = randf_range(18.0, 30.0); _shouted = 0
 		_was = v.state
+	if v.meeting() and calm: _speeches(v, at); return
 	if not calm:
 		if _rest <= 0.0 and not _line.playing and not all.is_empty() and v.foe == lion: _shout(v, all, men, close)
 		return
@@ -131,6 +139,7 @@ func _home(v: Village) -> void:
 		var w := men.filter(func(d: Dictionary) -> bool: return d.herds); _whistle = randf_range(10.0, 22.0)
 		if not w.is_empty(): var d: Dictionary = w.pick_random(); say(_fresh(["whistle", "herd1", "herd2"] if VOICE[d.i] == "a" else ["whistle", "herd3"]), d.n, 1.0, randf_range(0.98, 1.02)); return
 	if _rest > 0.0: return
+	if _of_late(_village_news(v), func(t: Array) -> bool: return _together(t, _awake(60.0)), func(f: String) -> Node3D: return _pair.get(_whose_line(f))): _rest = randf_range(12.0, 24.0); return
 	var by := _awake(60.0); var can := {}                          # who is near enough to be understood
 	for t: Array in TALKS:
 		if h < t[0] or h > t[1]: continue
@@ -150,8 +159,10 @@ func _shout(v: Village, all: Array, men: Array, close: Callable) -> void:
 		"a":
 			if v.state == Village.SPEARS: l.append("a_spears")
 			if v._out(): l.append("a_cattle")
+			if v._has_cow(lion): l = ["na_mine", "a_spears"]
 		"b":
 			if off < 130.0: l.append_array(["b_gate", "b_kids"])
+			if v._has_cow(lion): l = ["nb_catch", "b_away"]
 	if l.is_empty(): return
 	if _shouted == 0 and k in ["a", "b"]: l = [["alarm", "a_maa"], ["alarm", "b_grass"]][int(k == "b")]      # first of all: what it is
 	say(_fresh(l), d.n, 6.0, randf_range(0.98, 1.03)); _shouted += 1; _rest = randf_range(3.5, 6.0) if _shouted < 4 else randf_range(7.0, 13.0)
@@ -201,6 +212,7 @@ func _guests() -> void:
 			if life and life.cubs.any(func(c: Cub) -> bool: return c.age < 1.5 and c.me.position.distance_to(best.position) < 60.0): l = ["l_cubs"] if not "l_cubs" in _used.slice(-6) else l
 	elif best.subject is Prey and is_instance_valid(best.subject): l = KINDS.get((best.subject as Prey).kind, []).duplicate(); l.append_array(["k_sawit"] if l.size() and l.all(func(f: String) -> bool: return f in _used.slice(-8)) else [])
 	if l.is_empty() or l.all(func(f: String) -> bool: return f in _used.slice(-5)): l = ["j_plain", "j_best", "p_dream", "p_sun", "j_batt"] if here else ["k_legs", "p_sun", "j_best", "j_batt", "p_dream", "d_none", "g_arms", "j_spy"]
+	var knows := _road_news(mine, he); if not knows.is_empty() and randf() < (0.75 if first else 0.4): l = knows
 	_told = randf_range(9.0, 20.0) if mine else randf_range(16.0, 34.0); if not _tell(l, crew, best): _told = 3.0
 ## Finds a line one of these people can say: guides guide, and a man does not get a woman's voice. "d_" is the other guide, on the radio.
 func _tell(l: Array, crew: Array, car: SafariCar, db := -1.0) -> bool:
@@ -213,3 +225,88 @@ func _tell(l: Array, crew: Array, car: SafariCar, db := -1.0) -> bool:
 	if ok.is_empty(): return false
 	var f := _fresh(ok.keys()); say(f, ok[f], db - (4.0 if f.begins_with("d_") else 0.0)); if PAIR.has(f): _more = [[PAIR[f], one.call(PAIR[f]), 0.4]]
 	return true
+
+# ---------------------------------------------------------------- what happened, and what they make of it
+var _pair := {}
+## Is everybody for this talk here, and close enough to each other to talk?
+func _together(t: Array, by: Array) -> bool:
+	_pair.clear(); for f: String in t: var v := _whose_line(f); if not _pair.has(v): _pair[v] = _of(v, by)
+	var n := _pair.values(); return n.all(func(q: Node3D) -> bool: return q != null) and (n.size() < 2 or n.all(func(q: Node3D) -> bool: return q.position.distance_to((n[0] as Node3D).position) < 26.0))
+## Picks one of the talks about what happened: each is [weight, lines]. The fresher the news, the more often they speak of it, and nothing twice in a row.
+func _of_late(all: Array, ok: Callable, who: Callable) -> bool:
+	if all.is_empty(): return false
+	var top: float = all.reduce(func(m: float, q: Array) -> float: return maxf(m, q[0]), 0.0); if randf() > clampf(top, 0.15, 0.9): return false
+	var late := _used.slice(-26); var can := all.filter(func(q: Array) -> bool: return not (q[1] as Array).any(func(f: String) -> bool: return f in late)); for q: Array in can: q.append(q[0] * randf_range(0.5, 1.5))
+	can.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
+	for q: Array in can:
+		if not ok.call(q[1]): continue
+		for f: String in q[1]:
+			_more.append([f, who.call(f), 0.0 if _more.is_empty() else randf_range(0.5, 1.0)])
+			if f == "ne_mwizi": village.names_him("Mwizi")
+			if f == "ne_rafiki": village.names_him("Rafiki")
+		return true
+	return false
+## How much people still talk about it: 1 on the same day, half of it three days later.
+static func _hot(e: Dictionary, half := 3.0) -> float: return 0.0 if e.is_empty() else pow(0.5, News.age(e) / half)
+func _village_news(v: Village) -> Array:
+	var o := []; var h := day.hour; var lost := v.cows_lost(6.0); var cow := News.last("cow", "village", 8.0); if not cow.is_empty() and cow.by == "": cow = {}
+	var add := func(w: float, l: Array) -> void: if w > 0.04: for t: Array in l: o.append([w, t])
+	if not v._meet.is_empty(): add.call(1.0, [["nf_men", "ng_lion"]])
+	if v.herd and v.herd.alive() == 0: add.call(maxf(_hot(cow), 0.5), [["na_all", "nb_poor"], ["na_all", "ne_empty"], ["ng_dead", "no_others"], ["nb_school", "ng_beads"], ["nb_poor", "ne_begin"], ["nb_buy", "ne_begin"], ["nf_milk", "no_others"], ["ne_empty", "nb_buy"]])
+	elif lost >= 2: add.call(_hot(cow), [["na_many", "nb_again"], ["nb_again", "ne_enough"], ["na_many", "nb_school"], ["nb_call"], ["ng_dead", "no_others"], ["nf_milk", "ng_kids"], ["no_asleep", "na_guard"]])
+	elif lost == 1: add.call(_hot(cow), [["nb_one", "na_one"], ["na_one", "ne_calm"], ["ng_dead", "no_others"], ["nf_milk"], ["nb_call"]])
+	elif News.count("cow", "village", 25.0) > 0 and v.cows_lost(25.0) > 0: add.call(0.3, [["na_quiet", "ne_away"], ["ne_away"]])
+	if lost > 0:
+		if cow.get("by", "") == "she": add.call(_hot(cow), [["nb_one", "na_lioness"]])
+		if cow.get("night", false): add.call(_hot(cow, 1.0), [["no_asleep", "na_night"]])
+		if v.mood >= Village.WARY: add.call(_hot(cow) * 0.9, [["na_guard", "nb_yes"], ["nb_thorns"]])
+		if v.mood >= Village.ANGRY: add.call(_hot(cow) * 0.9, [["na_night"]] if h > 18.0 else [["ng_kids"]])
+		if v.herd is Cattle and (v.herd as Cattle).stay and v.herd.alive() > 0 and h < 15.0: add.call(1.0, [["nb_pen"], ["nb_pen", "nf_milk"]])
+		if life and life.age >= 10.0: add.call(0.35, [["nb_old"]])
+		if day.weather and day.weather.drought(day.days): add.call(0.5, [["nb_dry"]])
+	if v.named() != "": add.call(1.0 if v._name != v.named() else 0.12, [["ne_mwizi"] if v.named() == "Mwizi" else ["ne_rafiki"]])
+	var fr := News.last("scared", "village", 3.0); add.call(_hot(fr, 1.0) * 0.8, [["nf_chased", "ng_ran"], ["nf_water"]])
+	var tr := News.last("tracks", "village", 3.0); add.call(_hot(tr, 1.2) * 0.9, [["nb_tracks", "na_inside"], ["nb_tracks", "nb_thorns"]] if tr.get("inside", false) else [["nb_tracks", "ng_kids"], ["nb_tracks", "nb_thorns"]])
+	add.call(_hot(News.last("hit", "village", 4.0), 1.2) * 0.9, [["na_spear", "nb_yes"], ["na_spear"]])
+	add.call(_hot(News.last("chased", "village", 4.0), 1.2) * 0.7, [["na_ran"]])
+	if lost == 0: add.call(_hot(News.last("hunted", "village", 3.0), 1.2) * 0.7, [["na_hunted"], ["na_hunted", "ne_calm"]])
+	add.call(_hot(News.last("newcows", "village", 5.0), 1.5), [["na_new"], ["na_new", "ne_begin"]])
+	if lost == 0: add.call(_hot(News.last("spared", "village", 5.0), 2.0) * 0.6, [["nb_passed"], ["nb_passed", "ne_calm"]])
+	var s := News.last("saved", "village", 14.0); if lost == 0: add.call(_hot(s, 4.0), [["nb_saved", "na_friend"], ["no_sent"], ["na_friend", "ne_pass"], ["nb_saved", "ne_pass"]])
+	if v.mood == Village.FRIEND: add.call(0.5, [["ng_rafiki"], ["nf_dawn", "ng_rafiki"]]); if lion.position.distance_to(_here()) < 1.0 and _awake(28.0).size() > 0: add.call(0.9, [["cw_let"], ["ne_pass"]])
+	add.call(_hot(News.last("campraid", "village", 5.0), 2.0) * 0.9, [["na_camp", "nb_laugh"]])
+	if life and life.cubs.any(func(c: Cub) -> bool: return c.age < 1.5): add.call(0.16, [["ne_cubs"]])
+	if realm and realm.held() > 1: add.call(0.16, [["ne_king"]])
+	return o
+func _camp_news() -> Array:
+	var o := []; var h := day.hour; var add := func(w: float, l: Array) -> void: if w > 0.04: for t: Array in l: o.append([w, t])
+	var r := News.last("campraid", "camp", 6.0); if not r.is_empty() and News.age(r) > 0.04: add.call(_hot(r, 1.6) * (0.4 if camp.trusts() else 1.0), [["cg_before"], ["cp_dinner"], ["cn_million"], ["ch_book2"], ["cp_chair"], ["cl_name", "ck_gerald"]] + ([["ck_twice"]] if camp.raids > 1 else []) + ([["cl_eight"]] if h > 14.0 and h < 20.0 else []))
+	var s := News.last("stolen", "camp", 3.0); if camp.locked: add.call(0.9, [["cg_locked"], ["cg_locked", "cj_aside"]])
+	add.call(_hot(s, 1.5) * 0.8, [["cj_proud"]]); add.call(_hot(News.last("prints", "camp", 3.0), 1.0), [["cg_prints", "cl_past"], ["ch_slept"], ["cw_prints"]])
+	var c := News.last("cow", "camp", 6.0); if not c.is_empty() and c.by != "": add.call(_hot(c, 2.0), ([["cg_nocows", "ch_small"], ["cg_nocows", "cl_give"]] if village and village.herd.alive() == 0 else [["cp_cow"], ["cl_give"]]) + [["cw_cows"], ["cn_cow"]] + ([["cg_cattle", "cp_cow"]] if News.age(c) < 1.2 and h > 15.0 else []))
+	if camp.nervous() and (h > 18.5 or h < 6.0): add.call(0.9, [["cw_awake"]])
+	if camp.trusts(): add.call(_hot(News.last("campsaved", "camp", 6.0), 2.5), [["ck_paw"], ["cj_deserves"], ["cw_nani"], ["cl_name", "ck_gerald"]])
+	return o
+## What the guides know about him: they hear everything on the radio.
+func _road_news(mine: bool, he: bool) -> Array:
+	var o := []; var c := News.last("cow", "road", 5.0); var stole: bool = not c.is_empty() and c.by != ""; var r := not News.last("campraid", "road", 4.0).is_empty(); var late := _used.slice(-12)
+	if not mine: o = (["d_angry"] if stole else []) + (["d_camp"] if r else [])
+	else:
+		if stole and he: o.append("g_thief")
+		elif village and village.mood == Village.FRIEND and he: o.append("g_rafiki")
+		if r: o.append("g_camp")
+		if he and (not News.last("hit", "village", 1.0).is_empty() or not News.last("hit", "camp", 1.0).is_empty()): o.append("g_wound")
+	return o.filter(func(f: String) -> bool: return not f in late)
+## The talk under the tree: an elder opens it, then what happened, how they feel about it, and what they will do. They do it, too.
+func _speeches(v: Village, at: Vector3) -> void:
+	if v._meet.told or _line.playing or not _more.is_empty() or v.home.v3(v._meet.at).distance_to(at) > 120.0: return
+	v._meet.told = true; var lost := v.cows_lost(6.0); var none := v.herd.alive() == 0; var cow := News.last("cow", "village", 3.0); var l: Array = ["ne_sit", "na_all" if none else "na_many" if lost > 1 else "nb_one"]
+	if cow.get("by", "") == "she": l.append("na_lioness")
+	if cow.get("night", false): l.append("no_asleep")
+	l.append_array(["nb_poor", "ne_empty"] if none else ["nb_again", "nb_school"] if lost > 1 else ["na_one"]); if v.named() == "Mwizi": l.append("ne_mwizi")
+	l.append_array(["ne_enough", "ne_spears", "nb_yes"] if v.mood == Village.AFTER else ["ne_enough", "nb_pen" if (v.herd as Cattle).stay and not none else "nb_thorns", "na_guard"] if v.mood == Village.ANGRY else ["ne_calm", "na_guard", "nb_yes"] if v.mood == Village.WARY else ["ne_calm", "nb_thorns"]); if none: l.append_array(["nb_buy", "ne_begin"])
+	var by := v.folk.filter(func(d: Dictionary) -> bool: return d.n.visible and (d.at as Vector2).distance_to(v._meet.at) < 9.0)
+	for f: String in l:
+		var who := _of(_whose_line(f), by); if who == null: continue
+		_more.append([f, who, 0.3 if _more.is_empty() else randf_range(0.6, 1.2)]); if f == "ne_mwizi": v.names_him("Mwizi")
+	_rest = randf_range(12.0, 20.0)

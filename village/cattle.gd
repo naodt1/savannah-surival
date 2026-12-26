@@ -11,6 +11,10 @@ var pace := 1.6
 var along := 0.0                         # where on the trail the first one home is; the others follow GAP apart
 var full := 0                            # how many the village keeps
 var _long := 0.0; var _still := 0.0; var _bought := -1.0
+var shift := 0.0                         # after a loss: out so many hours later, home so many earlier
+var stay := false                        # kept in the pen, or driven home at once
+var homeward := false
+signal bought(n: int)
 const GAP := 1.9
 const LEAVE := Vector2(6.2, 8.9); const RETURN := Vector2(15.4, 18.1)      # hours: setting out .. there
 func _make() -> Prey:
@@ -27,7 +31,7 @@ func follow(pts: PackedVector2Array, gate: float, village: Vector3, pen: float) 
 	if is_inside_tree(): place()
 func _near_home() -> float: return -GAP * members.size()
 ## 0 at home .. 1 at the pasture, by the clock.
-func due() -> float: var h := day.hour if day else 12.0; return smoothstep(LEAVE.x, LEAVE.y, h) * (1.0 - smoothstep(RETURN.x, RETURN.y, h))
+func due() -> float: var h := day.hour if day else 12.0; return 0.0 if stay else smoothstep(LEAVE.x + shift, LEAVE.y + shift, h) * (1.0 - smoothstep(RETURN.x - shift, RETURN.y - shift, h))
 func at_home() -> bool: return _long > 0.0 and along <= _near_home() + 0.5
 func out() -> bool: return along >= _long - 0.5
 func on_trail(a: float) -> Vector2:
@@ -53,13 +57,13 @@ func seen() -> bool: var p := Vector3(centre.x, world.ground(centre.x, centre.y)
 ## Everybody where the clock wants them, at once.
 func place() -> void:
 	if _long <= 0.0: return
-	along = lerpf(_near_home(), _long, due()); led = not at_home() and not out(); var c := Vector2.ZERO
+	along = lerpf(_near_home(), _long, due()); homeward = day.hour > 12.0; led = not at_home() and not out(); var c := Vector2.ZERO
 	for m: Cow in members:
 		if not m.alive() or m.state == Prey.HELD or m.carrier != null: continue
 		var a := clampf(along + m.slot * GAP, 0.0, _long); var p := unblock(null, spot(m.slot, a)); m.position = Vector3(p.x, world.ground(p.x, p.y), p.y); m._goal = p; c += p
 		if led: var f := (on_trail(a + 1.0) - on_trail(a - 1.0)) * (-1.0 if day.hour > 12.0 else 1.0); m.heading = atan2(-f.x, -f.y)
 		m.rotation.y = m.heading; m.state = Prey.GRAZE; m.aware = 0.0; m.speed = 0.0; m.breath = 1.0; m._timer = randf_range(1.0, 9.0); m.rig.lie = 1.0 if at_home() and Savanna.daylight < 0.5 and m.slot % 5 != 4 else 0.0; m.rig._lay = m.rig.lie; m.rig.reset_pose()
-	centre = c / maxf(alive(), 1.0); anchor = centre
+	centre = c / alive() if alive() > 0 else trail[0]; anchor = centre
 ## Even in a panic they stay behind the thorns of their pen.
 func unblock(m: Prey, p: Vector2) -> Vector2:
 	p = super.unblock(m, p); if m and at_home() and m.p2().distance_to(trail[0]) < pen: p = trail[0] + (p - trail[0]).limit_length(pen - 1.3)
@@ -79,11 +83,16 @@ func _physics_process(dt: float) -> void:
 	count = alive()                                           # a lost cow is not simply there again: the village has to raise or buy one
 	if count < full and day:
 		if _bought < 0.0: _bought = day.days
-		elif day.days - _bought > 7.0 and not seen(): _bought = minf(_bought + 7.0, day.days); _spawn(trail[0] if _long > 0.0 else centre); members[-1].visible = not asleep; place()
+		elif day.days - _bought > (2.5 if count <= 2 else 6.0) and not seen():      # nearly all of them lost: they put their money together and buy a small herd
+			var n := mini(6 if count <= 2 else 1, full - count); _bought = minf(_bought + 6.0, day.days)
+			for i in n: _spawn(trail[0] if _long > 0.0 else centre); members[-1].visible = not asleep
+			place(); bought.emit(n)
 	else: _bought = -1.0
 	super._physics_process(dt)
 	if asleep or _long <= 0.0: return
-	var goal := lerpf(_near_home(), _long, due()); var gap := goal - along; var fear := false; var behind := 0.0
+	if count == 0: along = _near_home(); centre = trail[0]; anchor = centre; led = false; return      # nobody left to lead
+	var goal := lerpf(_near_home(), _long, due()); var gap := goal - along; if absf(gap) > 1.0: homeward = gap < 0.0
+	var fear := false; var behind := 0.0
 	for m: Cow in members:
 		if m.state != Prey.GRAZE and m.alive(): fear = true
 		elif m.alive(): behind = maxf(behind, m.p2().distance_to(place_of(m)) if Engine.get_physics_frames() % 20 == 0 else 0.0)
