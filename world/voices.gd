@@ -12,7 +12,7 @@ const TALKS := [
 const ALARM := {a = ["a_out", "a_away", "a_stand", "a_maa", "alarm"], b = ["b_grass", "b_away", "alarm"]}
 ## The talks at the camp: from hour, to hour, then the lines. The letter behind the c says who.
 const CAMP := [[6.0, 10.0, "cn_filter"], [6.2, 10.0, "ch_tea"], [7.3, 11.0, "cl_zip1", "ck_zip2", "cl_zip3"], [7.0, 22.0, "ch_book1", "cg_book2"], [11.0, 20.0, "cj_steak", "cp_indoors"], [9.0, 19.0, "cl_forever"], [7.0, 13.0, "cp_shower", "cl_bucket"], [8.0, 20.0, "cn_wifi", "ck_point"], [10.0, 18.0, "ch_sleep", "cn_same"],
-	[9.5, 23.0, "cj_faster", "ck_knee", "cj_know"], [6.0, 22.4, "cw_mouse", "cg_cook"], [18.8, 23.0, "cp_noise1", "cg_frog", "cp_noise3", "cg_notfrog"], [18.6, 22.4, "cg_fire"], [19.4, 22.6, "cj_shoe", "cp_stop"], [19.4, 22.6, "cl_hear", "ck_wind"], [21.8, 24.0, "cw_night"]]
+	[9.5, 23.0, "cj_faster", "ck_knee", "cj_know"], [6.0, 22.4, "cw_mouse", "cg_cook"], [18.8, 23.0, "cp_noise1", "cg_frog", "cp_noise3", "cg_notfrog"], [18.6, 22.4, "cg_fire"], [19.4, 22.6, "cj_shoe", "cp_stop"], [19.4, 22.6, "cl_hear", "ck_wind"], [21.8, 24.0, "cw_night"], [9.0, 21.0, "ck_small"], [10.0, 18.0, "cp_bush"], [13.0, 21.0, "cg_accountant"], [9.0, 12.0, "cj_forme"]]
 ## Lines that are answered by somebody else in the car.
 const PAIR := {k_pet = "g_pet", p_charge = "g_charge", j_looks = "l_looks", j_spy = "p_spy"}
 const KINDS := {giraffe = ["l_giraffe", "g_giraffe"], elephant = ["k_elephant", "g_elephant"], rhino = ["p_rhino"], cheetah = ["p_cheetah"], buffalo = ["j_buffalo"]}
@@ -68,9 +68,13 @@ func roar(from: Vector3, who: Lion) -> void:
 func _awake(reach: float) -> Array: return village.folk.filter(func(d: Dictionary) -> bool: return d.n.visible and d.n.position.distance_to(_here()) < reach)
 func _of(v: String, from: Array) -> Node3D:
 	var l := from.filter(func(d: Dictionary) -> bool: return VOICE.get(d.i, "") == v); return l.pick_random().n if not l.is_empty() else null
+## Lips that go with the sound.
+func _mouth(p: AudioStreamPlayer3D, who: Node3D) -> void:
+	if who.has_method("mouth"): var m := Mouths.at(p.stream.resource_path.get_file().get_basename(), p.get_playback_position() + AudioServer.get_time_since_last_mix() * p.pitch_scale); who.call("mouth", m.x, m.y)
 func _process(dt: float) -> void:
-	if _line.playing and is_instance_valid(_by): _line.global_position = _by.global_position + Vector3.UP * 1.5
-	for i in _cries.size(): if _cries[i].playing and is_instance_valid(_whose[i]): _cries[i].global_position = (_whose[i] as Node3D).global_position + Vector3.UP * 1.5
+	if _line.playing and is_instance_valid(_by): _line.global_position = _by.global_position + Vector3.UP * 1.5; _mouth(_line, _by)
+	Mouths.busy = _line.playing
+	for i in _cries.size(): if _cries[i].playing and is_instance_valid(_whose[i]): _cries[i].global_position = (_whose[i] as Node3D).global_position + Vector3.UP * 1.5; _mouth(_cries[i], _whose[i])
 	_t += dt; if _t < 0.25 or lion == null: return
 	var step := _t; _t = 0.0; _rest -= step; _whistle -= step; _play -= step; _roared += step
 	if not _more.is_empty() and not _line.playing:

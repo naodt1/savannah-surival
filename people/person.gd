@@ -39,6 +39,9 @@ func hold(thing: String) -> void:
 	if held != "": _prop.mesh = _thing(held)
 func look_at_point(p: Vector3) -> void: _look = p
 func look_away() -> void: _look = Vector3.INF
+## Speaks: how far the mouth is open and its shape, both 0 .. 1. To be told again every moment.
+func mouth(open: float, shape: float) -> void: _say = Vector2(open, shape); _said = 0.12
+var _say := Vector2(0.0, 0.5); var _said := 0.0; var _lips := Vector2(0.0, 0.5)
 func feet(world: Object) -> void: _world = world
 func _fed(v: float) -> void:
 	var d := v - beat
@@ -126,6 +129,10 @@ func _update(dt: float) -> void:
 		_mix = minf(_mix + dt / _mix_t, 1.0); var k := _mix * _mix * (3.0 - 2.0 * _mix)
 		for i in N: _now[i] = lerpf(_from[i], _p[i], k)
 	else: _now = _p.duplicate()
+	_said -= dt; var talks := _said > 0.0; _lips = _lips.lerp(_say if talks else Vector2(0.0, 0.5), 1.0 - exp(-26.0 * dt))
+	if talks: _now[JAW] = _lips.x * 0.21; _now[SMILE] = maxf(_now[SMILE], (_lips.y - 0.35) * 0.5 * _lips.x)
+	elif Mouths.busy and doing == "talk": _now[JAW] = 0.0
+	else: _now[JAW] = maxf(_now[JAW], _lips.x * 0.21)
 	_secondary(dt); _attend(dt); _pose()
 
 # ------------------------------------------------ what the body does

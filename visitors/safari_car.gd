@@ -1,7 +1,7 @@
 class_name SafariCar
 extends AnimatableBody3D
 ## One safari car: follows its route like a real one (it steers, rolls and springs), waits for whatever is in the way, stops to watch.
-enum {DRIVE, WATCH, PARKED, FLEE}
+enum {DRIVE, WATCH, PARKED, FLEE, BACK}
 const PAINTS := [Color(0.245, 0.275, 0.155), Color(0.47, 0.395, 0.265), Color(0.165, 0.195, 0.125), Color(0.40, 0.375, 0.30)]
 const HALF := 1.02                 # half its width with the mirrors
 var V: Visitors
@@ -18,6 +18,8 @@ var rear := Vector2.ZERO           # the middle of the back axle: this is what f
 var subject: Node3D                # what everyone looks at
 var crew: Array[Dictionary] = []
 var kit := {}
+var busy := false                  # on its way somewhere: it does not stop for animals
+var keep := false                  # always the same people: they stay with the car, seen or unseen
 var fear := 0.0                    # seconds until they dare to slow down again
 var _late := 0.0; var _back := false; var _cry := 0.0
 var lane := 0.0                    # metres left of the middle of the track
@@ -54,7 +56,14 @@ func start(r: Dictionary, k: int) -> void:
 func park(p: Vector2, h: float) -> void:
 	out = true; state = PARKED; heading = h; rear = p - fwd() * float(kit.base) * 0.5; speed = 0.0; position = Vector3(p.x, V.world.ground(p.x, p.y), p.y); _settle()
 func go_home() -> void: out = false; pause = randf_range(40.0, 160.0); _show(false)
-func _point(i: float) -> Vector2: var n: int = ring.p.size(); var k := floori(i); return ring.p[posmod(k, n)].lerp(ring.p[posmod(k + 1, n)], i - k)
+func _point(i: float) -> Vector2:
+	var n: int = ring.p.size(); var k := floori(i)
+	if ring.get("open", false): k = clampi(k, 0, n - 2); return ring.p[k] + (ring.p[k + 1] - ring.p[k]) * (i - k)      # a way that ends
+	return ring.p[posmod(k, n)].lerp(ring.p[posmod(k + 1, n)], i - k)
+## The same place counted round the route, or kept on a way that ends.
+func _wrap(i: float) -> float: return clampf(i, 0.0, ring.p.size() - 1.0) if ring.get("open", false) else fposmod(i, ring.p.size())
+func _next(a: PackedFloat32Array) -> float: var i := int(at) + 1; return a[mini(i, a.size() - 1) if ring.get("open", false) else i % a.size()]
+func arrived() -> bool: return ring.get("open", false) and at >= ring.p.size() - 3.2 and absf(speed) < 0.4
 func _along(i: float) -> Vector2: return (_point(i + 0.6) - _point(i - 0.6)).normalized()
 func _put() -> void:
 	var d := _along(at); heading = atan2(-d.x, -d.y); rear = _point(at); var p := middle(); position = Vector3(p.x, V.world.ground(p.x, p.y), p.y); _settle()
@@ -74,6 +83,9 @@ func step(dt: float) -> void:
 	if state == PARKED:
 		_still += dt; if _still < 2.0: _springs(dt)
 		_lights(dt, false); return
+	if state == BACK:                                          # into its place, the way it came out
+		_still = 0.0; var l := V.nearest_lion(flat()); speed = move_toward(speed, 0.0 if at < 0.25 or l and Vector2(l.position.x, l.position.z).distance_to(rear - fwd() * 1.5) < 4.0 else -minf(1.9, 0.35 + at * 0.7), 1.4 * dt); if speed < -0.001: _reverse(dt)
+		_brake = 0.6; _springs(dt); _lights(dt, true); _hear(dt); return
 	if _tick % 6 == 0 and state != FLEE and V.frightful(middle()): scare()
 	if _tick % 12 == 0: _look_out()
 	var goal := _wish(dt); var was := speed
@@ -88,8 +100,10 @@ func _afar(dt: float) -> void:
 	if state == PARKED or _tick % 10: return
 	dt *= 10.0; _stay -= dt
 	if _stay > 0.0: return
-	if randf() < dt / 240.0: _stay = randf_range(25.0, 90.0)
-	at = fposmod(at + ring.v[int(at) % ring.v.size()] * _temper * 0.85 * dt / Visitors.STEP, ring.p.size()); var p := _point(at); position = Vector3(p.x, V.world.ground(p.x, p.y), p.y)
+	if not busy and randf() < dt / 240.0: _stay = randf_range(25.0, 90.0)
+	if state == BACK: at = 0.0; return
+	at = _wrap(at + _next(ring.v) * _temper * 0.85 * dt / Visitors.STEP); if at >= ring.p.size() - 3.2: speed = 0.0
+	var p := _point(at); position = Vector3(p.x, V.world.ground(p.x, p.y), p.y)
 
 # ---------------------------------------------------------------- the guide's eyes
 ## Five times a second: what is in the way, and is there something worth stopping for?
@@ -106,7 +120,7 @@ func _look_out() -> void:
 		if V.cars.any(func(o: SafariCar) -> bool: return o != self and o.state == WATCH and o.flat().distance_to(here) < 40.0) and _stay < 5.0 and randf() < 0.02: _stay += 12.0      # company
 		if _stay <= 0.0 and _gap > 3.0: state = DRIVE; _tired = 130.0; subject = null
 		return
-	var s: Node3D = V.sight(here, 70.0, _found) if _tired <= 0.0 else null
+	var s: Node3D = V.sight(here, 70.0, _found) if _tired <= 0.0 and not busy else null
 	if s == null: _was = INF; subject = null; return
 	if s != subject: subject = s; _was = INF
 	var d := here.distance_to(Vector2(s.position.x, s.position.z)); var keep := 28.0 if s is Lion else 38.0
@@ -118,7 +132,7 @@ func _room(found: Array) -> float:
 	for i in range(0, int(ahead / Visitors.STEP) + 2): var d := _along(f + i); pts.append(_point(f + i) + Vector2(d.y, -d.x) * move_toward(lane, _lane_to, i * Visitors.STEP * 0.5))
 	for t: Array in found:
 		var lies: bool = t[0] is Lion; var gap := 7.0 if lies else 5.0 if t[3] < 1.0 else 14.0
-		if _stuck > 25.0 and not lies: gap *= 0.55
+		if _stuck > (3.0 if busy else 25.0) and not lies: gap *= 0.55
 		var l := Vector2((t[1] - here).dot(Vector2(-fwd().y, fwd().x)), (t[1] - here).dot(fwd())); l.x += _steer * maxf(l.y, 0.0) * 0.5
 		if l.y > 0.0 and l.y < 4.2 + t[3] and absf(l.x) < HALF + t[3] + 0.3: best = minf(best, 0.0)      # right in front of the bumper, whatever the route says
 		if lies and state == FLEE and l.y < 2.2: continue      # one who runs behind or beside them is a reason to go, not to stop
@@ -133,18 +147,19 @@ func _room(found: Array) -> float:
 			if fore > -4.0: _lane_to = 1.45
 			if absf(side) > 2.3: continue
 		if fore > 0.0:
+			if busy and o.state == WATCH and fore < 14.0 and _stuck > 1.5: o.state = DRIVE; o.subject = null; o._tired = 130.0; o._temper = 1.0; o._mark(false)      # they let them through: on they go
 			for i in pts.size(): if pts[i].distance_to(o.middle()) < 2.2: best = minf(best, i * Visitors.STEP - 2.45 - 2.45 - 4.5); break
 	return best
 func _wish(dt: float) -> float:
 	if state == FLEE: return _away(dt)
 	if state == WATCH: return 0.0
-	var n: int = ring.v.size(); var v: float = ring.v[(int(at) + 1) % n] * _temper
+	var v: float = _next(ring.v) * _temper
 	if subject: v = minf(v, 4.2)
 	if absf(_lane_to) > 2.0 or absf(lane) > 2.0: v = minf(v, 1.6)      # past a sleeper on tiptoe
 	if _gap < INF: v = minf(v, sqrt(maxf(0.0, 2.0 * 1.5 * maxf(_gap, 0.0)))); if _gap < 0.4: v = 0.0
 	_stuck = _stuck + dt if speed < 0.8 and _gap < 8.0 else maxf(_stuck - dt * 4.0, 0.0) if speed > 1.5 or _gap == INF else _stuck
 	if _tick % 60 == 0:
-		if _stuck > 40.0: _go_round()
+		if _stuck > (6.0 if busy else 40.0): _go_round()
 		elif speed > 1.0 and not V.cars.any(func(o: SafariCar) -> bool: return o != self and o.real and o.fwd().dot(fwd()) < 0.0 and o.middle().distance_to(middle()) < 45.0) and _found.all(func(t: Array) -> bool: return t[1].distance_to(middle()) > 9.0): _lane_to = 0.0
 	return v
 ## Somebody has gone to sleep on the track: past them, slowly, where there is room.
@@ -175,21 +190,20 @@ func _away(dt: float) -> float:
 	if _back: _back = fore > 1.0 and d < 42.0 and side < 11.0
 	elif fore > 0.0 and fore < 26.0 and side < 4.5 and _gap < 6.0: _back = true      # he stands in the way: back, quickly
 	if _back: return -6.5 if _free_behind() else 0.0
-	var v: float = ring.w[(int(at) + 1) % ring.w.size()]; return 0.0 if _gap < 0.4 else minf(v, sqrt(2.0 * 3.2 * _gap)) if _gap < INF else v
+	var v: float = _next(ring.w); return 0.0 if _gap < 0.4 else minf(v, sqrt(2.0 * 3.2 * _gap)) if _gap < INF else v
 func _free_behind() -> bool:
 	var here := middle(); var spots: Array = _found.map(func(t: Array) -> Vector2: return t[1]); for o in V.traffic(): if o != self and o.real: spots.append(o.middle())
 	return spots.all(func(q: Vector2) -> bool: var l := q - here; var y := -l.dot(fwd()); return y < 1.0 or y > 11.0 or absf(l.dot(Vector2(-fwd().y, fwd().x))) > 2.4)
 ## Backwards the back axle leads, and it keeps to the route.
 func _reverse(dt: float) -> void:
-	at = fposmod(at + speed * dt / Visitors.STEP, ring.p.size()); var d := _along(at); lane = move_toward(lane, 0.0, dt); var was := heading
+	at = _wrap(at + speed * dt / Visitors.STEP); var d := _along(at); lane = move_toward(lane, 0.0, dt); var was := heading
 	rear += fwd() * speed * dt; var off := (_point(at) + Vector2(d.y, -d.x) * lane - rear); off -= fwd() * off.dot(fwd()); rear += off * (1.0 - exp(-0.8 * dt))
 	heading = wrapf(lerp_angle(heading, atan2(-d.x, -d.y), 1.0 - exp(-2.5 * dt)), -PI, PI); _steer = move_toward(_steer, clampf(atan(float(kit.base) * angle_difference(was, heading) / (speed * dt)), -0.6, 0.6), dt * 1.2); _spin = fposmod(_spin + speed * dt / float(kit.radius), TAU)
 
 # ---------------------------------------------------------------- driving
 func _follow(dt: float) -> void:
-	var n: int = ring.p.size()
 	for i in 4:                                               # the nearest place on the route, never backwards
-		var d := _along(at); var on := (rear - _point(at)).dot(d); if on > 0.02: at = fposmod(at + minf(on, 1.0) / Visitors.STEP, n)
+		var d := _along(at); var on := (rear - _point(at)).dot(d); if on > 0.02: at = _wrap(at + minf(on, 1.0) / Visitors.STEP)
 		else: break
 	lane = move_toward(lane, _lane_to, dt * 0.5 * minf(speed, 3.0)); var ahead := 3.4 + speed * 0.55; var k := at + ahead / Visitors.STEP; var dir := _along(k); var to := _point(k) + Vector2(dir.y, -dir.x) * lane - rear
 	var a := angle_difference(heading, atan2(-to.x, -to.y)); var want := atan(2.0 * float(kit.base) * sin(a) / maxf(to.length(), 1.0)); _steer = move_toward(_steer, clampf(want, -0.62, 0.62), dt * (1.7 if state == FLEE else 0.85))
@@ -239,8 +253,8 @@ func _hear(dt: float) -> void:
 func _people(dt: float, d: float) -> void:
 	var seats: Array = kit.seats; if seats.is_empty(): return
 	if d > Visitors.CROWD * 1.25:
-		if state != PARKED: _empty()
-	elif crew.is_empty() and state != PARKED and d < Visitors.CROWD: _fill()
+		if state != PARKED and not keep: _empty()
+	elif not keep and crew.is_empty() and state != PARKED and d < Visitors.CROWD: _fill()
 	if crew.is_empty(): return
 	_due -= dt; var eyes := subject if is_instance_valid(subject) else null; var spot := eyes.global_position + Vector3.UP * 0.8 if eyes else Vector3.INF; var fresh := _due <= 0.0; if fresh: _due = 0.25
 	var close: Lion = V.nearest_lion(flat()) if fresh else null; if fresh: _danger = close != null and Vector2(close.position.x, close.position.z).distance_to(flat()) < 7.0 or state == FLEE
@@ -282,6 +296,7 @@ func _busy(c: Dictionary, watching: bool) -> void:
 	var what: String = {camera = "photo", binoculars = "binoculars", phone = "phone"}[c.thing]
 	if randf() < 0.25: what = ["point", "stand", "talk"].pick_random()
 	c.n.act(what, 0.45); c.n.hold(c.thing); if what == "photo" and _click and randf() < 0.6: _click.pitch_scale = randf_range(0.9, 1.1); _click.play()
-func _empty() -> void:
-	for c in crew: if c.n: V.give_back(c.n)
-	crew.clear()
+## Nobody sees them now. Those who belong to the car sit in it again as soon as somebody does.
+func _empty(all := false) -> void:
+	for i in crew.size(): if crew[i].n: V.give_back(crew[i].n); crew[i].n = null; crew[i].wait = i * 0.03
+	if all or not keep: crew.clear()

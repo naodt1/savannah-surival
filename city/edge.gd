@@ -8,6 +8,7 @@ var city: City
 var r := RandomNumberGenerator.new()
 var way := PackedVector2Array(); var deck := PackedFloat32Array(); var out := PackedVector2Array()      # the road every 8 m: place, height, direction away from the park
 const EVERY := 8.0
+var ways_in: Array[PackedVector2Array] = []      # from each gate out to the road
 var _glow := []; var _cells := {}; var _taken := {}
 func glow(p: Vector3, c: Color, size: float) -> void: _glow.append([p, c, size])
 func build() -> void:
@@ -59,7 +60,7 @@ func _road() -> void:
 		var at := PackedVector2Array(); var n := city.barrier.outward(g); var best := 0
 		for i in way.size(): if way[i].distance_to(g + n * ROAD) < way[best].distance_to(g + n * ROAD): best = i
 		for i in 15: at.append(g.lerp(way[best] - (way[best] - g).normalized() * 12.0, i / 14.0))
-		var hh := func(p: Vector2, o: float, i: int) -> float: return lerpf(maxf(city.land(p.x, p.y), city.land(at[i].x, at[i].y)) + 0.10, deck[best] - 0.02, smoothstep(0.6, 1.0, i / 14.0)) if absf(o) < 4.0 else city.land(p.x, p.y) - 0.25
+		ways_in.append(at); var hh := func(p: Vector2, o: float, i: int) -> float: return lerpf(maxf(city.land(p.x, p.y), city.land(at[i].x, at[i].y)) + 0.10, deck[best] - 0.02, smoothstep(0.6, 1.0, i / 14.0)) if absf(o) < 4.0 else city.land(p.x, p.y) - 0.25
 		city.one(city.barrier.ribbon(at, 0, 14, [-5.6, -3.4, 0.0, 3.4, 5.6], 1.0, hh), city.mat("road", "lane", {lane = true}), 700.0, 0.0, false, self)
 func _lamps() -> void:
 	var s := P.new(); var steel := P.wall(Color(0.42, 0.43, 0.44)); s.prism(P.round2(0.13, 6), 0, P.round2(0.07, 6), 10.0, steel)

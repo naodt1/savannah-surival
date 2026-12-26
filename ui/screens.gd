@@ -9,7 +9,7 @@ var _shot: Image
 var film: Film                    # the opening of a new life
 var _auto := 0.0
 var _then := Callable(); var _hold := 0.0
-const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["P", "fly the drone, and back"], ["Mouse, wheel", "look, come closer"]]],
+const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["P", "fly the drone, and back"], ["O", "lead the lion from the drone"], ["Mouse, wheel", "look, come closer"]]],
 	["Hunting", [["Tab, right click", "choose an animal"], ["E or click", "pounce, hang on, swipe"], ["hold E", "eat, drink"], ["G", "carry a kill, put it down"], ["R", "roar, warn off rivals"], ["Q", "ask for help hunting"], ["T", "companion waits, follows"], ["Z", "call the family"], ["K", "cubs come along, or hide"]]],
 	["Living", [["B", "stay together, have cubs"], ["M", "map"], ["J", "journal"], ["N", "six months later"], ["V", "night eyes"], ["L", "mark your border"], ["F5", "save now"], ["Esc", "pause"], ["H", "this page"]]]]
 

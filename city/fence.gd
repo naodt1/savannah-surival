@@ -103,15 +103,22 @@ func ribbon(at: PackedVector2Array, from: int, to: int, across: Array, side_of: 
 
 # ---------------------------------------------------------------- the gates
 ## Steel gates between two stone pillars, a boom behind them, a small ranger house and a roof for the waiting cars, both thatched. Local -z leads out of the park.
+var doors: Array = []
+## Opens a gate: 0 shut, 1 wide open.
+func swing(i: int, much: float) -> void:
+	var a := smoothstep(0.0, 1.0, much); doors[i][0].rotation.y = 1.72 * a; doors[i][1].rotation.y = -1.72 * a; doors[i][2].rotation.z = -1.4 * a
 func _gate(g: Vector2) -> void:
 	var out := outward(g); var s := P.new(); var stone := P.wall(Color(0.36, 0.30, 0.24), P.STONE); var plaster := P.wall(Color(0.60, 0.50, 0.36), P.PLAIN); var thatch := P.wall(Color(0.34, 0.26, 0.15), P.THATCH); var steel := P.wall(Color(0.10, 0.15, 0.09)); var wood := P.wall(Color(0.20, 0.13, 0.08))
 	for x in [-5.2, 5.2]: s.box(Vector3(x, -0.6, 0), Vector3(0.9, 3.5, 0.9), stone, P.wall(Color(0.45, 0.42, 0.37))); s.box(Vector3(x, 2.9, 0), Vector3(1.15, 0.18, 1.15), P.wall(Color(0.45, 0.42, 0.37)))
+	var parts := []                            # what moves: two leaves that swing out, and the boom
 	for k in [-1.0, 1.0]:
-		for y in [0.15, 1.1, 2.05]: s.beam(Vector3(k * 0.06, y, 0), Vector3(k * 4.7, y, 0), 0.06, steel)
-		for x in 12: s.beam(Vector3(k * (0.06 + x * 0.42), 0.15, 0), Vector3(k * (0.06 + x * 0.42), 2.05, 0), 0.05 if x % 11 else 0.08, steel)
-		s.beam(Vector3(k * 0.06, 0.15, 0), Vector3(k * 4.7, 2.05, 0), 0.05, steel)
+		var d := P.new(); var h: float = k * 4.7
+		for y in [0.15, 1.1, 2.05]: d.beam(Vector3(k * 0.06 - h, y, 0), Vector3(0, y, 0), 0.06, steel)
+		for x in 12: d.beam(Vector3(k * (0.06 + x * 0.42) - h, 0.15, 0), Vector3(k * (0.06 + x * 0.42) - h, 2.05, 0), 0.05 if x % 11 else 0.08, steel)
+		d.beam(Vector3(k * 0.06 - h, 0.15, 0), Vector3(0, 2.05, 0), 0.05, steel); parts.append([d, Vector3(h, 0, 0)])
 	s.box(Vector3(4.3, 0, -9), Vector3(0.35, 1.15, 0.35), P.wall(Color(0.5, 0.5, 0.48)))      # the boom, further out
-	for i in 9: s.beam(Vector3(4.6 - i * 1.0, 1.0, -9), Vector3(3.6 - i * 1.0, 1.0, -9), 0.09, P.wall(Color(0.62, 0.05, 0.04) if i % 2 else Color(0.8, 0.8, 0.78)))
+	var bar := P.new(); parts.append([bar, Vector3(4.3, 1.0, -9)])
+	for i in 9: bar.beam(Vector3(0.3 - i * 1.0, 0, 0), Vector3(-0.7 - i * 1.0, 0, 0), 0.09, P.wall(Color(0.62, 0.05, 0.04) if i % 2 else Color(0.8, 0.8, 0.78)))
 	# the ranger house beside the way in
 	var hc := Vector2(10.0, -8.0); s.box(Vector3(hc.x, -1.0, hc.y), Vector3(6.4, 1.8, 5.4), stone); s.box(Vector3(hc.x, 0.8, hc.y), Vector3(6.2, 2.0, 5.2), plaster); var eave := P.box2(8.6, 7.6, hc); s.prism(eave, 2.55, P.box2(1.6, 0.3, hc), 5.3, thatch, thatch); s.prism(P.box2(8.5, 7.5, hc), 2.42, eave, 2.55, P.wall(Color(0.16, 0.11, 0.06)), null)
 	for q in [Vector3(-3.13, 1.0, 0.6), Vector3(-3.13, 1.0, -1.5)]: s.box(Vector3(hc.x + q.x, q.y, hc.y + q.z), Vector3(0.06, 1.15, 1.2), P.wall(Color(0.16, 0.10, 0.06), P.CABIN, 0.6, 3.0, 3))
@@ -122,6 +129,7 @@ func _gate(g: Vector2) -> void:
 	s.prism(P.box2(6.6, 8.8, hc), 2.5, P.box2(0.3, 3.0, hc), 4.9, thatch, thatch); s.box(Vector3(hc.x, 0.45, hc.y), Vector3(3.2, 0.1, 0.6), wood)
 	s.box(Vector3(5.2, 3.06, 0), Vector3(0.3, 0.3, 0.3), P.wall(Color(1.0, 0.72, 0.38), P.LAMP)); s.box(Vector3(-5.2, 3.06, 0), Vector3(0.3, 0.3, 0.3), P.wall(Color(1.0, 0.72, 0.38), P.LAMP))
 	var yaw := atan2(-out.x, -out.y); var m := city.one(s.mesh(), city.mat("town"), 700.0, 0.0, true, self); m.position = Vector3(g.x, city.world.ground(g.x, g.y), g.y); m.rotation.y = yaw
+	doors.append(parts.map(func(q: Array) -> Node3D: var i := city.one(q[0].mesh(), city.mat("town"), 700.0, 0.0, true, m); i.position = q[1]; return i))
 	for x in [-5.2, 5.2, 6.0]: city.edge.glow(m.transform * Vector3(x, 3.2 if x < 6.0 else 2.2, 0.0 if x < 6.0 else -8.0), Color(1.0, 0.66, 0.32), 0.9)
 	var sb := StaticBody3D.new(); sb.collision_layer = 2; m.add_child(sb)
 	for q in [[Vector3(10, 1.5, -8), Vector3(6.6, 5, 5.6)], [Vector3(-9.5, 1.5, -9), Vector3(5.2, 5, 7.2)]]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = q[1]; c.shape = b; c.position = q[0]; sb.add_child(c)

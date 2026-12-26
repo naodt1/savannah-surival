@@ -10,7 +10,7 @@ const DEF := {
 ## [action, name, its keys: the first can be changed, the others stay as spares]
 const KEYS := [["forward", "Walk forward", [KEY_W, KEY_UP]], ["back", "Walk back", [KEY_S, KEY_DOWN]], ["left", "Walk left", [KEY_A, KEY_LEFT]], ["right", "Walk right", [KEY_D, KEY_RIGHT]], ["sprint", "Run", [KEY_SHIFT]], ["jog", "Trot", [KEY_F]], ["stalk", "Stalk low", [KEY_CTRL, KEY_C]], ["jump", "Leap", [KEY_SPACE]], ["rest", "Sit, lie down", [KEY_X]],
 	["lock", "Choose an animal", [KEY_TAB]], ["attack", "Attack, eat, drink", [KEY_E]], ["carry", "Carry a kill", [KEY_G]], ["roar", "Roar", [KEY_R]], ["ask", "Ask for help", [KEY_Q]], ["stay", "Wait or follow", [KEY_T]], ["family", "Call the family", [KEY_Z]], ["cubs", "Cubs come or hide", [KEY_K]],
-	["court", "Stay together", [KEY_B]], ["mark", "Mark the border", [KEY_L]], ["sight", "Night eyes", [KEY_V]], ["later", "Let time pass", [KEY_N]], ["map", "Map", [KEY_M]], ["journal", "Journal", [KEY_J]], ["help", "Help", [KEY_H]], ["quicksave", "Save now", [KEY_F5]], ["drone", "Fly the drone", [KEY_P]]]
+	["court", "Stay together", [KEY_B]], ["mark", "Mark the border", [KEY_L]], ["sight", "Night eyes", [KEY_V]], ["later", "Let time pass", [KEY_N]], ["map", "Map", [KEY_M]], ["journal", "Journal", [KEY_J]], ["help", "Help", [KEY_H]], ["quicksave", "Save now", [KEY_F5]], ["drone", "Fly the drone", [KEY_P]], ["steer", "Lead the lion from the drone", [KEY_O]]]
 const LOOKS := [{shadows = 1, grass = 0, edges = 0, corners = false}, {shadows = 2, grass = 1, edges = 1, corners = true}, {shadows = 3, grass = 2, edges = 2, corners = true}]
 const BUSES := {nature = "Nature", lions = "Lions", animals = "Animals", steps = "Steps"}
 static var v := DEF.duplicate()

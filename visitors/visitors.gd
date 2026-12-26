@@ -165,6 +165,19 @@ func _ring(t: PackedVector2Array) -> Dictionary:
 	for i in n: var d1 := p[i] - p[(i - 3 + n) % n]; var d2 := p[(i + 3) % n] - p[i]; w[i] = clampf(sqrt(3.4 / maxf(absf(d1.angle_to(d2)) / maxf((d1.length() + d2.length()) * 0.5, 0.5), 0.001)), 3.0, 12.5)
 	for lap in 2: for k in n: var i := (n * 2 - 1 - k) % n; w[i] = minf(w[i], sqrt(w[(i + 1) % n] ** 2 + 2.0 * 2.6 * STEP))
 	return {p = p, v = v, w = w, closed = round_trip}
+## A way that ends: it is driven once, and the car stops at its last point.
+func way(points: PackedVector2Array) -> Dictionary:
+	var p := smooth(points); var n := p.size(); var v := PackedFloat32Array(); var w := PackedFloat32Array(); v.resize(n); w.resize(n)
+	for i in n:
+		var a := p[maxi(i - 3, 0)]; var b := p[mini(i + 3, n - 1)]; var bend := absf((p[i] - a).angle_to(b - p[i])) / maxf(a.distance_to(b) * 0.5, 0.5) if i > 0 and i < n - 1 else 0.0
+		v[i] = clampf(sqrt(1.5 / maxf(bend, 0.001)), 2.2, 8.3); w[i] = clampf(sqrt(3.4 / maxf(bend, 0.001)), 3.0, 12.5)
+	v[n - 1] = 0.0; w[n - 1] = 0.0
+	for k in range(n - 2, -1, -1): v[k] = minf(v[k], sqrt(v[k + 1] ** 2 + 2.0 * 0.9 * STEP)); w[k] = minf(w[k], sqrt(w[k + 1] ** 2 + 2.0 * 1.6 * STEP))
+	return {p = p, v = v, w = w, closed = false, open = true}
+## An even bend from one place and direction to another.
+static func bend(a: Vector2, da: Vector2, b: Vector2, db: Vector2, n := 8) -> PackedVector2Array:
+	var l := a.distance_to(b) * 0.42; var out := PackedVector2Array(); for i in n + 1: out.append(a.bezier_interpolate(a + da * l, b - db * l, b, float(i) / n))
+	return out
 ## The place near the end of a line where a car can turn round: [how many points before the end, the loop].
 func _loop(line: PackedVector2Array) -> Array:
 	const R := 7.0; var n := line.size(); var best := [mini(10, n / 3), PackedVector2Array()]; var bs := -INF
