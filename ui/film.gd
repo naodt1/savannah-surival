@@ -12,14 +12,15 @@ func start(s: Screens, near: Pride) -> void:
 	Herd.eye = s.M.cam; S = s; M = s.M; first = near; _home = M.lion.global_transform; _turned = M.lion.heading
 	for q in [M.sister, M.mate]: if q and not q.gone: _others.append([q.me, q.me.global_transform])
 	for p in [_voice, _calls]: add_child(p); p.bus = "Sounds"
-	var r := S._root
+	_frame(S._root); _write(); _next()
+## Black bars, his words, and the dark between two pictures.
+func _frame(r: Control) -> void:
 	for y in 2: var b := ColorRect.new(); b.color = Color.BLACK; r.add_child(b); b.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if y == 0 else Control.PRESET_BOTTOM_WIDE); b.custom_minimum_size.y = 84; b.grow_vertical = Control.GROW_DIRECTION_END if y == 0 else Control.GROW_DIRECTION_BEGIN
 	_black = ColorRect.new(); _black.color = Color.BLACK; _black.set_anchors_preset(Control.PRESET_FULL_RECT); r.add_child(_black)
 	_text = Look.label("", "ital", 26, Color("f6ecd4")); _name = Look.label("", "head", 64, Color("f6ecd4"), 6)
 	for l: Label in [_text, _name]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(l); l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_text.offset_top = -62; _text.offset_bottom = -22; _name.offset_top = -200; _name.offset_bottom = -112; _name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); _name.add_theme_constant_override("shadow_outline_size", 10)
 	var k := Look.label("Space to skip", "ital", 17, Color(1, 1, 1, 0.45)); r.add_child(k); k.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 30)
-	_write(); _next()
 ## voice, what he says and from which second, the hour of the day, and the pictures: [from which second, what the camera does]
 func _write() -> void:
 	var he: bool = M.life.male

@@ -11,7 +11,7 @@ var _auto := 0.0
 var _then := Callable(); var _hold := 0.0
 const GUIDE := [["Moving", [["W A S D", "walk"], ["Shift", "run far; flat out on a hunt"], ["F", "trot"], ["Ctrl or C", "stalk low"], ["Space", "leap"], ["X", "sit, lie down, stand"], ["P", "fly the drone, and back"], ["O", "lead the lion from the drone"], ["Mouse, wheel", "look, come closer"]]],
 	["Hunting", [["Tab, right click", "choose an animal"], ["E or click", "pounce, hang on, swipe"], ["hold E", "eat, drink"], ["G", "carry a kill, put it down"], ["R", "roar, warn off rivals"], ["Q", "ask for help hunting"], ["T", "companion waits, follows"], ["Z", "call the family"], ["K", "cubs come along, or hide"]]],
-	["Living", [["B", "stay together, have cubs"], ["M", "map, set a goal"], ["J", "journal"], ["U", "Heshima and badges"], ["N", "skip six months"], ["V", "night eyes"], ["L", "mark your border"], ["F5", "save now"], ["Esc", "pause"]]]]
+	["Living", [["B", "stay together, have cubs"], ["M", "map, set a goal"], ["J", "journal"], ["U", "Heshima and badges"], ["N", "skip to another season"], ["V", "night eyes"], ["L", "mark your border"], ["F5", "save now"], ["Esc", "pause"]]]]
 
 func _ready() -> void:
 	layer = 5; process_mode = Node.PROCESS_MODE_ALWAYS
@@ -29,7 +29,7 @@ func _brush() -> void:
 # ---------------------------------------------------------------- how pages come and go
 const DEPTH := {"title": 0, "": 0, "pause": 0}      # everything else lies one page deeper
 const LEFT := ["title", "create", "settings"]         # sheets that lie along the left edge
-const WHOLE := ["loading", "chapter", "reel"]          # full pages: they fade as one, over whatever comes next
+const WHOLE := ["loading", "chapter", "reel", "turn"]          # full pages: they fade as one, over whatever comes next
 var moving := false               # tests may ask for motion; otherwise they get still pages
 var _hidden := false              # the dark covers everything: pages change unseen
 var _busy := false                # behind the dark: nothing can be pressed
@@ -449,7 +449,7 @@ func _honours(back := "") -> void:
 	v.add_child(Look.label(str(H.points), "head", 58, Look.EARTH)); v.add_child(Look.label("Respect to spend. %d earned in all" % H.total, "", 18)); v.add_child(_gap(8)); v.add_child(Look.label(Heshima.RANKS[r][1], "head", 25))
 	v.add_child(Look.label("The highest name there is" if r == Heshima.RANKS.size() - 1 else "%s at %d" % [Heshima.RANKS[r + 1][1], Heshima.RANKS[r + 1][0]], "ital", 18, Look.FADED)); v.add_child(_gap(10))
 	v.add_child(Look.label("How to earn it", "head", 22)); for t in ["Kills, more for bigger animals", "Half for kills you help with", "Places you find", "Fights with rivals, and their land", "Cubs born and raised", "Badges"]: v.add_child(Look.label(t, "", 18))
-	v.add_child(_gap(6)); v.add_child(Look.label("%s skips six months for %d" % [Options.key("later"), Heshima.SKIP], "ital", 18, Look.EARTH)); v.add_child(_gap(10)); v.add_child(Look.label("Lately", "head", 22)); if H.last.is_empty(): v.add_child(Look.label("Nothing yet", "ital", 18, Look.FADED))
+	v.add_child(_gap(6)); v.add_child(Look.label("%s skips to another season for %d" % [Options.key("later"), Heshima.SKIP], "ital", 18, Look.EARTH)); v.add_child(_gap(10)); v.add_child(Look.label("Lately", "head", 22)); if H.last.is_empty(): v.add_child(Look.label("Nothing yet", "ital", 18, Look.FADED))
 	for q in H.last.slice(0, 5): var row := HBoxContainer.new(); var a := Look.label("%+d" % q[1], "bold", 18, Look.EARTH if q[1] > 0 else Look.BLOOD); a.custom_minimum_size.x = 46; row.add_child(a); row.add_child(Look.label(q[0], "", 18)); v.add_child(row)
 	var t := Look.label("%d of %d badges" % [H.badges.size(), Heshima.BADGES.size()], "ital", 21, Look.EARTH); t.position = Vector2(1130, 56); p.add_child(t)
 	for i in Heshima.BADGES.size():
@@ -496,23 +496,30 @@ func later() -> void:
 		M.hud.say(no); return
 	if not M.heshima.can_skip():
 		if page == "skip": _hold = maxf(_hold, 1.5); return
-		M.hud.say("Skipping six months costs %d Heshima. You have %d" % [Heshima.SKIP, M.heshima.points]); return
+		M.hud.say("Skipping to another season costs %d Heshima. You have %d" % [Heshima.SKIP, M.heshima.points]); return
 	if page != "skip": _snap(); _autosave(); _far = 0
-	M.heshima.spend(Heshima.SKIP, "six months skipped")
-	_leapt = true; _far += 6; M.life.leap(6)
+	M.heshima.spend(Heshima.SKIP, "time skipped")
+	var on: int = M.weather.months_on(M.day.days); _leapt = true; _far += on; _since = M.day.days; M.life.leap(on)
 	if M.life.over: _still(false); M.hud.visible = false; return      # the last page of a life has opened
-	_look_at_family(2.6)
+## First the film of the land changing (Space, Enter, Esc or N: straight on), then the card.
+var _since := 0.0; var turning: Turning; var _fresh: Array[String] = []
 func _skipped(_months: int, changes: Array[String]) -> void:
+	if M.testing and not moving: _card(changes); return
+	_fresh = changes; _open("turn"); get_tree().paused = false; _still(true); _mouse(false); turning = Turning.new(); add_child(turning); turning.turn(self, _since, M.day.days, _turned)
+func _turned() -> void:
+	if turning == null: return
+	turning.over(); turning.queue_free(); turning = null; _card(_fresh)
+func _card(changes: Array[String]) -> void:
 	if page != "skip":
 		var r := _open("skip"); get_tree().paused = false; _still(true); M.cam.locked = false; M.hud.visible = false; _slip = PanelContainer.new(); _slip.add_theme_stylebox_override("panel", Look.paper(Look.PAPER, 26)); r.add_child(_slip)
 		_slip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 96); _slip.grow_horizontal = Control.GROW_DIRECTION_BOTH; _lines = VBoxContainer.new(); _lines.add_theme_constant_override("separation", 6); _lines.custom_minimum_size.x = 460.0; _slip.add_child(_lines)
 	for c in _lines.get_children(): _lines.remove_child(c); c.queue_free()
-	var y := _far / 12; var gone := "%d months later" % _far if _far < 12 else "%d year%s%s later" % [y, "" if y == 1 else "s", " and a half" if _far % 12 else ""]
+	var y := _far / 12; var gone := "%d months later" % _far if _far < 12 else "%d year%s%s later" % [y, "" if y == 1 else "s", "" if _far % 12 == 0 else " and a half" if _far % 12 == 6 else " and %d month%s" % [_far % 12, "" if _far % 12 == 1 else "s"]]
 	var all := [Look.label(gone, "head", 34, Look.EARTH), Look.label("%s, %s years old, %s" % [M.life.his_name, Life._years(M.life.age), {"drought": "in a drought", "dry season": "in the dry season"}.get(M.weather.called(M.day.days), "in " + M.weather.called(M.day.days))], "ital", 23)]
 	for t in changes.slice(0, 6): all.append(Look.label(t.trim_suffix("."), "", 23))
 	for l: Label in all: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 460.0; l.size.x = 460.0; _lines.add_child(l)
 	_lines.add_child(Look.label("%s  skip on for %d Heshima, you have %d" % [Options.key("later"), Heshima.SKIP, M.heshima.points] if M.heshima.can_skip() else "%d Heshima left. Earn more to skip again" % M.heshima.points, "ital", 18, Color(Look.INK, 0.6))); (_lines.get_child(-1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_fit.call_deferred(); _hold = 1.4 + 0.7 * mini(changes.size(), 6); _flash()
+	_fit.call_deferred(); _hold = 1.4 + 0.7 * mini(changes.size(), 6); _look_at_family(2.6); _flash()
 func _look_at_family(turn: float) -> void: M.cam.yaw = M.lion.heading + turn; M.cam.pitch = -0.12; M.cam._focus = M.lion.position + Vector3.UP; M.cam.reset_physics_interpolation()
 func _fit() -> void:
 	await get_tree().process_frame
@@ -534,6 +541,7 @@ func _process(dt: float) -> void:
 		var t := Time.get_ticks_msec() * 0.00006; var a := L.heading + PI * 0.80 + 0.22 * sin(t * 3.0); var at := L.global_position + Vector3(-sin(a), 0, -cos(a)) * -4.4 + Vector3.UP * 1.25; at.y = maxf(at.y, M.world.ground(at.x, at.z) + 0.7); M.cam.fov = 44.0; M.cam.global_position = at; M.cam.look_at(L.global_position + Vector3.UP * 0.75); M.cam.global_position -= M.cam.global_basis.x * 0.95
 	elif page == "create" and is_instance_valid(LionPage.now): LionPage.now.orbit(dt)
 	elif page == "reel" and not _busy and film: film.roll(dt)
+	elif page == "turn" and not _busy and turning: turning.roll(dt)
 	elif page in ["chapter", "skip"]:
 		_hold -= dt; if _hold <= 0.0: _resume(); _auto = 0.0 if _leapt else 999.0; _leapt = false
 	elif _playing() and not M.testing:
@@ -551,6 +559,9 @@ func _input(e: InputEvent) -> void:
 	var press := e.is_pressed() and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventMouseButton)
 	if page == "reel":
 		if e.is_action_pressed("jump") or e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept"): _through(_start); get_viewport().set_input_as_handled()
+	elif page == "turn":
+		if e.is_action_pressed("jump") or e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept") or e.is_action_pressed("later"): _through(_turned, Color.BLACK, 0.4)
+		if press: get_viewport().set_input_as_handled()
 	elif page == "skip":
 		if press:
 			get_viewport().set_input_as_handled()

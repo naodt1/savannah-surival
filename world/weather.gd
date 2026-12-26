@@ -27,10 +27,10 @@ signal note(text: String)
 # ---------------------------------------------------------------- the years
 func _roll(a: int, b: int) -> RandomNumberGenerator: var r := RandomNumberGenerator.new(); r.seed = hash([number, a, b]); return r
 ## How good a rainy season is, 0 .. 1. Two to a year: 0 the short rains, 1 the long ones.
-## In every four years or so, two or three in a row fail, as they did in Kenya from 2020 to 2022.
+## In every four years or so one or two in a row fail, a short echo of Kenya from 2020 to 2022.
 func rains(n: int) -> float:
 	var r := _roll(n, 7); var good := r.randf_range(0.78, 1.0); if r.randf() < 0.14 and n > 1: good = 0.5
-	var b := _roll(n / 8, 3); var from := (n / 8) * 8 + b.randi_range(2, 4); var long := b.randi_range(2, 3)
+	var b := _roll(n / 8, 3); var from := (n / 8) * 8 + b.randi_range(2, 4); var long := b.randi_range(1, 2)
 	return r.randf_range(0.0, 0.12) if n >= from and n < from + long else good
 ## Which rains belong to this part of the year, or -1 between them. The story opens in October.
 static func _rainy(k: int) -> int: var m := posmod(k, PER_YEAR) / 2; return 0 if m == 1 or m == 2 else 1 if m >= 5 and m <= 7 else -1
@@ -63,6 +63,14 @@ func drought(d: float) -> bool: var k := int(maxf(d, 0.0) / SLOT); _grow(k); ret
 func called(d: float) -> String:
 	if drought(d): return "drought"
 	return ["the short rains", "the long rains", "dry season"][_rainy(int(maxf(d, 0.0) / SLOT))]
+## How many months to let pass so that he wakes in another season: about half a year, a little more or less when that would be the same one again.
+func months_on(d: float) -> int:
+	var now := called(d); var g := grass(d); var first := 0
+	for m: int in [6, 7, 5, 8, 4, 9, 3, 10, 11, 12]:
+		var then := d + m * Life.DAYS_PER_YEAR / 12.0; if called(then) == now or drought(then) and grass(then) > 0.28: continue      # not into a drought that is already ending
+		if first == 0: first = m
+		if absf(grass(then) - g) > 0.30: return m      # and the land looks it
+	return first if first else 6
 ## A new story has weather of its own.
 func begin() -> void: number = randi() % 1000000 + 1; forget()
 func forget() -> void: _showers.clear(); _g.clear(); _w.clear(); _l.clear(); _d.clear(); _told = ""; _drift = 0.0; damp = 0.0; _sank = INF
@@ -90,6 +98,12 @@ func look(dt: float) -> void:
 	if force.has("damp"): damp = force.damp
 	for q: Array in [["wet", green], ["rain", rain], ["damp", damp], ["parch", parch], ["gust", gust]]: RenderingServer.global_shader_parameter_set(q[0], q[1])
 	_levels(left); _beat += 1; if _beat % 30 == 0 and not calm and not day.frozen: _tell(d)
+## A film has already told of the season: only the story remembers it, no banner.
+func settle() -> void:
+	var c := called(day.days); if c == _told: return
+	if M.life and _told != "": if c == "drought": M.life.tell("The rains fail. A drought begins.")
+	if M.life and _told == "drought": M.life.tell("Rain at last. The drought is over.")
+	_told = c
 var _last := -1.0
 ## From new moon to new moon: a week or so of the game.
 func phase() -> float: return fposmod((day.days + _drift) / 7.3 + 0.32, 1.0)

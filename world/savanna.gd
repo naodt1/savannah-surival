@@ -193,7 +193,9 @@ func _land(x: float, z: float) -> float:
 	if x > -100.0 and x < -20.0 and z > -5.0 and z < 72.0:
 		var p := Vector2(x, z); var hill := p.distance_to(DEN - DEN_OUT * 15.0)
 		h += 12.5 * smoothstep(33.0, 3.0, hill)
-		h = lerpf(DEN_FLOOR, h, smoothstep(5.0, 10.0, (p - DEN - DEN_OUT * 1.0).length()))
+		# behind the cave the ground closes up to its rocks and goes on uphill gently enough to walk: no trench to slide into
+		var from := (p - DEN - DEN_OUT * 1.0).length(); var back := smoothstep(2.0, -2.5, (p - DEN).dot(DEN_OUT)); var cap := DEN_FLOOR + 3.7 * smoothstep(4.9, 6.4, from) + 0.70 * maxf(from - 6.4, 0.0)
+		h = lerpf(DEN_FLOOR, lerpf(h, minf(h, cap), back), smoothstep(5.0, lerpf(10.0, 6.5, back), from))
 	var r := river_dist(p0)
 	if r < 130.0:                                  # its valley, and the bed with steep little banks
 		h = lerpf(river_level(x) + 0.5 + h * 0.10, h, smoothstep(16.0, 130.0, r)); h = lerpf(river_level(x) - 1.95, h, smoothstep(2.6, 13.5, r + _n2.get_noise_2d(x * 1.5, z * 1.5) * 2.4))

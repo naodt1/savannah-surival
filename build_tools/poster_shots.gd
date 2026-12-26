@@ -170,11 +170,11 @@ func screen(n: String) -> void:            # just what the player sees, with eve
 	var H: Hud = M.hud; Options.v.prompts = false; H.fresh()
 	for i in 3: await process_frame
 	paused = true
-	for c in [H._note_box, H._place, H._place_note, H._hint]: c.visible = false
+	for c in [H._note_box, H._place, H._place_note, H._rep, H._rep_more]: c.visible = false
 	for i in 2: await process_frame
-	for c in [H._note_box, H._place, H._place_note, H._hint]: c.visible = false
+	for c in [H._note_box, H._place, H._place_note, H._rep, H._rep_more]: c.visible = false
 	RenderingServer.force_draw(false); var im := root.get_texture().get_image(); im.save_png(dir + n + ".png"); print("SHOT ", n, " ", im.get_size()); paused = false
-	for c in [H._note_box, H._place, H._place_note, H._hint]: c.visible = true
+	for c in [H._note_box, H._place, H._place_note, H._rep, H._rep_more]: c.visible = true
 func play(yaw: float, pitch := -0.15, dist := 4.2) -> void:
 	C.locked = false; C.set_process(true); C.set_physics_process(true); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C._dist = dist; M.hud.visible = true; C.current = true; F.set_physics_process(true); F.health = 0.95; L.hunt.food = 0.62; L.stamina = 0.85
 func s_hunt() -> void:

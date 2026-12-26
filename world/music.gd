@@ -68,7 +68,7 @@ func _pick() -> AudioStream:
 
 ## Is he about to attack, in a fight, or about to be attacked?
 func danger() -> bool:
-	if M == null or M.life == null or M.life.over or M.screens.page in ["title", "loading", "create", "reel", "chapter", "skip", "end"]: return false
+	if M == null or M.life == null or M.life.over or M.screens.page in ["title", "loading", "create", "reel", "turn", "chapter", "skip", "end"]: return false
 	var L: Lion = M.lion; var at := L.global_position
 	if L.hunt.state in [Hunt.HOLD, Hunt.FINISH]: return true
 	if M.prides and M.prides.is_inside_tree() and M.prides.hostile(): return true

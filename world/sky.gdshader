@@ -8,6 +8,7 @@ uniform float cloud = 0.45;
 uniform float grey = 0.0;     // an overcast sky
 uniform float storm = 0.0;    // and a dark one
 uniform float dust = 0.0;     // the air of a dry year
+uniform float rush = 0.0;     // clouds hurry by while months pass
 uniform float flash = 0.0;    // lightning
 uniform float phase = 0.5;    // of the moon: 0 new, 0.5 full
 uniform float moonlit = 1.0;
@@ -30,7 +31,7 @@ void sky(){
 	if(AT_HALF_RES_PASS){
 		vec4 o=vec4(0.0);
 		if(d.y>0.015){
-			vec2 p=d.xz/(d.y+0.10); vec2 w=vec2(TIME*0.004,TIME*0.0015); float big=fbm(p*0.42+w); float n=fbm(p*1.15+w*2.0)*0.62+big*0.55; float a=smoothstep(1.02-cloud,1.24-cloud,n+0.10);
+			vec2 p=d.xz/(d.y+0.10); vec2 w=vec2(TIME*0.004+rush,TIME*0.0015+rush*0.4); float big=fbm(p*0.42+w); float n=fbm(p*1.15+w*2.0)*0.62+big*0.55; float a=smoothstep(1.02-cloud,1.24-cloud,n+0.10);
 			float m=fbm((p+normalize(sun_dir.xz+0.001)*0.16)*1.15+w*2.0)*0.62+big*0.55; float lit=mix(clamp(0.62+(n-m)*3.2,0.15,1.25),clamp(0.40+(n-m)*2.0+(n-0.55)*0.5,0.10,0.85),grey);
 			vec3 light=mix(vec3(0.030,0.038,0.060),vec3(1.0,0.97,0.92),day); light=mix(light,vec3(1.0,0.46,0.22),dusk*0.8); vec3 shade=mix(vec3(0.012,0.016,0.028),vec3(0.46,0.50,0.58),day); shade=mix(shade,vec3(0.34,0.17,0.22),dusk*0.7);
 			float ci=smoothstep(0.50,0.85,fbm(vec2(p.x*0.35,p.y*1.5)+w*0.6+9.0))*0.30; o=vec4(mix(shade,light,lit)*(0.72+0.10*day),a*0.92); o.rgb=mix(light*0.8,o.rgb,o.a/(o.a+ci+0.001)); o.a=max(o.a,ci); o.a*=smoothstep(0.015,mix(0.16,0.07,grey),d.y); o.rgb*=mix(1.0,0.46,storm); o.rgb+=vec3(0.55,0.62,0.80)*flash*(0.35+0.9*n);

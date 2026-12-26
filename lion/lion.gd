@@ -188,6 +188,7 @@ var _safe := Vector3.ZERO
 var _stuck := 0.0          # locked on and walking into something: after a moment, go round it
 var _round := 0.0
 var _way := 1.0
+var _wedge := 0.0; var _wedge_at := Vector3.ZERO; var _climb := 0.0; var _tries := 0; var _tries_at := Vector3.ZERO      # pushing on without getting anywhere, and the scramble that ends it
 func _physics_process(dt: float) -> void:
 	# never lose the lion: fall back to the last good footing
 	var at2 := Vector2(global_position.x, global_position.z); if not Savanna.inside(at2, -2.5): at2 = Savanna.keep(at2, 2.0); global_position = Vector3(at2.x, hunt.herds()[0].world.ground(at2.x, at2.y) + 0.3, at2.y); velocity = Vector3.ZERO
@@ -286,6 +287,7 @@ func _physics_process(dt: float) -> void:
 	var hv := Vector2(velocity.x, velocity.z).length()
 	_stuck = _stuck + dt if lock and amount > 0.3 and goal > 0.5 and is_on_wall() and hv < 0.45 * goal and is_on_floor() and absf(diff) < 0.7 else 0.0
 	if is_on_floor() and hv < speed - 0.4: speed = maxf(hv, 0.0)      # ran into something
+	_unwedge(dt, amount > 0.4 and goal > 0.2)
 	if _just("roar"): _roar_now(speed < 0.3 and amount < 0.1)
 	if attack and not springing and rig.swipe(): growl("snarl", -4.0); swiped.emit()
 	# ---- hand over to the animator
@@ -300,6 +302,27 @@ func _physics_process(dt: float) -> void:
 	elif cam: rig.look_dir = cam.aim() if not rig.is_roaring() else (fwd + Vector3.UP * 0.12).normalized()
 	rig.update_rig(dt)
 	if hunt.state == Hunt.CARRY: hunt.tow(dt)
+
+## Between rock and hillside a lion can slide into a place too steep to walk out of. After a moment of trying he claws his way up instead.
+func _unwedge(dt: float, trying: bool) -> void:
+	if _climb > 0.0:
+		_climb -= dt; if _climb <= 0.0: floor_max_angle = deg_to_rad(48)
+	if not trying or position.distance_to(_wedge_at) > 0.45: _wedge = 0.0; _wedge_at = position; return
+	_wedge += dt; if _wedge < 1.1: return
+	var a := Vector2.ZERO; var pinched := not is_on_floor() or test_move(global_transform, Vector3.UP * 0.25)
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal(); var q := Vector2(n.x, n.z); if q.length() < 0.35: continue
+		if a != Vector2.ZERO and a.dot(q.normalized()) < 0.25: pinched = true
+		a = q.normalized()
+	_wedge = 0.6; if not pinched: return
+	if position.distance_to(_tries_at) > 1.3: _tries = 0; _tries_at = position
+	_tries += 1
+	if _tries > 3:                                             # nothing helps: the nearest open ground
+		var w: Savanna = hunt.herds()[0].world; _tries = 0
+		for k in 90:
+			var q := Vector2(position.x, position.z) + Vector2.from_angle(k * 2.4) * (2.0 + k * 0.12)
+			if w.is_free(q, 0.9) and absf(w.ground(q.x, q.y) - w.ground(q.x + 0.8, q.y)) < 0.5 and absf(w.ground(q.x, q.y) - w.ground(q.x, q.y + 0.8)) < 0.5: global_position = Vector3(q.x, w.ground(q.x, q.y) + 0.2, q.y); velocity = Vector3.ZERO; speed = 0.0; reset_physics_interpolation(); return
+	_climb = 1.6; floor_max_angle = deg_to_rad(74); velocity.y = 4.4; floor_snap_length = 0.0; speed = maxf(speed, 1.8)
 
 ## One breath with each heave of the chest: louder the more tired he is, nothing to hear when he is fresh.
 func _on_breath(out: bool) -> void:

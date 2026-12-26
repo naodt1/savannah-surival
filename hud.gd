@@ -11,7 +11,7 @@ var world: Savanna
 var known := {}                   # places found so far
 var _frame: Control; var _tape: Control; var _sun: Control; var _paw: ColorRect; var _toes: Control
 var _who: Label; var _doing: Label; var _she: Label; var _tags: HBoxContainer; var _shown := "?"; var _note: Label; var _note_box: PanelContainer; var _note_t := 0.0
-var _grip: ProgressBar; var _place: Label; var _place_note: Label; var _place_t := 0.0; var _hint: GridContainer; var _keys: PanelContainer; var _rep: Label; var _hide := 1.0
+var _grip: ProgressBar; var _place: Label; var _place_note: Label; var _place_t := 0.0; var _rep: Label; var _rep_more: Label; var _hide := 1.0
 func _ready() -> void:
 	_over = Control.new(); _over.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_over)
 	_lions = _canvas(_draw_lions); _frame = _canvas(_draw_lock); _tape = _canvas(_draw_tape); _sun = _canvas(_draw_sun)
@@ -21,15 +21,15 @@ func _ready() -> void:
 	_mini = ColorRect.new(); _mini.size = Vector2(WIDE, WIDE); _mini.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mm := ShaderMaterial.new(); mm.shader = load("res://ui/chart.gdshader"); _mini.material = mm; add_child(_mini); _mini.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 24)
 	mm.set_shader_parameter("mini", true); mm.set_shader_parameter("span", 2.0 * FAR / Savanna.SIZE); mm.set_shader_parameter("land", world.map_height); mm.set_shader_parameter("paint", world.map_paint); mm.set_shader_parameter("pools", Savanna.pools_now()); _dots = _canvas(_draw_mini)
 	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", 0); add_child(col); col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 30); col.grow_vertical = Control.GROW_DIRECTION_BEGIN; col.position.x += 180
-	_who = _text("head", 21, col, 1); _rep = _text("bold", 18, col); _rep.add_theme_color_override("font_color", Color("f0c070")); _doing = _text("", 18, col); _she = _text("ital", 18, col)
+	_who = _text("head", 21, col, 1); _doing = _text("", 18, col); _she = _text("ital", 18, col)
 	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 12); mid.alignment = BoxContainer.ALIGNMENT_END; add_child(mid); mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 54); mid.grow_horizontal = Control.GROW_DIRECTION_BOTH; mid.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_note_box = PanelContainer.new(); _note_box.add_theme_stylebox_override("panel", Look.paper(Look.PAPER, 12)); _note_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; mid.add_child(_note_box); _note = Look.label("", "ital", 23); _note_box.add_child(_note); _note_box.modulate.a = 0.0
 	_grip = ProgressBar.new(); _grip.show_percentage = false; _grip.max_value = 1.0; _grip.step = 0.001; _grip.custom_minimum_size = Vector2(280, 9); _grip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var bg := StyleBoxFlat.new(); bg.bg_color = Color(Look.INK, 0.6); var fg := StyleBoxFlat.new(); fg.bg_color = Look.PAPER; _grip.add_theme_stylebox_override("background", bg); _grip.add_theme_stylebox_override("fill", fg); mid.add_child(_grip)
 	_tags = HBoxContainer.new(); _tags.alignment = BoxContainer.ALIGNMENT_CENTER; _tags.add_theme_constant_override("separation", 14); _tags.custom_minimum_size.y = 42; mid.add_child(_tags)
 	var top := VBoxContainer.new(); top.add_theme_constant_override("separation", 2); add_child(top); top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 150); top.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_place = _text("head", 46, top, 8); _place_note = _text("ital", 24, top); for l in [_place, _place_note]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.modulate.a = 0.0
-	_hint = GridContainer.new(); _hint.columns = 2; _hint.mouse_filter = Control.MOUSE_FILTER_IGNORE; _hint.add_theme_constant_override("h_separation", 10); _hint.add_theme_constant_override("v_separation", 3)
-	_keys = PanelContainer.new(); _keys.mouse_filter = Control.MOUSE_FILTER_IGNORE; var leaf := Look.paper(Color(Look.PAPER, 0.86), 0); leaf.content_margin_left = 12; leaf.content_margin_right = 16; leaf.content_margin_top = 9; leaf.content_margin_bottom = 9; _keys.add_theme_stylebox_override("panel", leaf); _keys.add_child(_hint); add_child(_keys); _keys.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 24)
+	var tl := VBoxContainer.new(); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; tl.add_theme_constant_override("separation", -2); add_child(tl); tl.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 28)
+	_rep = _text("head", 25, tl, 1); _rep_more = _text("bold", 19, tl); _rep_more.add_theme_color_override("font_color", Color("f0c070"))
 	_rate = _text("", 18, self); _rate.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 26); _rate.grow_horizontal = Control.GROW_DIRECTION_BEGIN; fresh()
 	_eyes_box = PanelContainer.new(); add_child(_eyes_box); _eyes_row = HBoxContainer.new(); _eyes_row.add_theme_constant_override("separation", 10); _eyes_box.add_child(_eyes_row); _eyes_box.modulate.a = 0.0
 	if mate: mate.note.connect(say)
@@ -89,31 +89,6 @@ func _draw_family() -> void:
 			var hit := taken.filter(func(q: Rect2) -> bool: return q.intersects(box)); if hit.is_empty(): break
 			box.position.y = hit[0].end.y
 		taken.append(box); tag.position = box.position; tag.visible = true
-# ---------------------------------------------------------------- top left: what he can do now, with its key
-var _hint_was := ""
-func _hint_text() -> void:
-	var l := _orders(); var now := str(l); if now == _hint_was: return
-	_hint_was = now
-	for c in _hint.get_children(): _hint.remove_child(c); c.queue_free()
-	for q in l:
-		var key := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(Look.INK, 0.88); sb.set_corner_radius_all(3); sb.content_margin_left = 7; sb.content_margin_right = 7; key.add_theme_stylebox_override("panel", sb); key.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; key.custom_minimum_size.x = 28
-		var k := Look.label(q[0], "head", 15, Look.PAPER); k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; key.add_child(k); _hint.add_child(key); _hint.add_child(Look.label(q[1], "", 18))
-	_keys.visible = not l.is_empty() and Options.v.prompts; _keys.reset_size()
-## Only what makes sense at this moment, and nothing the signs at the bottom already say.
-func _orders() -> Array:
-	if life == null or life.over: return []
-	var M := get_parent(); var a := []; var key := func(k: String, t: String) -> void: a.append([Options.key(k), t])
-	if M.drone and not M.drone.steer: return a
-	var with: Array = [mate, sister].filter(func(q: Mate) -> bool: return q != null and not q.gone); var kids := life.cubs.filter(func(c: Cub) -> bool: return c.age >= Cub.DEN_AGE)
-	if not (prides and prides.hostile()): key.call("roar", "roar")
-	if with.size():
-		var wait := with.any(func(q: Mate) -> bool: return q.mode == Mate.STAY); var who: String = with[0].me.get_meta("called", "she") if with.size() == 1 else "lionesses"
-		key.call("ask", "hunt together"); key.call("stay", who + (" follow" if wait else " wait") + ("s" if with.size() == 1 else ""))
-	if kids.size(): key.call("cubs", "cubs hide" if kids.any(func(c: Cub) -> bool: return c.order == Cub.WITH_HIM) else "cubs come along")
-	if with.size() or life.cubs.size(): key.call("family", "call the family")
-	key.call("rest", "stand up" if lion.pose == 2 else "lie down" if lion.pose == 1 else "sit, lie down"); key.call("drone", "fly the drone"); key.call("map", "map, set a goal")
-	if honour_ and honour_.can_skip(): key.call("later", "skip six months, %d Heshima" % Heshima.SKIP)
-	key.call("help", "all keys"); return a
 # ---------------------------------------------------------------- Heshima, and a card for each new badge
 var honour_: Heshima; var _rep_t := 0.0; var _rep_new := ""; var _cards: Array = []; var _card: PanelContainer; var _card_t := 0.0
 func honour(h: Heshima) -> void:
@@ -121,7 +96,7 @@ func honour(h: Heshima) -> void:
 	h.badge.connect(func(b: Array) -> void: _cards.append(b)); h.rose.connect(func(t: String) -> void: announce(t, "Your name is worth more in this land"))
 func _honours(dt: float) -> void:
 	if honour_ == null: return
-	_rep_t -= dt; _rep.text = "Heshima %d" % honour_.points + ("     " + _rep_new if _rep_t > 0.0 else "")
+	_rep_t -= dt; _rep.text = "Heshima %d" % honour_.points; _rep_more.text = _rep_new; _rep_more.modulate.a = smoothstep(0.0, 0.6, _rep_t)
 	if _card == null and _cards.size() and not life.leaping: _show_card(_cards.pop_front())
 	if _card:
 		_card_t += dt; var x := smoothstep(0.0, 0.45, _card_t) * (1.0 - smoothstep(6.0, 6.5, _card_t)); _card.modulate.a = x; _card.position = Vector2(_view().x - 24.0 - _card.size.x + (1.0 - x) * 60.0, 172.0)
@@ -150,7 +125,7 @@ func _goal(here: Vector2) -> void:
 	if not goal.is_finite() or here.distance_to(goal) > 14.0: return
 	say("You have arrived" if goal_name == "" else "You have reached %s" % goal_name); goal = Vector2.INF; goal_name = ""
 ## After a change of settings.
-func fresh() -> void: _shown = "?"; _hint_was = ""; _keys.visible = Options.v.prompts; _tape.visible = Options.v.compass; _tags.modulate.a = 1.0 if Options.v.prompts else 0.0; _rate.visible = Options.v.rate; _mini.visible = Options.v.mini; _dots.visible = Options.v.mini; _rate.offset_bottom = -26.0 - (WIDE + 14.0 if Options.v.mini else 0.0); _rate.offset_top = _rate.offset_bottom - 24.0
+func fresh() -> void: _shown = "?"; _tape.visible = Options.v.compass; _tags.modulate.a = 1.0 if Options.v.prompts else 0.0; _rate.visible = Options.v.rate; _mini.visible = Options.v.mini; _dots.visible = Options.v.mini; _rate.offset_bottom = -26.0 - (WIDE + 14.0 if Options.v.mini else 0.0); _rate.offset_top = _rate.offset_bottom - 24.0
 var _rate: Label
 const CAPS := {"E": "attack", "G": "carry", "R": "roar", "B": "court", "L": "mark", "Shift": "sprint"}
 func _canvas(f: Callable) -> Control:
@@ -345,7 +320,6 @@ func _process(dt: float) -> void:
 	if (p == "" or p.begins_with("B ") or p.begins_with("L ")) and prides and prides.hostile(): p = "E   strike     R   roar" if prides.rival_near(lion.position, 9.0) else "R   roar     Shift   run away"
 	_set_tags(p); _grip.modulate.a = 1.0 if h.state == Hunt.HOLD else 0.0; _grip.value = h.grip
 	_note_t -= dt; _note_box.modulate.a = clampf(_note_t * 2.0, 0.0, 1.0); _place_t -= dt; var a := clampf(_place_t, 0.0, 1.0) * clampf((6.0 - _place_t) * 1.2, 0.0, 1.0); _place.modulate.a = a; _place_note.modulate.a = a; _honours(dt)
-	if Engine.get_process_frames() % 12 == 0: _hint_text(); _keys.modulate = Color.WHITE.lerp(Color(0.62, 0.62, 0.66, 0.9), 1.0 - Savanna.daylight)
 	if Engine.get_process_frames() % 20 == 0:
 		if _rate.visible: _rate.text = "%d FPS" % roundi(Engine.get_frames_per_second())
 		var here := Vector2(lion.position.x, lion.position.z)

@@ -15,7 +15,7 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 - **Weather with real seasons** (`world/weather.gd`): long rains, short rains, dry seasons and now and then a drought. Rain, storms with lightning, wind, wet fur, pools that shrink and fill, grass that turns green and yellow. Herds gather at the last water, the weakest die in a long drought, people go inside when it rains.
 - **Dark nights.** Only the moon and the stars give light. `V` opens the lion's night eyes. Prey sees a lion much later in the dark, a little sooner under a full moon.
 - **Eyes that shine** (`lion/eyeshine.gd`): lions, lionesses, cubs, leopards and cheetahs give the light back at night.
-- **Heshima** (`life/heshima.gd`), Swahili for respect: earned with kills, help, places, fights, land, cubs and 24 badges (`U`). Skipping six months (`N`) costs 50.
+- **Heshima** (`life/heshima.gd`), Swahili for respect: earned with kills, help, places, fights, land, cubs and 24 badges (`U`). Skipping to another season (`N`) costs 50.
 - **Males stand their ground.** The males of a pride no longer leave for a roar: they must be beaten, the first old male too. How strong a pride is shows only once you meet it.
 - **The keys that matter now** stand at the top left. **The map** can be zoomed and dragged, and a click sets a goal that shows on the compass and the small map.
 - **A new main menu**, and quiet sounds for every button.
@@ -95,7 +95,7 @@ From version 1.0.
 | Tab or right click | lock on to the animal you are looking at; the lioness hunts it too. Again to let go |
 | Q | ask the lioness to hunt with you; press again to send her in |
 | T | tell her to stay or follow; also calls off a hunt |
-| N | six months later: a small card shows only what changed. Press N again straight away to go on |
+| N | on to another season, about half a year: a short film shows the park changing, told by the narrator (Space skips it), then a small card shows only what changed. Press N again to go on |
 | G | pick up or drag a kill; press again to put it down |
 | B | stay with the lioness (cubs), when both are fed and rested; beside a lone male who likes you: go together |
 | V | night eyes on / off (they open by themselves after dark) |
