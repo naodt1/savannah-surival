@@ -10,6 +10,15 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.4, How lions really fight (branch `park`)
+
+- **Face to face first** (`lion/fight.gd`). Two lions stand off, ears back and teeth bared, growl and walk round each other. You keep your face to the rival, and the stick moves you round him.
+- **Then a burst of a few seconds**: paws at the face, both up on their hind legs, wrestling. The heavier, fitter and fresher one throws the other on his back. Or they break apart, breathing hard, and it starts again.
+- **On his back** a lion fights with all four paws, and the one above goes for the neck.
+- **Two against one**: one keeps his face busy, the other bites from behind. Rival brothers do it, and so does your family.
+- **Giving up**: the loser drops low with bared teeth, then slips away. Nobody chases him far. A lion that dies falls on his side.
+- `E` strikes, hold `E` face to face to wrestle and tap it to throw, hold `E` behind him or over him to bite, `Space` leaps at him.
+
 ### 3.3, One family (branch `park`)
 
 - **Every lion has a voice** (`lion/lion.gd`, `audio/roars.json`). Lionesses have their own roar. A cub squeaks, at about a year the voice breaks, and at about two and a half it is ready. Mouths move with the sound.

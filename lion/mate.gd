@@ -19,7 +19,7 @@ func die() -> void: gone = true; duty = false; court = false; me.hunt.let_go(); 
 func away() -> void: die(); me.visible = false; me.health = 0.0; me.remove_from_group("lions"); me.global_position = Vector3(0, -200, 6000); me.process_mode = Node.PROCESS_MODE_DISABLED
 func back() -> void: me.process_mode = Node.PROCESS_MODE_INHERIT; me.add_to_group("lions")
 func revive(at: Vector3) -> void:
-	gone = false; back(); me.visible = true; me.health = 1.0; me.pose = 0; me.rig.lie = 0.0; me.hunt.food = 1.0; me.hunt.water = 1.0; me.global_position = at; me.velocity = Vector3.ZERO; me.stamina = 1.0; _seen = null; leave_den(); me.rig.reset_pose()
+	gone = false; back(); me.visible = true; me.health = 1.0; me.pose = 0; me.rig.lie = 0.0; me.hunt.food = 1.0; me.hunt.water = 1.0; me.global_position = at; me.velocity = Vector3.ZERO; me.stamina = 1.0; _seen = null; leave_den(); me.fight.reset(); me.rig.reset_pose()
 ## He called: drop everything and come.
 func come() -> void:
 	me.answer(1.15)
@@ -243,9 +243,8 @@ func _stand_with_him() -> bool:
 	var v := _p(r) - _p(me); me.pose = 0; _look = r.position - me.position
 	if me.health < 0.4:
 		if v.length() < 22.0: _go(-v, "run" if v.length() < 12.0 else "trot")
-	elif v.length() > 1.8: _go(v, "run" if v.length() > 7.0 else "trot")
-	else:
-		_go(v, "walk", 0.12); if _t > 0.0 and _tick % 85 == 0: me.auto.attack = true
+	elif v.length() > 6.5: _go(v, "run")
+	else: me.fight.wage(r, get_physics_process_delta_time())
 	return true
 func _defend() -> bool:
 	if _stand_with_him(): return true

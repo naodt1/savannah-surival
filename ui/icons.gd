@@ -71,7 +71,7 @@ static func on(b: Button, nm: String, px := 26) -> Button:
 	for s in ["hover", "focus", "pressed", "hover_pressed"]: b.add_theme_color_override("icon_%s_color" % s, Look.EARTH)
 	return b
 ## What a key sign is about.
-const SIGNS := [["eat", "food"], ["feed", "food"], ["drink", "water"], ["roar", "roar"], ["put", "carry"], ["carry", "carry"], ["drag", "carry"], ["run", "run"], ["mark", "leaf"], ["stay with", "family"], ["help", "family"], ["strike", "claw"], ["swipe", "claw"], ["pounce", "claw"], ["leap", "claw"], ["attack", "claw"], ["bite", "claw"], ["hold", "claw"], ["climb", "claw"], ["lock", "eye"], ["choose", "eye"], ["rest", "moon"], ["sleep", "moon"]]
+const SIGNS := [["wrestle", "claw"], ["throw", "claw"], ["kick", "claw"], ["eat", "food"], ["feed", "food"], ["drink", "water"], ["roar", "roar"], ["put", "carry"], ["carry", "carry"], ["drag", "carry"], ["run", "run"], ["mark", "leaf"], ["stay with", "family"], ["help", "family"], ["strike", "claw"], ["swipe", "claw"], ["pounce", "claw"], ["leap", "claw"], ["attack", "claw"], ["bite", "claw"], ["hold", "claw"], ["climb", "claw"], ["lock", "eye"], ["choose", "eye"], ["rest", "moon"], ["sleep", "moon"]]
 static func sign_for(t: String) -> String:
 	for s in SIGNS: if t.to_lower().contains(s[0]): return s[1]
 	return ""

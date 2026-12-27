@@ -37,12 +37,13 @@ static var away := false  # the player flies the drone: nobody touches the famil
 var last_foe := ""; var foe_at := -100000      # who hit it last, and when
 func beaten_by() -> String: return last_foe if Time.get_ticks_msec() - foe_at < 45000 else ""
 ## Hit by another lion.
-func struck(push: Vector3, harm: float, by: String) -> void:
+func struck(push: Vector3, harm: float, by: String, teeth := false) -> void:
 	if away and side == 0: return
 	harm /= Genes.guard(rig.genes, male); if cam == null and side == 0: harm *= Options.harm()
 	last_foe = by; foe_at = Time.get_ticks_msec(); hurt.emit(harm); if cam == null: health -= harm
 	_hush(); growl("snarl", 1.0); if hunt.state != Hunt.NONE: hunt.let_go()
-	Scars.blow(self, "lion", harm, -(global_basis.inverse() * push)); _shove = push; _stagger = maxf(_stagger, 0.22); speed *= 0.6; pose = 0
+	pose = 0; if randf() < 0.55 or push != Vector3.ZERO: Scars.blow(self, "teeth" if teeth else "lion", harm, -(global_basis.inverse() * push) if push != Vector3.ZERO else Vector3(0, 0, 1.0 if teeth else -1.0))
+	if push != Vector3.ZERO: _shove = push; _stagger = maxf(_stagger, 0.22); speed *= 0.6
 ## A hyena has got hold of a leg for a moment.
 func bitten(harm: float, push: Vector3) -> void:
 	if away and side == 0: return
@@ -61,13 +62,7 @@ func _cuff() -> void:
 	var ring := Clan.mobbing(self)
 	if ring and best == null and ring.swept(here, f): growl("snarl", 1.0)
 	if best: best.cuffed(self, 0.42 * vigour * Genes.strike(rig.genes, male) * randf_range(0.8, 1.25))
-var _clinch := 0.0; var _with: Lion
-## Two lions rear up and grapple for a moment.
-func clinch(o: Lion, secs: float) -> void: _clinch = secs; _with = o
-func _grapple(dt: float) -> void:
-	_clinch -= dt; if not is_instance_valid(_with) or _with.position.distance_to(position) > 2.8: _clinch = 0.0; return
-	var v := _with.position - position; heading = lerp_angle(heading, atan2(-v.x, -v.z), 1.0 - exp(-9.0 * dt)); rotation.y = heading; speed = move_toward(speed, 0.0, 12.0 * dt)
-	var r := global_basis.x.normalized(); var at := _with.position + Vector3.UP * 0.92 * _with.size; rig.grab_lift = 0.6; rig.grab_l = at - r * 0.2; rig.grab_r = at + r * 0.2 + Vector3.UP * 0.08; rig.grab = move_toward(rig.grab, 0.85, dt * 7.0); rig.snarl = maxf(rig.snarl, 0.5)
+var fight: Fight          # what he does against other lions
 var jogging := false
 var male := true
 var winded := false
@@ -130,7 +125,7 @@ func _ready() -> void:
 		for i in int(n[1]): takes.add_stream(-1, load("res://audio/breath_%s%d.wav" % [n[0], i + 1]))
 		var p := AudioStreamPlayer3D.new(); p.stream = takes; p.unit_size = 4.0; p.max_polyphony = 2; p.max_db = 3.0; p.position = Vector3(0, 0.9, -0.9); add_child(p); _sfx["breath_" + str(n[0])] = p
 	rig.breathed.connect(_on_breath)
-	heading = rotation.y; hunt = Hunt.new(); hunt.lion = self; add_child(hunt)
+	heading = rotation.y; hunt = Hunt.new(); hunt.lion = self; add_child(hunt); fight = Fight.new(); fight.me = self; add_child(fight)
 
 func set_size(s: float) -> void:
 	if absf(s - size) < 0.002: return
@@ -225,6 +220,7 @@ func _just(a: String) -> bool:
 	return not held and not (menu and a in ["attack", "lock"]) and Input.is_action_just_pressed(a)
 
 var _safe := Vector3.ZERO
+var _course := 0.0
 var _stuck := 0.0          # locked on and walking into something: after a moment, go round it
 var _round := 0.0
 var _way := 1.0
@@ -247,6 +243,14 @@ func _physics_process(dt: float) -> void:
 	if amount > 0.1 or not is_on_floor(): pose = 0
 	rig.sit = move_toward(rig.sit, 1.0 if pose == 1 else 0.0, dt * 1.1); rig.lie = move_toward(rig.lie, 1.0 if pose == 2 else 0.0, dt * 0.9)
 	var attack := _just("attack") and _stagger <= 0.0
+	if fight.step(dt, attack, _pressed("attack")):                  # wrestling, thrown over, teeth in another: the fight moves him
+		velocity.x += _shove.x; velocity.z += _shove.z; _shove = _shove.lerp(Vector3.ZERO, 1.0 - exp(-4.2 * dt)); velocity.y = -1.0 if is_on_floor() else velocity.y - GRAVITY * dt; move_and_slide(); speed = 0.0; yaw_rate = 0.0; _air_time = 0.0; _crouch = -1.0; springing = false; floor_snap_length = 0.45
+		if fight.state == Fight.BITE: hunt.push_out()
+		if rig.is_roaring(): _hush()
+		_just("jump"); _just("carry"); _just("roar"); _just("rest"); rig.speed = Vector2(velocity.x, velocity.z).length() if fight.state != Fight.DOWN else 0.0; rig.yaw_rate = 0.0; rig.grounded = true; rig.vertical_speed = 0.0; rig.stalk = 0.0; rig.exertion = 1.0 - stamina; rig.update_rig(dt); return
+	var face := fight.square()
+	if attack and fight.strike(): attack = false
+	if face and cam: fight.hold(dt, _pressed("attack"))
 	if hunt.step(dt, attack, _pressed("attack") and _stagger <= 0.0 or auto.get("eat", false), _just("carry") and _stagger <= 0.0):
 		if hunt.state != Hunt.HOLD: stamina = clampf(stamina + dt / 40.0, 0.0, 1.0)
 		if stamina <= 0.0: winded = true
@@ -255,7 +259,6 @@ func _physics_process(dt: float) -> void:
 		if is_nan(global_position.x): global_position = _safe
 		return
 	if amount > 0.1 or attack: _hush()
-	if _clinch > 0.0: _grapple(dt)
 	var heft := -1.0
 	if hunt.state == Hunt.CARRY:                                # a mouthful: no leaping, swiping or stalking
 		heft = hunt.heft(); stalking = false; attack = false; pose = 0; _just("jump"); _lunge = false
@@ -273,6 +276,8 @@ func _physics_process(dt: float) -> void:
 	if heft >= 0.0: goal = lerpf(4.4, 2.1, heft) if sprint else lerpf(1.6, 1.15, heft) * amount if not jogging else lerpf(3.2, 1.5, heft) * amount
 	if heft > 0.4 and winded: goal = 0.0      # too heavy to go on: he stands and pants until he has some strength back
 	if getting_up or rig.is_roaring() and speed < 2.5 or pose > 0: goal = 0.0
+	if face and hunt.state != Hunt.NONE or springing: face = null
+	if face: goal = minf(goal * (1.0 if cam == null else 1.35), 3.4 * pace)
 	var want_yaw := heading
 	if amount > 0.1:
 		var cy := cam.yaw if cam and not auto.has("yaw") else float(auto.get("yaw", 0.0))
@@ -286,8 +291,10 @@ func _physics_process(dt: float) -> void:
 			if _round > 0.0: w = w.rotated(_way * 1.75)
 			cy = atan2(-w.x, -w.y)
 		want_yaw = cy + atan2(-stick.x, -stick.y)
+	var walk := want_yaw                                         # where he goes; his face may be turned to another lion
+	if face: var fv := face.position - position; want_yaw = atan2(-fv.x, -fv.z)
 	var diff := angle_difference(heading, want_yaw)
-	goal *= clampf(remap(absf(diff), 0.5, 2.2, 1.0, 0.22), 0.22, 1.0)
+	if not face: goal *= clampf(remap(absf(diff), 0.5, 2.2, 1.0, 0.22), 0.22, 1.0)
 	var grounded := is_on_floor()
 	if grounded:
 		var accel := 5.2 if goal > 4.5 else 2.6
@@ -296,8 +303,9 @@ func _physics_process(dt: float) -> void:
 	# ---- a running lion cannot pivot: grip limits the turning circle
 	var max_turn := minf(lerpf(1.9, 1.5, clampf(speed / 4.0, 0, 1)), 9.5 / maxf(speed, 0.1)) * (0.25 if not grounded else 1.0)
 	if heft >= 0.0: max_turn *= lerpf(0.85, 0.5, heft)
+	if face: max_turn = 3.4
 	if getting_up: max_turn = 0.0
-	var turn_goal := clampf(diff * 3.2, -max_turn, max_turn) if amount > 0.1 else 0.0
+	var turn_goal := clampf(diff * (3.2 if not face else 5.0), -max_turn, max_turn) if amount > 0.1 or face else 0.0
 	yaw_rate = lerpf(yaw_rate, turn_goal, 1.0 - exp(-7.0 * dt))
 	heading = wrapf(heading + yaw_rate * dt, -PI, PI); rotation.y = heading
 	stamina = clampf(stamina + (dt * (lerpf(0.05, -0.045, heft) - (lerpf(0.05, 0.075, heft) if sprint else 0.0)) if heft >= 0.0 and speed > 0.3 else -dt / ((16.0 if flat_out else 90.0 if cam else 400.0) * vigour * Genes.wind(rig.genes)) if sprint and speed > 5.0 else dt / (15.0 if heft >= 0.0 or pose == 2 else 18.0 if speed < 0.5 else 24.0 if speed < 2.5 else 36.0)), 0.0, 1.0)
@@ -309,7 +317,8 @@ func _physics_process(dt: float) -> void:
 		_crouch += dt
 		if _crouch > lerpf(0.20, 0.07, clampf(speed / 8.0, 0, 1)):
 			_crouch = -1.0; speed = maxf(speed, 3.2 if amount > 0.1 else 2.0); velocity.y = lerpf(5.6, 6.4, clampf(speed / GALLOP, 0, 1)); grounded = false; floor_snap_length = 0.0; _air_time = 0.05; springing = true
-			var m: Prey = hunt.mark() if heft < 0.0 else null
+			var o: Lion = fight.leap_at() if heft < 0.0 else null; var m: Prey = hunt.mark() if heft < 0.0 and o == null else null
+			if o: fight.prize = o; var far := fight.at(o).distance_to(Vector2(position.x, position.z)); velocity.y = 4.0; speed = clampf((far - 0.7) / 0.46, 4.0, 14.0); growl("snarl", 2.0)
 			if m:                                                     # flat and long, to come down on its back
 				quarry = m; leapt = speed > 5.0; var gap := m.p2().distance_to(Vector2(position.x, position.z)); velocity.y = 4.7; speed = clampf(m.speed + (gap - 1.0) / 0.5, speed, minf(speed + 5.0, 18.0)); stamina = maxf(stamina - 0.05, 0.0); growl("snarl")
 	if _lunge and is_instance_valid(quarry):
@@ -317,7 +326,12 @@ func _physics_process(dt: float) -> void:
 		if grounded: speed = clampf(maxf(speed + 2.0, quarry.speed + 6.5), 7.0, 19.0); velocity.y = 3.3; leapt = false; grounded = false; floor_snap_length = 0.0; _air_time = 0.05; springing = true; growl("snarl")
 	if springing and is_instance_valid(quarry):                   # adjust in the air, like a cat
 		var q := quarry.p2() + quarry.fwd() * quarry.speed * 0.18 - Vector2(position.x, position.z); heading = lerp_angle(heading, atan2(-q.x, -q.y), 1.0 - exp(-14.0 * dt)); rotation.y = heading
+	if springing and is_instance_valid(fight.prize):
+		var q := fight.at(fight.prize) - Vector2(position.x, position.z); heading = lerp_angle(heading, atan2(-q.x, -q.y), 1.0 - exp(-14.0 * dt)); rotation.y = heading; if q.length() < 1.6 * size: fight.lands()
+	elif is_on_floor() and _air_time <= 0.0: fight.prize = null
 	var fwd := -global_transform.basis.z
+	if face and grounded and speed > 0.05: _course = lerp_angle(_course, walk if amount > 0.1 else _course, 1.0 - exp(-9.0 * dt)); fwd = Vector3(-sin(_course), 0, -cos(_course))      # sideways and backwards, always facing him
+	else: _course = heading
 	velocity.x = fwd.x * speed + _shove.x; velocity.z = fwd.z * speed + _shove.z; _shove = _shove.lerp(Vector3.ZERO, 1.0 - exp(-(3.5 if grounded else 0.8) * dt))
 	if grounded: velocity.y = minf(velocity.y, 0.0) - 1.0 * dt
 	else: velocity.y -= GRAVITY * dt; _fall = velocity.y
@@ -344,6 +358,7 @@ func _physics_process(dt: float) -> void:
 	elif greet != Vector3.ZERO:
 		heading = lerp_angle(heading, atan2(-greet.x, -greet.z), 1.0 - exp(-2.5 * dt)); rotation.y = heading; rig.look_dir = (greet + Vector3(0, -0.15 + 0.22 * sin(Time.get_ticks_msec() * 0.0021), 0) + global_basis.x * 0.30 * sin(Time.get_ticks_msec() * 0.0016)).normalized()
 	elif auto.has("look"): rig.look_dir = auto.look
+	elif face and not rig.is_roaring(): rig.look_dir = (face.rig.head_position() - rig.head_position()).normalized()
 	elif lock and not rig.is_roaring(): rig.look_dir = (lock.position + Vector3.UP * 0.9 - rig.head_position()).normalized()
 	elif cam: rig.look_dir = cam.aim() if not rig.is_roaring() else (fwd + Vector3.UP * 0.12).normalized()
 	rig.update_rig(dt)

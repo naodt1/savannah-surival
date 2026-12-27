@@ -104,7 +104,7 @@ func step(dt: float, days: float) -> void:
 			if d < 16.0: _posture += dt
 			if d < 4.5 or _posture > 7.0: _attack()
 		FIGHT:
-			_far = _far + dt if d > 38.0 else 0.0
+			_far = _far + dt if d > 27.0 else 0.0
 			if _far > 4.0 or off_land and d > 12.0: _back_off(); return
 			var fit := bodies.filter(func(b: Rival) -> bool: return b.card.male and b.might() > 0.0).size(); var had := males()
 			if might() <= 0.0 or had > 0 and fit == 0 or t > 4.0 and edge() < 0.38 and not stands(): _give_way()

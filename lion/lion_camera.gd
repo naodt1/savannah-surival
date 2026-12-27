@@ -35,6 +35,10 @@ func _physics_process(dt: float) -> void:
 	if Options.v.follow and lion.lock and is_instance_valid(lion.lock) and lion.hunt.state == Hunt.NONE and _free > 0.7:      # swing round to keep the quarry in view
 		var v := lion.lock.position - lion.global_position; var k := smoothstep(0.7, 1.6, _free)
 		if v.length() > 2.0: yaw = lerp_angle(yaw, atan2(-v.x, -v.z), 1.0 - exp(-3.6 * k * dt)); pitch = lerpf(pitch, -0.15, 1.0 - exp(-1.2 * k * dt))
+	var o := lion.fight.foe                                      # two lions in a fight: a little from the side, so that both can be seen
+	if Options.v.follow and is_instance_valid(o) and _free > 0.9 and o.health > 0.0 and lion.lock == null and o.position.distance_to(lion.position) < 9.0 and lion.speed < 5.0:
+		var v := o.position - lion.global_position; var a := atan2(-v.x, -v.z); var s := signf(angle_difference(a, yaw)); if s == 0.0: s = 1.0
+		var off := angle_difference(a, yaw); var side := 0.95 if lion.fight.busy() else 0.55; var want_y := a + clampf(off, -side - 0.25, side + 0.25) if absf(off) > 0.3 else a + s * 0.4; yaw = lerp_angle(yaw, want_y, 1.0 - exp(-1.7 * smoothstep(0.9, 1.8, _free) * dt))
 	var run := clampf(lion.speed / Lion.GALLOP, 0, 1)
 	var t := lion.global_position + Vector3.UP * lerpf(1.05, 0.62, maxf(maxf(lion.rig.lie, lion.rig.feed * 0.7), lion.rig.stalk * 0.6)) - lion.global_basis.z * 0.25
 	_focus = _focus.lerp(t, 1.0 - exp(-lerpf(9.0, 18.0, run) * dt)) if _focus.distance_to(t) < 6.0 else t

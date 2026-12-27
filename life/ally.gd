@@ -42,7 +42,7 @@ func _go(to: Vector2, gait: String, amount := 1.0) -> void:
 	if gait == "stalk": me.auto.stalk = true
 func _physics_process(dt: float) -> void:
 	me.auto = {x = 0.0, y = 0.0}; _t += dt; _hit -= dt
-	if me.health <= 0.0: me.pose = 2; return
+	if me.health <= 0.0: return
 	me.vigour = Life.vigour_at(age) * lerpf(0.65, 1.0, smoothstep(0.0, 0.6, me.health)); me.hunt.food = maxf(me.hunt.food, 0.7); me.hunt.water = maxf(me.hunt.water, 0.7)      # he looks after himself
 	var v := _p(boss) - _p(me); var gap := v.length(); me.auto.look = (boss.position - me.position).normalized()
 	if not joined:                                 # he watches you, and lets you come if you come quietly
@@ -76,10 +76,8 @@ func _with_them(p: Pride, gap: float) -> bool:
 		else: me.pose = 0
 		if _t > 9.0 and randf() < dt_chance(0.12): _t = 0.0; me.auto.roar = true
 		return true
-	if v.length() > 1.75: _go(_p(best), "run" if v.length() > 7.0 and not me.winded else "trot")
-	else:
-		_go(_p(best), "walk", 0.12)
-		if _hit <= 0.0: _hit = randf_range(1.1, 1.8); me.auto.attack = true
+	if v.length() > 6.5: _go(_p(best), "run" if not me.winded else "trot")
+	else: me.fight.wage(best, get_physics_process_delta_time())
 	return true
 func dt_chance(per_second: float) -> float: return per_second * get_physics_process_delta_time()
 ## He hangs on to what you hold, and eats with you.

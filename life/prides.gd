@@ -166,7 +166,7 @@ func _give_body(p: Pride) -> void:
 	for k in 20:
 		if world.is_free(q, 1.0): break
 		q += Vector2.from_angle(k * 1.3) * 1.5
-	l.process_mode = Node.PROCESS_MODE_INHERIT; l.visible = true; l.collision_layer = 4; l.add_to_group("lions"); l.global_position = Vector3(q.x, world.ground(q.x, q.y) + 0.1, q.y); l._safe = l.global_position; l.velocity = Vector3.ZERO; l.speed = 0.0; l.heading = randf() * TAU; l.rotation.y = l.heading; l.stamina = 1.0; l.winded = false; l._stagger = 0.0
+	l.process_mode = Node.PROCESS_MODE_INHERIT; l.visible = true; l.collision_layer = 4; l.add_to_group("lions"); l.global_position = Vector3(q.x, world.ground(q.x, q.y) + 0.1, q.y); l._safe = l.global_position; l.velocity = Vector3.ZERO; l.speed = 0.0; l.fight.reset(); l.heading = randf() * TAU; l.rotation.y = l.heading; l.stamina = 1.0; l.winded = false; l._stagger = 0.0
 	card.genes = Genes.read(card.get("genes")); l.genes = card.genes; if not card.has("scars"): card.scars = Scars.wild(card.age, card.male)
 	l.scars = card.scars; l.rig.show_scars(l.scars); l.set_male(card.male); l.set_size(Life.size_at(card.age, card.male) * Life.frame(l.genes)); l.rig.set_age(card.age, card.male); l.voice = 0.94 if card.male else 1.16; l.health = card.hp; l.pose = 0; l.rig.lie = 0.0; l.rig.sit = 0.0; l.side = p.id; l.hunt.food = 0.8; l.hunt.water = 0.8; l.rig.reset_pose()
 	var r := Rival.new(); r.me = l; r.group = p; r.world = world; r.card = card; r.slot = i; l.mind = r; p.bodies.append(r); add_child(r)
@@ -276,11 +276,15 @@ func _land_blow(by: Lion) -> void:
 		var v := o.position - by.position; var d := v.length(); if d < bd and (fwd.dot(v / maxf(d, 0.01)) > 0.25 or d < 0.9): bd = d; best = o
 	if best == null: return
 	var fresh: float = lerpf(0.55, 1.0, by.stamina)
-	var harm: float = 0.048 * randf_range(0.7, 1.3) * by.vigour * fresh * Genes.strike(by.genes, by.male) * (1.55 if by.speed > 5.0 else 1.0) * (1.45 if by == lion else 1.0)
-	if best.cub: best.mind.mauled(harm * 5.0); return
-	by.stamina = maxf(by.stamina - 0.035, 0.0); fight_t = 6.0; var push := (best.position - by.position).normalized(); push.y = 0.0
-	best.struck(push * 1.7, harm, "strange lions" if by.side == 90 else "a rival pride"); get_tree().call_group("dust", "puff", best.position, 1.0)
-	if randf() < 0.45 and best.pose == 0: by.clinch(best, 0.9); best.clinch(by, 0.9)
+	var harm: float = 0.036 * randf_range(0.7, 1.3) * fresh * (1.55 if by.speed > 5.0 else 1.0) * (0.6 if best.fight.state == Fight.YIELD else 1.0)
+	if best.cub: best.mind.mauled(harm * 6.5 * by.vigour * Genes.strike(by.genes, by.male)); return
+	by.stamina = maxf(by.stamina - 0.035, 0.0); var push := (best.position - by.position).normalized(); push.y = 0.0
+	best.rig.reel(-by.rig._paw, 6.5); get_tree().call_group("dust", "puff", best.position, 1.0); by.fight.fluff(best); if by == lion or best == lion: lion.cam.kick = maxf(lion.cam.kick, 0.45)
+	deal(by, best, harm, push * 1.5, false)
+## Every wound one lion gives another comes through here: by paw, by teeth or on the ground.
+func deal(by: Lion, best: Lion, hard: float, push: Vector3, teeth: bool) -> void:
+	if life.over or best.health <= 0.0 or by.health <= 0.0 or best.side == by.side: return
+	fight_t = 6.0; var harm: float = hard * by.vigour * Genes.strike(by.genes, by.male) * (1.45 if by == lion else 1.0); best.struck(push, harm, "strange lions" if by.side == 90 else "a rival pride", teeth)
 	if best.side != 0 and _near and _near.mood in [Pride.CALM, Pride.WARN, Pride.ADVANCE] and not _near.yours: _near._attack()
 	if best.side != 0 and best.health <= 0.0:
 		var c: Dictionary = best.mind.card; c.hp = 0.0; slew.emit(by == lion); note.emit("You have killed a rival" if by == lion else "%s has killed a rival" % called(by)); life.tell("%s kills %s in a fight." % [called(by), "a strange male" if best.side == 90 else "one of the " + _near.name])

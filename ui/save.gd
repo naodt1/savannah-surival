@@ -60,7 +60,7 @@ static func put(M: Node, d: Dictionary) -> void:
 	M.walked = Marshalls.base64_to_raw(d.walked); M.map_changed = true
 	if d.carry != null: var m: Prey = M.herds[int(d.carry[0])].members[int(d.carry[1])]; h._take(m); h.state = Hunt.CARRY; h._t = 0.0; h._wag = angle_difference(L.heading, m.heading); h._from = m.position
 static func _place(l: Lion, d: Dictionary) -> void:
-	l.global_position = Vector3(d.x, d.y + 0.05, d.z); l.heading = d.heading; l.rotation.y = d.heading; l.speed = 0.0; l.velocity = Vector3.ZERO; l._stagger = 0.0; l._shove = Vector3.ZERO; l._safe = l.global_position; l.rig.reset_pose()
+	l.global_position = Vector3(d.x, d.y + 0.05, d.z); l.heading = d.heading; l.rotation.y = d.heading; l.speed = 0.0; l.velocity = Vector3.ZERO; l._stagger = 0.0; l._shove = Vector3.ZERO; l._safe = l.global_position; l.fight.reset(); l.rig.reset_pose()
 static func _out(q: Mate) -> Dictionary:
 	var s := q.me; return {x = s.position.x, y = s.position.y, z = s.position.z, heading = s.heading, food = s.hunt.food, water = s.hunt.water, health = s.health, gone = q.gone, hidden = not s.visible, mode = Mate.NURSE if q.duty else q.mode if q.mode in [Mate.STAY, Mate.NURSE] else Mate.FOLLOW}
 static func _in(q: Mate, d: Dictionary, shown: bool) -> void:

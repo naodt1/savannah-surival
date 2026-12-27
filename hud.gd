@@ -429,8 +429,9 @@ func _process(dt: float) -> void:
 	if p == "" and prides and lion.speed < 5.0 and prides.can_mark(): p = "L   mark the border"
 	if Engine.get_process_frames() % 12 == 0: _tense = Clan.mobbing(lion) != null; for q: Object in [camp, get_parent().village]: if q and q.raid: var beast: Prey = q.raid.nearest(here_()); if beast and beast.p2().distance_to(here_()) < 12.0: _tense = true
 	if _tense and h.state == Hunt.NONE: p = "E   strike     R   roar"
-	if (p == "" or p.begins_with("B ") or p.begins_with("L ")) and prides and prides.hostile(): p = "E   strike     R   roar" if prides.rival_near(lion.position, 9.0) else "R   roar     Shift   run away"
-	_set_tags(p); _grip.modulate.a = 1.0 if h.state == Hunt.HOLD or h.state == Hunt.FINISH and h.lead() else 0.0; _grip.value = h.grip
+	if (p == "" or p.begins_with("B ") or p.begins_with("L ")) and prides and prides.hostile(): p = lion.fight.prompt() if lion.fight.foe or lion.fight.busy() else "E   strike     R   roar" if prides.rival_near(lion.position, 9.0) else "R   roar     Shift   run away"
+	var up := lion.fight.state == Fight.REAR
+	_set_tags(p); _grip.modulate.a = 1.0 if up or h.state == Hunt.HOLD or h.state == Hunt.FINISH and h.lead() else 0.0; _grip.value = h.grip if not up else 0.5 + 0.5 * lion.fight.score
 	_sub_t -= dt; _sub_box.modulate.a = clampf(_sub_t * 4.0, 0.0, 1.0); if _sub_t <= 0.0 and _sub_box.visible: _sub_box.visible = false
 	_note_t -= dt; _note_box.modulate.a = clampf(_note_t * 2.0, 0.0, 1.0); _place_t -= dt; var a := clampf(_place_t, 0.0, 1.0) * clampf((6.0 - _place_t) * 1.2, 0.0, 1.0); _place.modulate.a = a; _place_note.modulate.a = a; _honours(dt); _unfold(dt)
 	if Engine.get_process_frames() % 20 == 0:

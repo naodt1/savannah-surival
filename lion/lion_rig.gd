@@ -34,7 +34,18 @@ var tilt := 0.0           # the head laid over to one side, against another
 var grab := 0.0            # 0..1 reared up against prey, forepaws at grab_l / grab_r (world)
 var grab_l := Vector3.ZERO
 var grab_r := Vector3.ZERO
-var grab_lift := 1.0       # 0 wildebeest-high .. 1 buffalo-high
+var grab_lift := 1.0       # 0 wildebeest-high .. 1 buffalo-high, 2 and more: up on his hind legs against another lion
+var fell := 0.0            # 0..1 thrown over, off his feet
+var fell_side := 1.0       # +1 he comes down on his left
+var belly := 0.0           # 0 flat on the side .. 1 on his back, paws up
+var thrash := 0.0          # 0..1 paws and claws working while he lies there
+var limp := 0.0            # 0..1 dead
+var menace := 0.0          # 0..1 face to face with a rival: head low, ears back, teeth
+var cower := 0.0           # 0..1 giving up: pressed to the ground, tail tucked in
+var maul := 0.0            # 0..1 teeth in another lion, shaking the head
+var _knock := 0.0; var _knock_v := 0.0      # the head thrown aside by a blow
+## A blow on the head from one side: +1 it comes from his right.
+func reel(side: float, hard: float) -> void: _knock_v += side * hard
 var feed := 0.0            # 0..1 head down on a carcass
 var chewing := false
 var carry := 0.0           # 0..1 a carcass in the jaws
@@ -95,9 +106,10 @@ static func _blow(t: float) -> Vector3:
 	var at := func(k: int) -> Vector3: var q: Array = BLOW[clampi(k, 0, BLOW.size() - 1)]; return Vector3(q[1], q[2], -q[3])
 	var ti := func(k: int) -> float: return BLOW[clampi(k, 0, BLOW.size() - 1)][0]
 	return (at.call(i) as Vector3).cubic_interpolate_in_time(at.call(i + 1), at.call(i - 1), at.call(i + 2), clampf(inverse_lerp(ti.call(i), ti.call(i + 1), t), 0.0, 1.0), ti.call(i + 1) - ti.call(i), ti.call(i - 1) - ti.call(i), ti.call(i + 2) - ti.call(i))
+const CHAIN := 0.42                # after this long the other paw may follow
 func _weigh_blow(rest_pose: float, v: float) -> void:
 	var t := _swipe; _draw = 0.0; _hit = 0.0; if t < 0.0: return
-	var k := (1.0 - rest_pose) * (1.0 - 0.7 * _ss(2.0, 5.0, v)) * (1.0 - grab); _draw = _ss(0.0, 0.14, t) * (1.0 - _ss(0.16, 0.25, t)) * k; _hit = _ss(0.17, 0.27, t) * (1.0 - _ss(0.36, 0.72, t)) * k
+	var k := (1.0 - rest_pose) * (1.0 - 0.7 * _ss(2.0, 5.0, v)) * (1.0 - grab) * (1.0 - fell); _draw = _ss(0.0, 0.14, t) * (1.0 - _ss(0.16, 0.25, t)) * k; _hit = _ss(0.17, 0.27, t) * (1.0 - _ss(0.36, 0.72, t)) * k
 ## Shaking the water off: a twist that starts at the nose and runs back to the tip of the tail, four times a second.
 const SHAKE_TIME := 1.95
 var _shake := -1.0; var _rolled := false
@@ -186,9 +198,10 @@ func roar(which: String, rate := 1.0) -> bool:
 	_voice = ROARS[which].env; _roar = 0.0; _rate = rate; return true
 func stop_roar() -> void: _roar = -1.0
 func swipe() -> bool:
-	if _swipe >= 0.0 or not grounded or speed > 6.0: return false
+	if _swipe >= 0.0 and _swipe < CHAIN or not grounded or speed > 6.0 or fell > 0.05: return false
 	_swipe = 0.0; _paw = -_paw      # one and then the other; on the move, the one that is in the air anyway
-	if speed > 0.4: for f in _feet: if f.fore and f.swing: _paw = f.side
+	if speed > 0.4: for f in _feet: if f.fore and f.swing and f.get("blow", -1.0) < 0.0: _paw = f.side
+	for f in _feet: if f.fore and f.side == _paw: f.blow = 0.0
 	return true
 func is_roaring() -> bool: return _roar >= 0.0
 func roar_level() -> float: return _roar_env() if _roar >= 0.0 else 0.0
@@ -250,12 +263,12 @@ func update_rig(dt: float) -> void:
 	_accel_s = _damp(_accel_s, clampf((speed - _speed_s) * 1.2, -1.5, 1.5), 6.0, dt)
 	var real := maxf(_speed_s, absf(yaw_rate) * 0.42 * size); var v := real / sqrt(size)
 	var rest_pose := maxf(sit, lie)
-	var moving := v > 0.12 and rest_pose < 0.05
+	var moving := v > 0.12 and rest_pose < 0.05 and fell < 0.05
 	var walk_w := 1.0 - _ss(2.2, 3.2, v)
 	var gal := _ss(5.2, 7.4, v)
 	var trot_w := (1.0 - walk_w) * (1.0 - gal)
 	var move_w := _ss(0.05, 0.6, v) * (1.0 - rest_pose)
-	gait_name = "Hanging on" if grab > 0.5 else ("Dragging" if carry_load > 0.5 else "Carrying") if carry > 0.5 else "Feeding" if feed > 0.5 and chewing else "Throat hold" if feed > 0.5 else "Airborne" if not grounded else ("Lying" if lie > 0.5 else "Sitting" if sit > 0.5 else "Standing" if not moving else "Stalking" if stalk > 0.5 else "Walk" if walk_w > 0.5 else "Trot" if gal < 0.5 else "Gallop")
+	gait_name = "Thrown over" if fell > 0.5 else "Hanging on" if grab > 0.5 else ("Dragging" if carry_load > 0.5 else "Carrying") if carry > 0.5 else "Feeding" if feed > 0.5 and chewing else "Throat hold" if feed > 0.5 else "Airborne" if not grounded else ("Lying" if lie > 0.5 else "Sitting" if sit > 0.5 else "Standing" if not moving else "Stalking" if stalk > 0.5 else "Walk" if walk_w > 0.5 else "Trot" if gal < 0.5 else "Gallop")
 	_air = move_toward(_air, 0.0 if grounded else 1.0, dt * (9.0 if grounded else 6.0))
 	var stride := size * _tab(STRIDE, v) * lerpf(1.0, 0.86, stalk) * (1.0 - (0.34 if _slope < 0.0 else 0.26) * _ss(0.10, 0.45, absf(_slope)) * (1.0 - 0.4 * gal)); var duty := _tab(DUTY, v)
 	if stalk > 0.0: duty = lerpf(duty, 0.74, stalk)
@@ -293,8 +306,8 @@ func update_rig(dt: float) -> void:
 	var sway := (sin(ph + 0.5) * 0.014 * walk_w + sin(ph) * 0.004) * move_w
 	var base := ((_height.x + _height.y) * 0.5 - g.origin.y) / size
 	var mid := Vector3(sway, base + low + bob, 0)
-	mid.y -= 0.465 * lie + 0.255 * sit
-	pitch += sit * 0.52 + grab * lerpf(0.46, 0.72, grab_lift) - feed * 0.20; mid.y += grab * lerpf(0.12, 0.27, grab_lift) - feed * 0.10; mid.z -= feed * 0.04
+	mid.y -= 0.465 * lie + 0.255 * sit + (0.035 * menace + 0.31 * cower) * (1.0 - grab) * (1.0 - fell)
+	pitch += sit * 0.52 + grab * lerpf(0.46, 0.72, grab_lift) - feed * 0.20; mid.y += grab * (lerpf(0.12, 0.27, minf(grab_lift, 1.0)) + 0.055 * maxf(grab_lift - 1.0, 0.0)) - feed * 0.10; mid.z += grab * 0.13 * maxf(grab_lift - 1.0, 0.0) - feed * 0.04
 	mid.y -= carry * lerpf(0.015, 0.075, carry_load) - carry * carry_load * sin(2.0 * ph) * 0.014 * move_w; pitch -= carry * carry_load * 0.05
 	var hip_yaw := -cos(ph) * (0.075 * walk_w + 0.05 * trot_w) * move_w; var sho_yaw := -cos(ph - TAU * 0.24) * 0.055 * walk_w * move_w
 	var hip_roll := -cos(ph - TAU * 0.30) * 0.045 * walk_w * move_w; var sho_roll := -cos(ph - TAU * 0.52) * 0.035 * walk_w * move_w
@@ -308,6 +321,11 @@ func update_rig(dt: float) -> void:
 	if _draw + _hit > 0.0:
 		mid += Vector3(_paw * (-0.050 * _draw - 0.030 * _hit), 0.012 * _draw - 0.030 * _hit, 0.050 * _draw - 0.075 * _hit); pel_p += 0.05 * _draw - 0.02 * _hit; ch_p += 0.10 * _draw - 0.09 * _hit
 		sho_yaw += _paw * (-0.17 * _draw + 0.27 * _hit); sho_roll += _paw * (0.13 * _draw - 0.15 * _hit); hip_yaw += _paw * (-0.04 * _draw + 0.09 * _hit); hip_roll += _paw * (0.04 * _draw - 0.05 * _hit)
+	if fell > 0.0:                                                  # over he goes: the trunk rolls round its own length, the hind end a little later
+		var e := _ss(0.0, 1.0, fell); var on_back := lerpf(1.38, 2.62, _ss(0.0, 1.0, belly)); var squirm := thrash * sin(_time * 6.3) * 0.13
+		pitch = lerpf(pitch, slope, e); pel_p = lerpf(pel_p, slope + 0.16 * belly * (1.0 - limp), e); ch_p = lerpf(ch_p, slope - 0.10 * belly * (1.0 - limp), e)
+		sho_roll = lerpf(sho_roll, fell_side * (on_back + squirm), e); hip_roll = lerpf(hip_roll, fell_side * (on_back - 0.22 + 0.6 * squirm), e * e); sho_yaw += thrash * e * 0.10 * sin(_time * 4.1); hip_yaw -= thrash * e * 0.12 * sin(_time * 4.1)
+		mid.y = lerpf(mid.y, base + lerpf(0.215, 0.165, belly) - 0.03 * limp - _rest[_id.spine2].y + breathe * 2.0 * (1.0 - limp), e) + 0.10 * sin(PI * e) * (1.0 - e)
 	var b_pel := _euler(pel_p, hip_yaw - _curve * 0.55, hip_roll)
 	var b_s1 := _euler(pitch + flex * 0.26, lerpf(hip_yaw, sho_yaw, 0.35) - _curve * 0.25, lerpf(hip_roll, sho_roll, 0.3))
 	var b_s2 := _euler(pitch - flex * 0.02, lerpf(hip_yaw, sho_yaw, 0.65) + _curve * 0.12, lerpf(hip_roll, sho_roll, 0.7))
@@ -351,6 +369,7 @@ func _update_feet(dt: float, g: Transform3D, vel: Vector3, moving: bool, freq: f
 		home.x += -arm.y * sin(_cross * 0.62) * 0.8 * (1.0 - rest_pose)
 		if f.fore: home += Vector3(0, 0, -0.05 * sit) + Vector3(f.side * 0.01, 0, -0.42) * lie
 		else: home += Vector3(f.side * 0.05, 0, -0.16) * sit + Vector3(f.side * 0.10, 0, -0.17) * lie
+		if fell > 0.25: f.pos = _probe(g * home); f.yaw = yaw; f.swing = false; f.t = 0.0; f.air = false; continue
 		if not grounded:
 			f.swing = true; f.t = 0.5
 			var up := clampf(vertical_speed * 0.28, -1.0, 1.0)
@@ -447,7 +466,7 @@ func _solve_leg(f: Dictionary, dt: float, v: float, walk_w: float, rest_pose: fl
 	var ball: Vector3 = gi * (f.pos as Vector3) + Vector3(0, _rest[b[3]].y, 0)
 	var fy := Basis(Vector3.UP, f.yaw - global_transform.basis.get_euler().y)
 	var root: Vector3
-	var swp := 0.0
+	var swp := 0.0; var bt := -1.0; var down := _ss(0.0, 1.0, fell)
 	if f.fore:
 		var c: int = _id.chest
 		var top := _pos[c] + _bas[c] * (_rest[f.scap] - _rest[c])
@@ -457,9 +476,11 @@ func _solve_leg(f: Dictionary, dt: float, v: float, walk_w: float, rest_pose: fl
 		f.load = _damp(f.get("load", 1.0), load, 14.0, dt)
 		top += _bas[c] * Vector3(0, (f.load - 0.55) * (0.030 * walk_w + 0.012) * _ss(0.1, 0.7, v) + stalk * 0.045 + lie * 0.05, 0)
 		var sw := clampf(-reach * 0.55 - 0.05, -0.30, 0.36)
-		if _swipe >= 0.0 and f.side == _paw:
-			swp = _ss(0.0, 0.07, _swipe) * (1.0 - _ss(0.50, SWIPE_TIME, _swipe)); sw = lerpf(sw, 0.5 * _hit - 0.12 * _draw, swp); top += _bas[c] * Vector3(-0.015 * f.side * _hit, 0.02 * _draw + 0.012 * _hit, 0.02 * _draw - 0.06 * _hit)
-			var o := _blow(_swipe); o.x *= f.side; ball = ball.lerp(_pos[c] + _bas[c] * (_rest[b[0]] - _rest[c]) + o, swp); ball.y = maxf(ball.y, (gi * _probe(f.pos)).y + _rest[b[3]].y)      # never into the ground, not even lying down
+		bt = f.get("blow", -1.0)
+		if bt >= 0.0:
+			var _hit := self._hit if f.side == _paw else 0.0; var _draw := self._draw if f.side == _paw else 0.0
+			swp = _ss(0.0, 0.07, bt) * (1.0 - _ss(0.50, SWIPE_TIME, bt)); sw = lerpf(sw, 0.5 * _hit - 0.12 * _draw, swp); top += _bas[c] * Vector3(-0.015 * f.side * _hit, 0.02 * _draw + 0.012 * _hit, 0.02 * _draw - 0.06 * _hit)
+			var o := _blow(bt); o.x *= f.side; ball = ball.lerp(_pos[c] + _bas[c] * (_rest[b[0]] - _rest[c]) + o, swp); ball.y = maxf(ball.y, (gi * _probe(f.pos)).y + _rest[b[3]].y)      # never into the ground, not even lying down
 			fy = fy * Basis(Vector3.UP, f.side * (0.65 * _hit - 0.15 * _draw) * swp)
 		if grab > 0.0: ball = ball.lerp(gi * (grab_r if f.side > 0.0 else grab_l), smoothstep(0.0, 1.0, grab)); sw = lerpf(sw, 0.45, grab)
 		f.sw = _damp(f.get("sw", 0.0), sw, 25.0, dt)
@@ -467,7 +488,12 @@ func _solve_leg(f: Dictionary, dt: float, v: float, walk_w: float, rest_pose: fl
 		root = top + _bas[f.scap] * (_rest[b[0]] - _rest[f.scap])
 	else:
 		root = _pos[_id.pelvis] + _bas[_id.pelvis] * (_rest[b[0]] - _rest[_id.pelvis])
-	_pos[b[0]] = root
+	_pos[b[0]] = root; var own := Vector3.RIGHT; var trunk: Basis = _bas[_id.chest if f.fore else _id.pelvis]
+	if down > 0.0:                                                  # off his feet: legs folded over the chest, claws and hind paws raking at whoever stands over him
+		var w := _time * (9.0 if f.fore else 7.4) + (1.7 if f.side > 0.0 else 0.0) + (0.0 if f.fore else 2.2); var beat := thrash * (1.0 - limp)
+		var off := Vector3(f.side * 0.05, -0.43 + 0.11 * beat * sin(w), -0.20 - 0.16 * beat * cos(w)) if f.fore else Vector3(f.side * 0.09, -0.42 + 0.10 * beat * sin(w), -0.12 - 0.15 * beat * cos(w))
+		off = off.lerp(Vector3(f.side * 0.02, -0.63, -0.16) if f.fore else Vector3(f.side * 0.03, -0.62, 0.10), maxf(limp, 0.55 * (1.0 - belly) * (1.0 - thrash)))
+		ball = ball.lerp(root + trunk * off, down); ball.y = maxf(ball.y, (gi * _probe(global_transform * ball)).y + 0.045); fy = Basis(fy.get_rotation_quaternion().slerp(trunk.get_rotation_quaternion(), down)); own = fy.x
 	# ---- pastern angle: + tips the wrist / hock forward over the paw
 	var back := ball.z - root.z
 	var want: float
@@ -479,12 +505,13 @@ func _solve_leg(f: Dictionary, dt: float, v: float, walk_w: float, rest_pose: fl
 		if _air > 0.5: want = 0.9 if vertical_speed > 0.0 else 0.15
 	else: want = (_ss(0.04, 0.42, back) * 0.85 - _ss(0.05, 0.5, -back) * 0.12) if f.fore else (_ss(0.10, 0.55, back) * 0.95 - _ss(0.1, 0.5, -back) * 0.10)
 	want = lerpf(want, -1.12 if f.fore else -0.98, lie); if not f.fore: want = lerpf(want, -0.98, sit)
-	if swp > 0.0: want = lerpf(want, lerpf(1.15, -1.15, _ss(0.10, 0.21, _swipe)) if _swipe < 0.27 else lerpf(-1.15, 0.7, _ss(0.27, 0.42, _swipe)) * (1.0 - _ss(0.48, 0.70, _swipe)), swp)      # hanging, then in line with the arm, then hooked
+	if swp > 0.0: want = lerpf(want, lerpf(1.15, -1.15, _ss(0.10, 0.21, bt)) if bt < 0.27 else lerpf(-1.15, 0.7, _ss(0.27, 0.42, bt)) * (1.0 - _ss(0.48, 0.70, bt)), swp)      # hanging, then in line with the arm, then hooked
 	if f.fore: want = lerpf(want, 0.55, grab)
+	want = lerpf(want, 0.75 if f.fore else 0.55, down)
 	f.tilt = _damp(f.tilt, want, 45.0 if swp > 0.0 else 28.0 if v > 5.0 else 18.0, dt)
 	var meta := fy * (Basis(Vector3.RIGHT, -f.tilt) * (_rest[b[2]] - _rest[b[3]]))
 	if rest_pose > 0.0: ball.y -= 0.0
-	f.free = _damp(f.get("free", 0.0), smoothstep(0.0, 0.25, f.t) * smoothstep(1.0, 0.8, f.t) if f.swing and _air < 0.1 and grab < 0.05 and swp <= 0.0 and rest_pose < 0.05 else 0.0, 16.0 if v < 5.0 else 26.0, dt)
+	f.free = _damp(f.get("free", 0.0), smoothstep(0.0, 0.25, f.t) * smoothstep(1.0, 0.8, f.t) if f.swing and _air < 0.1 and grab < 0.05 and swp <= 0.0 and rest_pose < 0.05 and down <= 0.0 else 0.0, 16.0 if v < 5.0 else 26.0, dt)
 	if f.free > 0.02:
 		var under: float = ((f.pos as Vector3).y - _probe(f.pos).y) / size - 0.015
 		var hung := _hang(ball, meta, root, (f.l1 + f.l2) * lerpf(0.50, 0.40, _ss(4.0, 8.0, v)), maxf(under, 0.0)); ball = ball.lerp(hung[0], f.free); meta = meta.lerp(hung[1], f.free).normalized() * meta.length()
@@ -492,19 +519,20 @@ func _solve_leg(f: Dictionary, dt: float, v: float, walk_w: float, rest_pose: fl
 	# ---- two-bone IK, elbow back / knee forward
 	var d := ankle - root; var l1: float = f.l1; var l2: float = f.l2
 	var slack := 0.03 + 0.07 * _ss(0.08, 0.35, absf(_slope))      # on a hill he stretches through the wrist and heel before he crouches
-	if f.swing and f.t > 0.7 and _air < 0.1 and grab < 0.05 and swp <= 0.0: _over = maxf(_over, d.length() - (l1 + l2) * 0.992 - slack)      # crouch before the paw lands, not after
-	if not f.swing and grab < 0.05 and swp <= 0.0:
+	if f.swing and f.t > 0.7 and _air < 0.1 and grab < 0.05 and swp <= 0.0 and down <= 0.0: _over = maxf(_over, d.length() - (l1 + l2) * 0.992 - slack)      # crouch before the paw lands, not after
+	if not f.swing and grab < 0.05 and swp <= 0.0 and down <= 0.0:
 		_over = maxf(_over, d.length() - (l1 + l2) * 0.992 - slack); ankle = ball + _roll(meta, root - ball, (l1 + l2) * 0.995); d = ankle - root
 	var dist := clampf(d.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.997)
 	var u := d.normalized(); ankle = root + u * dist
 	var tuck := _ss(0.72, 0.42, dist / (l1 + l2)) * (1.0 - rest_pose) * (1.0 - grab) * (1.0 - 0.8 * _ss(5.0, 8.0, v))      # a folded elbow lies against the chest
 	var pole := Vector3(f.side * (0.10 + 0.25 * lie - 0.34 * tuck), 0, 1) if f.fore else Vector3(f.side * (0.16 + 0.55 * lie + 0.45 * sit), 0.15 * rest_pose, -1)
-	if swp > 0.0: pole = pole.lerp(Vector3(f.side * 0.12, -1.0, 0.35), swp * _ss(0.06, 0.16, _swipe))      # the elbow stays low, under the paw
+	if swp > 0.0: pole = pole.lerp(Vector3(f.side * 0.12, -1.0, 0.35), swp * _ss(0.06, 0.16, bt))      # the elbow stays low, under the paw
+	if down > 0.0: pole = pole.lerp(trunk * pole, down)
 	pole = (pole - u * pole.dot(u)).normalized()
 	var x := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
 	var knee := root + u * x + pole * sqrt(maxf(l1 * l1 - x * x, 0.0))
 	var side := u.cross(pole) if f.fore else pole.cross(u)
-	if side.x < 0.0: side = -side
+	if side.dot(own) < 0.0: side = -side
 	_aim(b[0], b[1], knee, side); _pos[b[1]] = knee
 	_aim(b[1], b[2], ankle, side); _pos[b[2]] = ankle
 	var ball2: Vector3 = ankle + (ball - ankle).normalized() * f.l3
@@ -514,7 +542,7 @@ func _solve_leg(f: Dictionary, dt: float, v: float, walk_w: float, rest_pose: fl
 	var flat := Basis(Quaternion(Vector3.UP, n)) * fy
 	var curl := 0.0
 	if f.swing: curl = -f.tilt * 0.75
-	if swp > 0.0: curl = lerpf(curl, 0.55 * _hit * (1.0 - 2.4 * _ss(0.25, 0.32, _swipe)) - 0.7 * _draw, swp); flat = flat * Basis(Vector3.BACK, -f.side * 0.75 * _hit * swp)      # the sole turns inwards
+	if swp > 0.0: curl = lerpf(curl, 0.55 * _hit * (1.0 - 2.4 * _ss(0.25, 0.32, bt)) - 0.7 * _draw, swp); flat = flat * Basis(Vector3.BACK, -f.side * 0.75 * _hit * swp)      # the sole turns inwards
 	if f.fore and grab > 0.0: curl = lerpf(curl, -0.35, grab)
 	f.curl = _damp(f.get("curl", 0.0), curl, 30.0, dt)
 	_bas[b[3]] = flat * Basis(Vector3.RIGHT, f.curl)
@@ -537,21 +565,28 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 	var r1 := _ss(0.0, 0.45, _roar) * (1.0 - _ss(0.45, 0.9, _roar)) if _roar >= 0.0 else 0.0
 	neck += env * 0.02 - r1 * 0.25 + env * sin(_roar * 24.0) * 0.006
 	neck -= 0.30 * _brace() + 0.85 * bow; var tw := _twist(0.0)
+	neck -= (0.24 * menace + 0.30 * cower) * (1.0 - grab) - 0.05 * menace * sin(_time * 1.9) + grab * menace * (0.16 * sin(_time * 6.1) - 0.10) - maul * (0.10 * sin(_time * 11.0) - 0.05)
+	_knock_v += (-_knock * 150.0 - _knock_v * 15.0) * dt; _knock = clampf(_knock + _knock_v * dt, -0.75, 0.75); var dodge := grab * menace * 0.22 * sin(_time * 4.7) + maul * 0.24 * sin(_time * 15.0)
 	var base := lerpf(pitch, 0.0, 0.55) + neck + nod
 	var c: int = _id.chest; neck += 0.10 * _draw - 0.05 * _hit; var away := -_paw * (0.10 * _hit + 0.05 * _draw)      # behind a blow the head is drawn back and out of the way
-	_child(_id.neck1, c, _bas[c].slerp(_euler(base, _look.x * 0.30 + 0.07 * tw - away * 0.6, 0.40 * _twist(0.06) + away), 0.8))
-	_child(_id.neck2, _id.neck1, _euler(base * 1.05 + _look.y * 0.25, _look.x * 0.62 + 0.10 * tw, 0.62 * _twist(0.03)))
+	var n1 := _bas[c].slerp(_euler(base, _look.x * 0.30 + 0.07 * tw - away * 0.6 + 0.35 * _knock + 0.4 * dodge, 0.40 * _twist(0.06) + away + 0.30 * _knock), 0.8); var n2 := _euler(base * 1.05 + _look.y * 0.25, _look.x * 0.62 + 0.10 * tw + 0.65 * _knock + 0.7 * dodge, 0.62 * _twist(0.03) + 0.45 * _knock)
+	var fe := _ss(0.0, 1.0, fell); var lift := (1.0 - limp) * (0.30 + 0.16 * thrash * sin(_time * 5.2)); var lay := _bas[c] * Basis(Vector3.RIGHT, -lift * lerpf(-0.3, 1.0, belly)) * Basis(Vector3.UP, fell_side * 0.10)
+	if fe > 0.0: n1 = Basis(n1.get_rotation_quaternion().slerp(lay.get_rotation_quaternion(), fe)); n2 = Basis(n2.get_rotation_quaternion().slerp((lay * Basis(Vector3.RIGHT, -lift * lerpf(-0.3, 0.9, belly))).get_rotation_quaternion(), fe))
+	_child(_id.neck1, c, n1)
+	_child(_id.neck2, _id.neck1, n2)
 	var hp := -0.10 * walk_w * move_w + 0.10 * gal + _look.y * 0.8 - nod * 0.7 + stalk * 0.14 + env * 0.20 - r1 * 0.2
-	_child(_id.head, _id.neck2, _euler(hp + 0.10 * _pull, _look.x + 0.34 * _pull * sin(_time * 8.5), -_look.x * 0.06 + env * sin(_time * 31.0) * 0.008 + 0.85 * tw + tilt))
+	var hb := _euler(hp + 0.10 * _pull + 0.16 * menace * (1.0 - grab), _look.x + 0.34 * _pull * sin(_time * 8.5) + 0.9 * _knock + dodge, -_look.x * 0.06 + env * sin(_time * 31.0) * 0.008 + 0.85 * tw + tilt + 0.55 * _knock + 0.5 * dodge)
+	if fe > 0.0: var free := _bas[_id.neck2] * Basis(Vector3.RIGHT, -0.25 * belly * (1.0 - limp)); hb = Basis(hb.get_rotation_quaternion().slerp(free.get_rotation_quaternion(), fe * lerpf(0.62, 1.0, limp)))
+	_child(_id.head, _id.neck2, hb)
 	# jaw: closed, panting, or roaring
 	var pant := exertion * _ss(0.35, 0.7, exertion) * (0.20 - 0.05 * cos(_breath))
-	_jaw = _damp(_jaw, maxf(pant * (1.0 - carry), maxf(carry * 0.30, maxf(env * (0.86 + 0.05 * sin(_time * 22.0)), grab * 0.34 + sin(minf(snarl, 1.0) * PI) * 0.36 * (1.0 - carry) + feed * (0.16 + (0.13 * sin(_time * 7.5) if chewing else 0.0))))), 14.0, dt)
+	_jaw = _damp(_jaw, maxf(pant * (1.0 - carry), maxf(carry * 0.30, maxf(env * (0.86 + 0.05 * sin(_time * 22.0)), grab * 0.34 + maxf(sin(minf(snarl, 1.0) * PI) * 0.36, maxf(menace * (0.17 + 0.05 * sin(_time * 2.3) + 0.20 * grab * absf(sin(_time * 5.3))), cower * 0.34)) * (1.0 - carry) * (1.0 - maul) + maul * 0.30 + limp * 0.10 + feed * (0.16 + (0.13 * sin(_time * 7.5) if chewing else 0.0))))), 14.0, dt)
 	var h := _bas[_id.head]
 	_child(_id.jaw, _id.head, h * Basis(Vector3.RIGHT, -_jaw))
 	_blink -= dt
 	if _blink < -0.18: _blink = randf_range(1.8, 6.0)
 	var lid := sin(clampf(-_blink / 0.18, 0, 1) * PI) if _blink < 0.0 else 0.0
-	lid = maxf(maxf(lid, env * 0.55 + lie * 0.18), maxf(_brace() * 0.95, calm * (0.66 + 0.22 * sin(_time * 0.8))))
+	lid = maxf(maxf(lid, env * 0.55 + lie * 0.18), maxf(_brace() * 0.95, maxf(calm * (0.66 + 0.22 * sin(_time * 0.8)), maxf(limp, 0.30 * maxf(menace, cower)))))
 	if _shine == null: _shine = Eyeshine.on(skel, Vector3(0.086, 1.0502, -1.138), 0.0165)
 	var open := snappedf(1.0 - smoothstep(0.35, 0.85, lid), 0.1); if open != _open_was: _open_was = open; _shine.set_instance_shader_parameter("open", open)
 	var eye := Basis(Vector3.UP, clampf(ly - _look.x, -0.25, 0.25)) * Basis(Vector3.RIGHT, clampf(lp - _look.y, -0.2, 0.2))
@@ -559,7 +594,7 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 		var sg := 1.0 if s == "R" else -1.0
 		_child(_id["lid_" + s], _id.head, h * Basis(Vector3.RIGHT, -lid * 1.15)); _child(_id["eye_" + s], _id.head, h * eye)
 		var flick := maxf(0.0, sin(_time * 1.3 + sg * 2.1) - 0.965) * 9.0
-		flick += _twist(-0.04) * sg * 0.9; var ear := env * 0.75 + _brace() * 0.4 + snarl * 0.8 + stalk * 0.35 + gal * 0.45 + calm * 0.3
+		flick += _twist(-0.04) * sg * 0.9; var ear := env * 0.75 + _brace() * 0.4 + maxf(snarl * 0.8, maxf(menace * 0.95, cower * 1.15)) + stalk * 0.35 + gal * 0.45 + calm * 0.3
 		_child(_id["ear_" + s], _id.head, h * Basis(Vector3.UP, sg * -(ear * 0.7 + flick)) * Basis(Vector3.RIGHT, ear * 0.55))
 
 # ==================================================================== tail, mane, output
@@ -567,14 +602,14 @@ func _update_tail(dt: float, g: Transform3D, v: float, gal: float, move_w: float
 	var t0: int = _id.tail1
 	var pb := _bas[_id.pelvis]; var p := _pos[_id.pelvis] + pb * (_rest[t0] - _rest[_id.pelvis])
 	_tailp[0] = g * p
-	var raise := 0.30 * move_w * (1.0 - gal) + 0.95 * gal + 0.10 * stalk + _air * 0.7 - lie * 0.25 + sit * 0.15
+	var raise := 0.30 * move_w * (1.0 - gal) + 0.95 * gal + 0.10 * stalk + _air * 0.7 - lie * 0.25 + sit * 0.15 - 0.75 * cower + 0.18 * menace * (1.0 - cower)
 	mark = maxf(mark - dt / 2.4, 0.0); raise = lerpf(raise, 2.05, smoothstep(0.0, 0.25, mark) * smoothstep(1.0, 0.8, mark))
 	var q := p; var ground := _probe(_tailp[4]).y + 0.035
 	for i in 7:
 		var a := t0 + i
 		var tip := _tail_tip[a]
 		var k := float(i) / 6.0
-		var swing := sin(_time * lerpf(0.9, 1.9, move_w) - k * 2.2) * (0.10 + 0.16 * k) * (1.0 - 0.7 * gal) + sin(_time * 0.37) * 0.15 * k - (_curve + _paw * 0.30 * (_hit - _draw)) * 0.8 * k + _twist(0.34 + 0.12 * k) * (0.5 + 0.9 * k)
+		var swing := sin(_time * lerpf(0.9, 1.9, move_w) - k * 2.2) * (0.10 + 0.16 * k) * (1.0 - 0.7 * gal) * (1.0 - limp) + menace * (0.12 + 0.42 * k) * sin(_time * 5.6 - k * 1.8) + sin(_time * 0.37) * 0.15 * k - (_curve + _paw * 0.30 * (_hit - _draw)) * 0.8 * k + _twist(0.34 + 0.12 * k) * (0.5 + 0.9 * k)
 		var flick := maxf(0.0, sin(_time * 0.55) - 0.9) * 10.0 * sin(_time * 7.0) * k * k * 0.5 * (1.0 - move_w)
 		var rel := Basis(Vector3.UP, swing + flick) * Basis(Vector3.RIGHT, -raise * lerpf(0.75, 1.0, k) + k * k * 0.5 * (1.0 - gal)) * (tip - _rest[a])
 		q += (pb * rel) if i < 1 else (Basis(Vector3.UP, pb.get_euler().y) * rel)
@@ -602,6 +637,7 @@ func _apply() -> void:
 		_roar += get_physics_process_delta_time() * _rate
 		if _roar > _voice.size() / 20.0: _roar = -1.0
 	snarl = maxf(snarl - get_physics_process_delta_time() / 1.1, 0.0)
+	for f in _feet: if f.get("blow", -1.0) >= 0.0: f.blow += get_physics_process_delta_time(); if f.blow > SWIPE_TIME: f.blow = -1.0
 	if _swipe >= 0.0:
 		_swipe += get_physics_process_delta_time()
 		if _swipe > SWIPE_TIME: _swipe = -1.0; for i in 4: if _feet[i].fore and _feet[i].side == _paw and not _feet[i].swing and grounded: paw_landed.emit(i, _feet[i].pos, 0.3)

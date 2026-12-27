@@ -50,6 +50,7 @@ static func blow(l: Lion, what: String, harm: float, from: Vector3) -> void:
 			if front and r < 0.10: s = make(3, "ear", randf_range(0.013, 0.021))
 			elif r < 0.72: s = make(0, part, (randf_range(0.032, 0.05) if part == "face" else randf_range(0.055, 0.10)) * small)
 			else: s = make(2, "shoulder" if front else "rump", randf_range(0.035, 0.048) * small)
+		"teeth": if randf() < 0.22: s = make(2, ["rump", "flank", "shoulder", "hindleg"].pick_random() if from.z > 0.1 else "shoulder", randf_range(0.035, 0.048) * small)
 		"hyena": if randf() < 0.6: s = make(2, ["hindleg", "rump"].pick_random(), 0.036 * small)
 		"horn": if randf() < 0.75: s = make(1, ["shoulder", "flank", "rump"].pick_random(), randf_range(0.07, 0.13))
 		"crocodile": if randf() < 0.9: s = make(2, ["foreleg", "hindleg"].pick_random(), 0.045)
