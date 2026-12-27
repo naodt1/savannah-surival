@@ -10,9 +10,9 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
-### 3.4.2, The studio's own film (branch `park`)
+### 3.4.3, The studio's own film (branch `park`)
 
-- **The game starts with the GoMobi film** (`video/studio.ogv`). The lion's eyes in the dark grass come after it, while the park is built. Any key skips the film.
+- **The game starts with the GoMobi film** (`video/studio.ogv`). Then the sun comes up in the circle of the logo while the park is built, and the lion walks into it. A key skips the film, another one the walk.
 - `build_tools/clip.sh` turns any video into the format the game plays.
 
 ### 3.4.1, First steps (branch `park`)
@@ -226,7 +226,7 @@ Made with ElevenLabs: the narrator (voice "Mr Wellington"), the hum of the drone
 `build_tools/make_app.sh <folder>` builds "Savannah Survival.app" (Apple chips) from the installed Godot. The app and the project share the same saves and settings. Command F or F11 switches full screen.
 
 ## Start of the game
-`ui/intro.gd` plays the GoMobi film, then shows two eyes in the grass while the land is built (there is no bar: the eyes open and the dawn comes up as it gets ready), then the logo, then the menu. Any key skips. The logo is drawn by `build_tools/logo.py`; the icons are in `ui/icons.gd`.
+`ui/intro.gd` plays the GoMobi film, then the logo: the sun comes up in the circle while the land is built (there is no bar), the lion walks in when it is ready, then comes the menu. Any key skips. The logo is drawn by `build_tools/logo.py`; the icons are in `ui/icons.gd`.
 
 ## Licence
 Because of the animal models and the night recording: **non-commercial use only**, and this credit must stay with the game.
