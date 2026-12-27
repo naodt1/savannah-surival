@@ -34,6 +34,7 @@ static func take(M: Node) -> Dictionary:
 	for k in ["mate", "sister"]: var q: Mate = M.get(k); if q: d[k] = _out(q)
 	return d
 static func put(M: Node, d: Dictionary) -> void:
+	if M.family: M.family.part()
 	var L: Lion = M.lion; var h := L.hunt; h.let_go(); h.food = d.lion.food; h.water = d.lion.water; h.kills = {}; for k in d.lion.kills: h.kills[k] = int(d.lion.kills[k])
 	_place(L, d.lion); L.lock = null; L.quarry = null; L.springing = false; L.held = false; L.greet = Vector3.ZERO; L.stamina = d.lion.stamina; L.winded = false; L.pose = int(d.lion.pose); L.rig.lie = 1.0 if L.pose == 2 else 0.0; L.rig.sit = 1.0 if L.pose == 1 else 0.0; M.cam.yaw = d.lion.yaw; M.cam.pitch = d.lion.pitch; M.cam._focus = L.position + Vector3.UP
 	M.day.days = d.days; M.day.hour = d.hour; M.weather.from_dict(d.get("weather", {})); M.weather.look(0.0); M.day.apply()

@@ -414,14 +414,14 @@ func order_cubs() -> void:
 	var go := not near.any(func(c: Cub) -> bool: return c.order == Cub.WITH_HIM); var small := 0
 	for c in near: if not c.told(Cub.WITH_HIM if go else Cub.WAIT): small += 1
 	note.emit("They are too small to leave the den" if small == near.size() else "The cubs come with you" if go else "The cubs hide and wait")
-func call_family() -> void:
+var words := 0                    # the last thing said counts
+func call_family(whom: Node = null) -> void:
+	words += 1; var now := words
 	if not lion.moan() and not lion._voice.playing: return
 	get_tree().create_timer(1.5, false).timeout.connect(func() -> void:
 		if over: return
-		var near := func(l: Lion) -> bool: return l.position.distance_to(lion.position) < HEARD
-		if mate and not mate.gone and near.call(mate.me): mate.come()
-		if sister and not sister.gone and near.call(sister.me): sister.come()
-		for c in cubs: if near.call(c.me): c.come())
+		if now != words: return
+		for q in ([mate, sister] + (realm.brothers() if realm else []) + cubs): if q != null and is_instance_valid(q) and (whom == null or q == whom) and not q.get("gone") and q.me.position.distance_to(lion.position) < HEARD: q.come())
 func heir() -> Cub:
 	var best: Cub = null
 	for c in cubs: if best == null or (c.male == male and best.male != male) or c.male == best.male and c.age > best.age: best = c      # like follows like, but any cub can

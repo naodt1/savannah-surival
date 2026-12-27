@@ -174,7 +174,7 @@ func mate(a: PackedStringArray) -> void:
 	var S: Mate = M.mate; var she := S.me; C.locked = false; S.note.connect(func(t: String) -> void: print("   note: ", t))
 	if a.has("keys"):
 		L.auto = {}; await frames(5); S.boss.hunt.food = 0.6
-		for k in [[KEY_T, "stay"], [KEY_T, "follow"], [KEY_Q, "hunt"], [KEY_T, "call off"], [KEY_Q, "hunt"], [KEY_Q, "go"], [KEY_TAB, "lock"], [KEY_TAB, "unlock"]]:
+		for k in [[KEY_T, "stay"], [KEY_T, "follow"], [KEY_Z, "follow me"], [KEY_K, "cubs"], [KEY_TAB, "lock"], [KEY_TAB, "unlock"]]:
 			for down in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k[0]; e.pressed = down; Input.parse_input_event(e); await frames(4)
 			await frames(20); print("key ", k[1], " -> ", S.status(), "  locked ", L.lock != null)
 		return
@@ -230,7 +230,7 @@ func voice_test() -> void:
 	for c in M.get_children(): if c is AudioStreamPlayer: var len: float = c.stream.get_length(); c.play(len - 1.0); var t0 := Time.get_ticks_msec(); while Time.get_ticks_msec() - t0 < 2500: await get_tree().process_frame
 	for c in M.get_children(): if c is AudioStreamPlayer: print("ambience loops: ", c.playing, " at ", snappedf(c.get_playback_position(), 0.1), " s of ", snappedf(c.stream.get_length(), 0.1), " stereo ", c.stream.stereo)
 	for n in LionRig.ROARS:
-		var e: Array = LionRig.ROARS[n].env; var s: AudioStream = L._sfx[n].stream; L.auto = {x = 0.0, look = Vector3(0, 0, -1)}; L.rig.roar(n); L._sfx[n].play(); var jaw := 0.0; var at := 0.0; var pic := false
+		var e: Array = LionRig.ROARS[n].env; var s: AudioStream = L._throat(n).stream; L.auto = {x = 0.0, look = Vector3(0, 0, -1)}; L.rig.roar(n); L._sfx[n].play(); var jaw := 0.0; var at := 0.0; var pic := false
 		for i in e.size() * 3 + 20:
 			await get_tree().physics_frame
 			if L.rig._jaw > jaw: jaw = L.rig._jaw; at = i / 60.0

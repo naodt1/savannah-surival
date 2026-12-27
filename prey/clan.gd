@@ -151,7 +151,7 @@ func roar_heard(at: Vector3) -> void:
 		if courage() < 1.35 or not hurting and nerve < 0.2 or _deaf > 0.0 and randf() < 0.35: end(2)
 		else: cowed(0.45); _deaf = 25.0; _next = 5.0; for m: Hyena in members: m.dash = false; m.shy = maxf(m.shy, randf_range(2.5, 5.0))
 		return
-	if mob: end(2); return                                     # another lion roars close by
+	if mob and mob.position.distance_to(at) < 110.0: end(2); return      # another lion roars close by
 	if raid: _scatter(at); return
 	if members.any(func(m: Prey) -> bool: return m.alive() and m.position.distance_to(at) < 60.0): bold = 0.0; give_up(60.0)
 	for m in members: if m.state == Prey.GRAZE and m.position.distance_to(at) < 60.0: (m as Hyena).bolt()

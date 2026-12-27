@@ -12,6 +12,24 @@ var joined := true                # false: still a stranger who keeps his distan
 var slot := 0
 var _hit := 0.0; var _stuck := 0.0; var _turn := 0.0; var _way := 1.0; var _t := 0.0; var _far := 0.0
 func _ready() -> void: process_physics_priority = -4
+var wait := false                 # told to stay at this place
+var post := Vector2.ZERO; var _wait_t := 0.0
+var _sic: Prey; var _sic_t := 0.0 # what he was sent after
+func hold() -> bool: wait = true; post = _p(me); _wait_t = 0.0; _sic = null; me.answer(1.0); return true
+func come() -> void: wait = false; _sic = null; _hurry = 20.0; me.answer(1.0)
+var _hurry := 0.0
+func sic(p: Prey) -> void: _sic = p; _sic_t = 30.0; wait = false
+## After it; with others at his side he waits until they are in place and it runs.
+func _after(dt: float) -> bool:
+	_sic_t -= dt; if not is_instance_valid(_sic) or _sic_t <= 0.0: _sic = null; return false
+	if _sic is Hyena:
+		if not _sic.alive() or _sic.state == Prey.FLEE: _sic = null; return false
+		var h := _sic.p2() - _p(me); _go(_sic.p2(), "run"); me.auto.look = (_sic.position - me.position).normalized(); if h.length() < 3.5 and _hit <= 0.0: _hit = 0.8; me.auto.attack = true
+		return true
+	if _sic.down() or _sic.position.distance_to(boss.position) > 230.0: _sic = null; return false
+	var mine := [realm.life.mate, realm.life.sister].filter(func(m: Mate) -> bool: return m != null and not m.gone and m.target == _sic.herd and m.mode in [Mate.FLANK, Mate.READY]); if mine.size() and _sic.state != Prey.FLEE and _sic.state != Prey.HELD: _sic_t = maxf(_sic_t, 25.0); return false
+	if me.winded and _sic.state != Prey.HELD: _sic = null; return false
+	return _at_kill(_sic)
 func _p(n: Node3D) -> Vector2: return Vector2(n.position.x, n.position.z)
 func fit() -> bool: return joined and me.health > 0.35
 func _go(to: Vector2, gait: String, amount := 1.0) -> void:
@@ -35,8 +53,14 @@ func _physics_process(dt: float) -> void:
 	if foes and foes.bodies.size() and _with_them(foes, gap): return
 	var c := Clan.mobbing(boss)
 	if c and me.health > 0.3 and gap < 400.0: _go(c.centre if gap < 30.0 else _p(boss), "run"); return
-	if boss.hunt.state in [Hunt.HOLD, Hunt.FINISH, Hunt.EAT] and is_instance_valid(boss.hunt.prey) and gap < 60.0 and _at_kill(boss.hunt.prey): return
+	if _sic != null and _after(dt): return
+	if not wait and boss.hunt.state in [Hunt.HOLD, Hunt.FINISH, Hunt.EAT] and is_instance_valid(boss.hunt.prey) and gap < 60.0 and _at_kill(boss.hunt.prey): return
 	if me.hunt.state != Hunt.NONE and me.hunt.state != Hunt.EAT: me.hunt.let_go(); me.hunt.state = Hunt.NONE
+	if wait:
+		_wait_t += dt; if post.distance_to(_p(me)) > 4.0: _go(post, "walk")
+		else: me.pose = 2 if _wait_t > 6.0 else 1 if _wait_t > 1.5 else 0
+		return
+	_hurry -= dt; if _hurry > 0.0 and gap > 5.0: _go(_p(boss), "run" if gap > 14.0 and not me.winded else "trot"); return
 	_follow(v, gap, dt)
 ## Beside you in front of strangers; on them when it comes to blows, the males first.
 func _with_them(p: Pride, gap: float) -> bool:

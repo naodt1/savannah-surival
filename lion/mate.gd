@@ -103,7 +103,7 @@ func _enter(m: int) -> void: mode = NURSE if m == FOLLOW and duty else m; _t = 0
 func ask() -> void:
 	own = false
 	if me.male and _p(boss).distance_to(_p(me)) > 160.0:                 # out on the border: he hunts with her when he is near enough to be asked
-		if other == null or other.gone: _tell("He is too far away. Call him first (Z)")
+		if other == null or other.gone: _tell("He is too far away. Tell him to follow first (Q)")
 		return
 	if me.male: _called = 75.0
 	if not quiet: _voice.play()
@@ -140,6 +140,13 @@ func stay() -> void:
 	if me.hunt.state == Hunt.HOLD or duty or mode == NURSE: return
 	_enter(STAY if mode == FOLLOW else FOLLOW); _tell(_say("He waits here", "She waits here") if mode == STAY else _say("He comes back to you", "She comes back to you"))
 
+## Told to wait where they are. False if they cannot.
+func hold() -> bool:
+	if gone or duty or mode == NURSE or me.hunt.state in [Hunt.HOLD, Hunt.FINISH] or me.male and _p(boss).distance_to(_p(me)) > 90.0: return false
+	me.hunt.let_go(); me.hunt.state = Hunt.NONE; goal = null; target = null; own = false; _seen = boss.lock; _called = 0.0; _enter(STAY); me.answer(1.15); return true
+## Sent at hyenas.
+var _sic := 0.0
+func sic(p: Prey) -> void: if not gone and not duty and mode != NURSE: _foe = p; _sic = 14.0; _called = 40.0
 ## Whatever you lock, she hunts; let go and she comes back. Told to stay, she waits for Q.
 func _watch_lock() -> void:
 	if _seen != null and not is_instance_valid(_seen): _seen = null
@@ -181,9 +188,6 @@ func _go(dir: Vector2, gait: String, amount := 1.0) -> void:
 	elif gait == "stalk": me.auto.stalk = true
 func _physics_process(dt: float) -> void:
 	if gone: me.auto = {x = 0.0, y = 0.0}; me.pose = 2; return
-	if boss.auto.is_empty():
-		if Input.is_action_just_pressed("ask"): ask()
-		if Input.is_action_just_pressed("stay"): stay()
 	_watch_lock(); _tired -= dt; if own and (mode == FOLLOW or mode == NURSE): own = false
 	if boss.hunt.share < 1.0 and me.male and me.hunt.state != Hunt.EAT: boss.hunt.share = 1.0
 	_t += dt; _tick += 1; me.auto = {x = 0.0, y = 0.0}; var fwd := -me.global_basis.z; _look = fwd
@@ -204,6 +208,7 @@ func _physics_process(dt: float) -> void:
 			FOLLOW: _with_or_away(dt)
 			STAY:
 				if me.hunt.food < 0.2 and not me.male and _hungry_hunt(): return
+				if me.male and me.hunt.food < 0.25: _enter(FOLLOW); return
 				me.pose = 2 if _t > 1.5 else 0; _look = boss.position - me.position
 			FLANK: _flank()
 			READY:
@@ -230,6 +235,10 @@ func _stand_with_him() -> bool:
 		me.pose = 0; _go(_p(boss) - _p(me), "run" if not me.winded else "trot"); return true
 	var r := prides.rival_near(me.position, (240.0 if me.male else 45.0) if h.mood == Pride.FIGHT else 16.0); if r == null: return false
 	if h.mood != Pride.FIGHT and boss.position.distance_to(me.position) < 40.0: return false
+	if h.mood == Pride.FIGHT and r.speed > 3.0 and r.position.distance_to(boss.position) > 45.0:      # that one only backs away: back to where the fight is
+		var other: Lion = null; for b in h.bodies: if b.me != r and b.me.health > 0.0 and b.me.position.distance_to(boss.position) < 65.0 and (other == null or b.me.male and not other.male): other = b.me
+		if other == null: return false
+		r = other
 	if me.hunt.state != Hunt.NONE: me.hunt.let_go()
 	var v := _p(r) - _p(me); me.pose = 0; _look = r.position - me.position
 	if me.health < 0.4:
@@ -240,6 +249,7 @@ func _stand_with_him() -> bool:
 	return true
 func _defend() -> bool:
 	if _stand_with_him(): return true
+	_sic -= get_physics_process_delta_time(); if _sic > 0.0 and is_instance_valid(_foe) and _foe.alive() and _foe.state != Prey.FLEE: return _at_foe()
 	if _tick % 10 == 0 or _foe != null and (not is_instance_valid(_foe) or not _foe.alive()):
 		_foe = null; var bd := 40.0 if mode == NURSE else 110.0
 		for l: Lion in get_tree().get_nodes_in_group("lions"):
@@ -249,7 +259,8 @@ func _defend() -> bool:
 				for m in h.members: if m.alive() and m.state != Prey.FLEE and m.position.distance_to(l.position) < 45.0 and (_foe == null or m.position.distance_to(l.position) < _foe.position.distance_to(l.position)): _foe = m
 	if _tick % 10 == 0 and _foe == null and _p(boss).distance_to(_p(me)) < (90.0 if _called <= 0.0 else 400.0) and mode != NURSE:      # hyenas all round him
 		var c := Clan.mobbing(boss); if c: for m in c.members: if m.alive() and m.state != Prey.FLEE and (_foe == null or m.position.distance_to(boss.position) < _foe.position.distance_to(boss.position)): _foe = m
-	if _foe == null: return false
+	return _foe != null and _at_foe()
+func _at_foe() -> bool:
 	if me.hunt.state != Hunt.NONE: me.hunt.let_go(); me.hunt.state = Hunt.NONE
 	var v := _foe.p2() - _p(me); me.pose = 0; _go(v, "run"); _look = _foe.position - me.position; if v.length() < 3.5 and _tick % 30 == 0: me.auto.attack = true
 	return true

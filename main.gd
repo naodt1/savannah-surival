@@ -17,6 +17,8 @@ var realm: Realm
 var city: City
 var village: Village
 var voices: Voices
+var family: Family
+var wheel: Wheel
 var camp: Camp
 var drone: Drone
 var visitors: Visitors
@@ -130,12 +132,15 @@ func _build(i: Intro = null) -> void:
 	life = Life.new(); life.lion = lion; life.mate = mate; life.sister = sister; life.day = day; life.world = world; life.herds = herds; add_child(life)
 	prides = Prides.new(); prides.lion = lion; prides.mate = mate; prides.sister = sister; prides.life = life; prides.day = day; prides.world = world; prides.herds = herds; prides.crocs = crocs; life.prides = prides; if mate: mate.prides = prides; if sister: sister.prides = prides
 	if not args.has("--shots") and (not args.has("--hunt") or args.has("rivals")): add_child(prides); realm = Realm.new(); realm.prides = prides; realm.life = life; realm.lion = lion; realm.world = world; realm.herds = herds; realm.day = day; prides.realm = realm; life.realm = realm; add_child(realm)
+	family = Family.new(); family.lion = lion; family.mate = mate; family.sister = sister; family.life = life; family.herds = herds; family.realm = realm; if prides.is_inside_tree(): family.prides = prides
+	add_child(family)
 	if testing: print("ANIMALS %d ms, %d of them" % [Time.get_ticks_msec(), herds.reduce(func(n: int, h: Herd) -> int: return n + h.members.size(), 0)])
 	await _step(i, 0.88); village = Village.new(); village.world = world; village.lion = lion; village.lions = cattle.lions; village.day = day; village.centre = Savanna.VILLAGE; village.graze = Savanna.GRAZE; add_child(village); village.herd = cattle; await village.build(); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: village.forget())
 	visitors = Visitors.new(); visitors.world = world; visitors.lion = lion; visitors.lions = cattle.lions; visitors.herds = herds; visitors.day = day; visitors.tracks = Savanna.tracks(); visitors.lookouts.assign(Savanna.LOOKOUTS); add_child(visitors); await visitors.build()
 	camp = Camp.new(); camp.world = world; camp.city = city; camp.V = visitors; camp.day = day; camp.lion = lion; camp.life = life; add_child(camp); await camp.build(); lion.swiped.connect(camp.struck); life.skipped.connect(func(_m: int, _c: Array[String]) -> void: camp.forget())
 	voices = Voices.new(); voices.village = village; voices.camp = camp; voices.visitors = visitors; voices.lion = lion; voices.day = day; voices.life = life; voices.realm = realm if prides.is_inside_tree() else null; add_child(voices)
 	await _step(i, 0.9); await _fetch(i); await _step(i, 0.92); hud = Hud.new(); hud.day = day; hud.mate = mate; hud.sister = sister; hud.lion = lion; hud.life = life; hud.world = world; hud.prides = prides if prides.is_inside_tree() else null; hud.realm = realm; village.note.connect(hud.say); camp.note.connect(hud.say); hud.camp = camp; voices.said.connect(hud.speech); hud.known = {"Simba Kopje": true, "The Last Pool": true}; add_child(hud)
+	family.note.connect(hud.say); wheel = Wheel.new(); wheel.M = self; wheel.family = family; wheel.lion = lion; add_child(wheel)
 	add_child(preload("res://world/dust.gd").new())
 	weather = Weather.new(); weather.M = self; weather.day = day; add_child(weather); day.weather = weather; weather.season.connect(hud.announce); weather.note.connect(hud.say)
 	heshima = Heshima.new(); heshima.M = self; life.heshima = heshima; add_child(heshima); hud.honour(heshima)
@@ -158,7 +163,7 @@ var _bitten := false
 func _mobbed(stage: int, c: Clan) -> void:
 	match stage:
 		0: _bitten = false; hud.say("%d hyenas are closing in on you. Face them, strike, or roar" % c.alive())
-		1: _bitten = true; hud.say("They bite from behind. Keep turning" + (", or call your pride (Z)" if (mate and not mate.gone) or (realm and not realm.allies.is_empty()) else ""))
+		1: _bitten = true; hud.say("They bite from behind. Keep turning" + (", or call your pride (Q)" if (mate and not mate.gone) or (realm and not realm.allies.is_empty()) else ""))
 		2: hud.say("The hyenas give up"); heshima.stood(_bitten); if _bitten: life.tell("Stood alone against a clan of hyenas.")
 
 func _sky() -> void:
@@ -203,8 +208,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("sight") and life and not life.over: day.night_eyes = not day.night_eyes and Savanna.daylight < 0.6; if not day.night_eyes and Savanna.daylight >= 0.6: hud.say("Night eyes are for the dark")
 	if life == null or lion.held or life.over: return
 	if e.is_action_pressed("later"): screens.later()
-	elif e.is_action_pressed("family"): life.call_family()
-	elif e.is_action_pressed("cubs"): life.order_cubs()
+	elif e.is_action_pressed("ask") and screens.page == "": wheel.open()
+	elif e.is_action_pressed("family"): family.tell("follow")
+	elif e.is_action_pressed("stay"): family.turn()
+	elif e.is_action_pressed("cubs"): family.tell("cubs")
 	elif e.is_action_pressed("mark"): prides.mark_here()
 	elif e.is_action_pressed("court"): life.court()
 ## The drone goes up, or comes back.

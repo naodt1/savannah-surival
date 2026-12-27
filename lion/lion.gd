@@ -21,6 +21,9 @@ var vigour := 1.0         # age and wounds
 var cub := false
 var held := false         # the story has the reins
 var greet := Vector3.ZERO # rubbing heads with someone in this direction
+var cuddle: Lion          # cheek to cheek with this one, see Family
+var years := 5.0          # cubs and the young have voices of their own
+var menu := false         # the mouse is choosing from the wheel, not hunting
 signal hurt(harm: float)
 signal swiped
 ## Its build, coat, mane and fur.
@@ -148,14 +151,32 @@ func growl(kind: String, db := 0.0) -> void:
 var _bout: Tween
 ## Standing still he gives the full bout of roars; on the move, a single one.
 func _roar_now(still: bool) -> void:
-	var n: String = "bout" if still else "roar%d" % randi_range(1, 3)
-	if not rig.roar(n): return
+	var q := _roar_of(still); var n: String = q[0]; var rate: float = q[1]
+	if not rig.roar(n, rate): return
 	if _bout: _bout.kill()
-	var p: AudioStreamPlayer3D = _sfx[n]; p.volume_db = 0.0; p.pitch_scale = 1.0; p.play()
-	get_tree().create_timer(LionRig.ROARS[n].hit).timeout.connect(func() -> void: if rig.is_roaring(): get_tree().call_group("herds", "roar_heard", global_position); get_tree().call_group("prides", "roar_from", self); get_tree().call_group("voices", "roar", global_position, self); if cam: get_tree().call_group("people", "roar_heard", global_position))
+	_loud = _throat(n); _loud.unit_size = q[3]; _loud.volume_db = q[2]; _loud.pitch_scale = rate; _loud.play(); get_tree().call_group("kin", "roared", self, still)
+	if years < GROWN: return      # nobody runs from a cub
+	get_tree().create_timer(LionRig.ROARS[n].hit / rate).timeout.connect(func() -> void: if rig.is_roaring(): get_tree().call_group("herds", "roar_heard", global_position); get_tree().call_group("prides", "roar_from", self); get_tree().call_group("voices", "roar", global_position, self); if cam: get_tree().call_group("people", "roar_heard", global_position))
 func _hush() -> void:
-	if not _sfx.bout.playing or not rig.is_roaring(): return
-	rig.stop_roar(); _bout = create_tween(); _bout.tween_property(_sfx.bout, "volume_db", -50.0, 0.5); _bout.tween_callback(_sfx.bout.stop)
+	if _loud == null or not _loud.playing or _loud.stream.get_length() < 5.0 or not rig.is_roaring(): return
+	rig.stop_roar(); _bout = create_tween(); _bout.tween_property(_loud, "volume_db", -50.0, 0.5); _bout.tween_callback(_loud.stop)
+var _loud: AudioStreamPlayer3D
+const HALF := 0.9; const GROWN := 2.4      # years: until then he squeaks, and until then his voice breaks
+## Which recording, how high, how loud and how far it carries. A cub squeaks; at a year the voice breaks; only a grown lion has a real roar, and a lioness has her own.
+func _roar_of(still: bool) -> Array:
+	var own := 1.0 if cam else 1.0 + (absi(hash(str(get_meta("called", "")))) % 9 - 4) * 0.012
+	if years < HALF: var k := years / HALF; return ["cub_roar%d" % randi_range(1, 4), lerpf(1.24, 0.9, k) * own * randf_range(0.96, 1.05), lerpf(-7.0, -2.0, k), lerpf(8.0, 14.0, k)]
+	if years < GROWN: var k := (years - HALF) / (GROWN - HALF); return ["young_roar%d" % randi_range(1, 4), lerpf(1.32, 1.0, k) * own * randf_range(0.97, 1.04), lerpf(-5.0, -1.0, k), lerpf(14.0, 30.0, k)]
+	if not male: return ["she_bout%d" % randi_range(1, 2) if still else "she_roar%d" % randi_range(1, 4), voice / 1.16 * own, -1.0, 34.0]
+	return ["bout" if still else "roar%d" % randi_range(1, 3), own, 0.0, 40.0]
+## The others get their players when they first need them.
+func _throat(n: String) -> AudioStreamPlayer3D:
+	if not _sfx.has(n): var p := AudioStreamPlayer3D.new(); p.stream = load("res://audio/%s.wav" % n); p.max_db = 3.0; p.position = Vector3(0, 0.9, -0.9) * size; add_child(p); _sfx[n] = p
+	return _sfx[n]
+## A low contented hum; the small ones mew.
+func purr() -> void:
+	if rig.is_roaring() or _voice.playing: return
+	var small := years < HALF; _voice.stream = load("res://audio/%s.wav" % ("mew%d" % randi_range(2, 3) if small else "hum%d" % randi_range(1, 3))); _voice.pitch_scale = (lerpf(1.15, 0.9, years / HALF) if small else clampf(voice, 0.95, 1.3)) * randf_range(0.95, 1.05); _voice.unit_size = 6.0; _voice.play()
 
 ## Horned or shaken off: lose the grip, get thrown, take a moment to recover.
 func knocked(push: Vector3, harm := 0.04, by := "") -> void:
@@ -189,7 +210,7 @@ func set_male(on: bool) -> void:
 
 func _pressed(a: String) -> bool:
 	if not auto.is_empty(): return auto.get(a, false)
-	if held: return false
+	if held or menu and a in ["attack", "lock"]: return false
 	if a == "sprint" and Options.v.run_once or a == "stalk" and Options.v.stalk_once: return _latched(a)
 	return Input.is_action_pressed(a)
 ## Press once to start, once more to stop. Running also stops when he does, and one ends the other.
@@ -201,7 +222,7 @@ func _latched(a: String) -> bool:
 func _just(a: String) -> bool:
 	if not auto.is_empty():
 		var v: bool = auto.get(a, false); auto.erase(a); return v
-	return not held and Input.is_action_just_pressed(a)
+	return not held and not (menu and a in ["attack", "lock"]) and Input.is_action_just_pressed(a)
 
 var _safe := Vector3.ZERO
 var _stuck := 0.0          # locked on and walking into something: after a moment, go round it
@@ -317,13 +338,25 @@ func _physics_process(dt: float) -> void:
 	rig.vertical_speed = velocity.y
 	rig.stalk = move_toward(rig.stalk, 1.0 if stalking and pose == 0 else 0.0, dt * 2.4)
 	rig.exertion = 1.0 - stamina
-	if greet != Vector3.ZERO:
+	if is_instance_valid(cuddle): _nuzzle(dt)
+	else: rig.calm = move_toward(rig.calm, 0.0, dt); rig.bow = move_toward(rig.bow, 0.0, dt); rig.tilt = move_toward(rig.tilt, 0.0, dt)
+	if is_instance_valid(cuddle): pass
+	elif greet != Vector3.ZERO:
 		heading = lerp_angle(heading, atan2(-greet.x, -greet.z), 1.0 - exp(-2.5 * dt)); rotation.y = heading; rig.look_dir = (greet + Vector3(0, -0.15 + 0.22 * sin(Time.get_ticks_msec() * 0.0021), 0) + global_basis.x * 0.30 * sin(Time.get_ticks_msec() * 0.0016)).normalized()
 	elif auto.has("look"): rig.look_dir = auto.look
 	elif lock and not rig.is_roaring(): rig.look_dir = (lock.position + Vector3.UP * 0.9 - rig.head_position()).normalized()
 	elif cam: rig.look_dir = cam.aim() if not rig.is_roaring() else (fwd + Vector3.UP * 0.12).normalized()
 	rig.update_rig(dt)
 	if hunt.state == Hunt.CARRY: hunt.tow(dt)
+
+var _rub := randf() * 9.0
+## Cheek against cheek, slowly up and down, first on one side and then on the other. Lying down he only leans his head over and shuts his eyes.
+func _nuzzle(dt: float) -> void:
+	_rub += dt; var o := cuddle; var down := pose == 2; var small := o.size < size * 0.8; var side := 1.0 if fmod(_rub, 7.0) < 3.5 else -1.0; if down: side = signf(global_basis.x.dot(o.position - position))
+	var v := o.position - position; if not down: heading = lerp_angle(heading, atan2(-v.x, -v.z) + (0.0 if small else 0.13 * side), 1.0 - exp(-2.6 * dt)); rotation.y = heading
+	var neck := position + Vector3.UP * (0.62 if down else 0.92) * size - global_basis.z * 0.3 * size; var to := o.rig.head_position() + o.global_basis.x * 0.10 * side * o.size + Vector3.UP * (0.10 * sin(_rub * 2.1) + (0.0 if small else 0.02)) - neck
+	var aim := to.normalized(); if down and to.length() < 0.5 * size: aim = (-global_basis.z + global_basis.x * side * 0.7 + Vector3.DOWN * 0.25).normalized()
+	rig.look_dir = aim; rig.calm = move_toward(rig.calm, 1.0, dt * 0.6); rig.bow = move_toward(rig.bow, clampf((neck.y - o.rig.head_position().y) / (0.75 * size), 0.0, 1.0) * (0.5 if down else 1.0), dt * 0.9); rig.tilt = lerpf(rig.tilt, side * (0.34 + 0.12 * sin(_rub * 2.1 + 1.0)), 1.0 - exp(-3.0 * dt))
 
 ## Between rock and hillside a lion can slide into a place too steep to walk out of. After a moment of trying he claws his way up instead.
 func _unwedge(dt: float, trying: bool) -> void:

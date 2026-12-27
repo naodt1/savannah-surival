@@ -10,6 +10,7 @@ var _focus := Vector3.ZERO
 var _shake := 0.0
 var kick := 0.0           # a hard blow: he hits an animal
 var _free := 9.0          # seconds since the player last moved the view
+var still := false        # the mouse is busy elsewhere
 var locked := false       # test runner drives the camera
 
 func _ready() -> void:
@@ -29,7 +30,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _physics_process(dt: float) -> void:
 	if locked: return
 	var rs := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if rs.length() > 0.15: _free = 0.0; yaw -= rs.x * 2.6 * dt * Options.v.stick; pitch = clampf(pitch - rs.y * 1.8 * dt * Options.v.stick * (-1.0 if Options.v.flip else 1.0), -1.25, 0.55)
+	if rs.length() > 0.15 and not still: _free = 0.0; yaw -= rs.x * 2.6 * dt * Options.v.stick; pitch = clampf(pitch - rs.y * 1.8 * dt * Options.v.stick * (-1.0 if Options.v.flip else 1.0), -1.25, 0.55)
 	_free += dt
 	if Options.v.follow and lion.lock and is_instance_valid(lion.lock) and lion.hunt.state == Hunt.NONE and _free > 0.7:      # swing round to keep the quarry in view
 		var v := lion.lock.position - lion.global_position; var k := smoothstep(0.7, 1.6, _free)

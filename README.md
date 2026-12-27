@@ -10,6 +10,13 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.3, One family (branch `park`)
+
+- **Every lion has a voice** (`lion/lion.gd`, `audio/roars.json`). Lionesses have their own roar. A cub squeaks, at about a year the voice breaks, and at about two and a half it is ready. Mouths move with the sound.
+- **They answer you** (`life/family.gd`): roar, and the grown ones answer one after another, then the cubs try. At dusk and at night they also start by themselves, but never while you hunt.
+- **Cuddle** with anyone in the pride: lionesses, companions, allies and cubs. Standing, you rub heads. Lying down, they all lie against you. Moving off, a fight or danger ends it.
+- **One key for the family** (`ui/wheel.gd`): `Q` opens a wheel with attack, follow me, stay here, cubs, roar and cuddle. The mouse wheel chooses who is meant.
+
 ### 3.2, People who remember, and a real kill (branch `park`)
 
 - **The village and the camp remember what you do** (`people/news.gd`, `village/village.gd`, `camp/camp.gd`). Take a cow and they mourn it, visit the body, hold a council under the tree and walk with the herd armed. Take more and the cattle stay in the pen, the gate is watched at night and a party of warriors follows your tracks. Empty the herd and it comes back slowly, as they buy new cows. Drive hyenas off and they greet you as a friend.
@@ -104,14 +111,14 @@ From version 1.0.
 | F | toggle trot |
 | Ctrl / C | stalk |
 | Space | leap, also onto prey; while hanging on: drag it down |
-| K | cubs come along with you, or hide and wait |
-| Z | soft call: the lioness and cubs who hear it (260 m) come to you |
+| K | short cut: cubs come along with you, or hide and wait |
+| Z | short cut: follow me, for all who hear it (260 m) |
 | E / click | swipe; pounce when close to prey; tap to hang on; hold to eat, or to drink at the water |
 | R | roar: standing still gives the full 17-second bout (walk off to stop), moving gives a single roar |
 | X | sit, lie down, stand; time passes quickly while he lies |
 | Tab or right click | lock on to the animal you are looking at; the lioness hunts it too. Again to let go |
-| Q | ask the lioness to hunt with you; press again to send her in |
-| T | tell her to stay or follow; also calls off a hunt |
+| Q | the family wheel: attack, follow me, stay here, cubs, roar, cuddle. Hold it, move the mouse and let go; or press it once and click. Mouse wheel: who is meant |
+| T | short cut: they wait here, or follow again |
 | N | on to another season, about half a year: a short film shows the park changing, told by the narrator (Space skips it), then a small card shows only what changed. Press N again to go on |
 | G | pick up or drag a kill; press again to put it down |
 | B | stay with the lioness (cubs), when both are fed and rested; beside a lone male who likes you: go together |

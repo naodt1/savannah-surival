@@ -51,7 +51,7 @@ func _partner() -> bool: return prey.holders.size() > 1
 ## Keeps the lion from walking through the animals.
 func push_out() -> void:
 	for o: Lion in get_tree().get_nodes_in_group("lions"):
-		if o == lion or absf(o.position.y - lion.position.y) > 0.9: continue
+		if o == lion or o == lion.cuddle or o.cuddle == lion or absf(o.position.y - lion.position.y) > 0.9: continue
 		for a in [0.4, -0.45]:
 			for b in [0.4, -0.45]:
 				var v: Vector3 = lion.global_position + lion.global_basis.z * float(a) - o.global_position - o.global_basis.z * float(b); var d := Vector2(v.x, v.z); var l := d.length()

@@ -190,13 +190,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 ## Only what makes sense at this moment: [key, what it does, how much it matters when there is little room].
 func _orders() -> Array:
 	var M := get_parent(); var a := []; var key := func(k: String, t: String, worth: int) -> void: a.append([Options.key(k), t, worth])
-	var with: Array = [mate, sister].filter(func(q: Mate) -> bool: return q != null and not q.gone); var kids := life.cubs.filter(func(c: Cub) -> bool: return c.age >= Cub.DEN_AGE)
 	key.call("sprint", "run", 5); key.call("stalk", "stalk low", 8); key.call("lock", "choose an animal", 9); key.call("attack", "attack, eat, drink", 10); key.call("roar", "roar", 4)
-	if with.size():
-		var wait := with.any(func(q: Mate) -> bool: return q.mode == Mate.STAY); var who: String = with[0].me.get_meta("called", "she") if with.size() == 1 else "lionesses"
-		key.call("ask", "hunt together", 7); key.call("stay", who + (" follow" if wait else " wait") + ("s" if with.size() == 1 else ""), 3)
-	if kids.size(): key.call("cubs", "cubs hide" if kids.any(func(c: Cub) -> bool: return c.order == Cub.WITH_HIM) else "cubs come along", 3)
-	if with.size() or life.cubs.size(): key.call("family", "call the family", 2)
+	if M.family and M.family.kin().size(): key.call("ask", "tell your family", 9)
 	key.call("rest", "stand up" if lion.pose == 2 else "lie down" if lion.pose == 1 else "sit, lie down", 1); key.call("map", "map, set a goal", 6); key.call("drone", "back to %s" % life.his_name if M.drone else "fly the drone", 0)
 	if honour_ and honour_.can_skip(): key.call("later", "next season, %d Heshima" % Heshima.SKIP, 1)
 	key.call("help", "all keys", 11); return a

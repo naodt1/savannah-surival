@@ -99,7 +99,7 @@ func _ready() -> void:
 		if not t.ends_with(" down"): return
 		var k := t.trim_suffix(" down").to_lower(); var what := ("an " if k == "impala" else "a ") + k; life.note.emit("%s has caught %s" % [called, what])
 		if me.hunt.kills.size() == 1 and me.hunt.kills.values()[0] == 1: life.tell("%s makes a first kill, %s." % [called, what]))
-func apply() -> void: me.male = male; me.set_size(Life.size_at(age, male) * lerpf(1.0, Life.frame(me.genes), smoothstep(0.8, 3.0, age))); me.vigour = lerpf(0.72, 1.0, clampf(age / 2.8, 0.0, 1.0)); me.sneak = lerpf(0.55, 0.9, clampf(age / 3.0, 0.0, 1.0)); me.hunt.power = lerpf(0.3, 0.6, clampf((age - 1.0) / 2.0, 0.0, 1.0)) * Genes.grip(me.genes); me.rig.set_age(age, male); me.voice = lerpf(1.9, 1.1, clampf(age / 2.5, 0.0, 1.0))
+func apply() -> void: me.male = male; me.set_size(Life.size_at(age, male) * lerpf(1.0, Life.frame(me.genes), smoothstep(0.8, 3.0, age))); me.vigour = lerpf(0.72, 1.0, clampf(age / 2.8, 0.0, 1.0)); me.sneak = lerpf(0.55, 0.9, clampf(age / 3.0, 0.0, 1.0)); me.hunt.power = lerpf(0.3, 0.6, clampf((age - 1.0) / 2.0, 0.0, 1.0)) * Genes.grip(me.genes); me.rig.set_age(age, male); me.voice = lerpf(1.9, 1.1, clampf(age / 2.5, 0.0, 1.0)); me.years = age
 func grow(d: float) -> void:
 	age += d / Life.DAYS_PER_YEAR
 	_unfed = 0.0 if not boss.male and boss.position.distance_to(me.position) < 7.0 and boss.hunt.food > 0.02 else _unfed + d
