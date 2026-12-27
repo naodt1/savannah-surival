@@ -129,7 +129,8 @@ func loading() -> void:
 	if Options.v.motion: t.visible_ratio = 0.0; create_tween().tween_property(t, "visible_ratio", 1.0, 1.3)
 func _still(on: bool) -> void:                                    # the lion waits while the story is told
 	if M.drone: M.drone.land()
-	M.lion.auto = {x = 0.0} if on else {}; M.life.set_physics_process(not on); M.day.frozen = on or M.testing; M.weather.calm = on; M.cam.locked = on; M.hud.visible = not on; M.world.lion = M.cam if on else M.lion
+	M.lion.auto = {x = 0.0} if on else {}; M.life.set_physics_process(not on); M.day.frozen = on or M.testing; M.weather.calm = on; if M.prides: M.prides.quiet = on
+	M.cam.locked = on; M.hud.visible = not on; M.world.lion = M.cam if on else M.lion
 const AT_EASE := 1                # how they rest on the title page: 1 sitting, 2 lying
 var _seated: Array = []
 ## The family is already seated when the title page appears.
@@ -213,7 +214,10 @@ func _begin() -> void:
 	_first = M.prides.first_chance() if M.life.male and M.prides else null; page = "reel"; _open("reel"); _still(true); _mouse(false); film = Film.new(); add_child(film); film.start(self, _first)
 func _start() -> void:
 	if film: film.over(); film.queue_free(); film = null
-	_still(false); _clear(); page = ""; _reveal(0.9); _mouse(false); slot = ""; M.cam.yaw = M.lion.heading + (0.12 if _first else 0.5); M.cam.pitch = -0.16; M.cam._focus = M.lion.position + Vector3.UP; M.lion.pose = 0; _auto = 0.0; M.hud.announce(_first.name if _first else "Simba Kopje", Options.words("An old male holds this land. Fight him for it (E)") if _first else "Your den. Look for water and meat."); _first = null
+	M.lion.hunt.food = 0.5; M.lion.hunt.water = 0.5      # he wakes hungry and thirsty: the first morning teaches him to drink and to hunt
+	_still(false); _clear(); page = ""; _reveal(0.9); _mouse(false); slot = ""; M.cam.yaw = M.lion.heading + (0.12 if _first else 0.5); M.cam.pitch = -0.16; M.cam._focus = M.lion.position + Vector3.UP; M.lion.pose = 0; _auto = 0.0; Lessons.begin(M, _first)
+	if Lessons.now == null: M.hud.announce(_first.name if _first else "Simba Kopje", Options.words("An old male holds this land. Fight him for it (E)") if _first else "Your den. Look for water and meat.")
+	_first = null
 
 # ---------------------------------------------------------------- pausing
 func _playing() -> bool: return page == "" and M.life != null
@@ -278,7 +282,7 @@ func _saves(writing: bool, back: String) -> void:
 func _load(s: String) -> void:
 	var d := Save.peek(s); if not d.is_empty(): _through(_put_back.bind(s, d))
 func _put_back(s: String, d: Dictionary) -> void:
-	get_tree().paused = false; _still(false); Save.put(M, d); slot = s if s != "auto" else ""; _resume(); _auto = 0.0; M.hud.say("%s, %d years old" % [M.life.his_name, int(M.life.age)])
+	get_tree().paused = false; _still(false); Lessons.stop(); Save.put(M, d); slot = s if s != "auto" else ""; _resume(); _auto = 0.0; M.hud.say("%s, %d years old" % [M.life.his_name, int(M.life.age)])
 
 # ---------------------------------------------------------------- the chart
 func _toggle(nm: String, f: Callable) -> void:

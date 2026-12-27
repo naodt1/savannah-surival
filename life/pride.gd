@@ -88,7 +88,7 @@ func step(dt: float, days: float) -> void:
 		CALM:
 			var see := 30.0 if foe.rig.stalk > 0.5 else 48.0 if foe.pose == 2 else 80.0
 			if yours and not nomads: return
-			if duel: see = 130.0
+			if duel: see = 64.0
 			if d < 9.0 and not off_land or d < see and not off_land:
 				met = true; land.meet(self); doubt = 0.0; _turn_to(LEAVE if cowed > 0.0 and edge() < 1.6 else WARN)
 		WARN:

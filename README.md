@@ -10,6 +10,13 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.4.1, First steps (branch `park`)
+
+- **The opening film plays undisturbed**: the other prides stay where they are until it is over and the lessons are done.
+- **A new life begins with lessons** (`ui/lessons.gd`), one paper card at a time, spoken by the narrator while you are already in control: look, walk, run, stalk, leap, the paw, drink, first hunt, eat, Heshima, fighting. Doing it brings the next card; Enter goes on, Backspace skips them all.
+- **Food and water start at half**, so the first morning is a drink and a hunt. A flag leads to the water, to a herd with some slow animals, and to the kill.
+- **The first old male waits** until you walk up to him.
+
 ### 3.4, How lions really fight (branch `park`)
 
 - **Face to face first** (`lion/fight.gd`). Two lions stand off, ears back and teeth bared, growl and walk round each other. You keep your face to the rival, and the stick moves you round him.

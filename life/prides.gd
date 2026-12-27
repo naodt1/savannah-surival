@@ -98,8 +98,10 @@ func rival_near(p: Vector3, reach: float) -> Lion:
 	if _near: for b in _near.bodies: if b.me.health > 0.0 and b.me.position.distance_to(p) < bd: bd = b.me.position.distance_to(p); best = b.me
 	return best
 
+var quiet := false                # while a story is told, or he learns to walk, the others stay where they are
 func _physics_process(dt: float) -> void:
 	if life == null or life.over: return
+	if quiet: _seen = day.days; _bodies(Vector2(lion.position.x, lion.position.z)); return
 	var d := maxf(day.days - _seen, 0.0); _seen = day.days; bearing_t -= dt; fight_t -= dt; var here := Vector2(lion.position.x, lion.position.z); var home := here.distance_to(HOME) < REACH
 	var keeper := not life.male and mate != null and not mate.gone; fresh(d * (0.30 if keeper else -0.36)); next += d * (hold - 0.5) * 0.8      # a well kept border keeps strangers away longer
 	if hold < 0.3 and not _old and Options.v.tips: note.emit("Your border smells old. Strangers may come. A fresh mark (L) would keep them off")
