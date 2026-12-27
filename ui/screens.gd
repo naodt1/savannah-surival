@@ -148,11 +148,33 @@ func title() -> void:
 	if last != "": first = _go_on_card(last); first.position = Vector2(48, y); r.add_child(first); y += 172.0
 	else: y += 40.0
 	var v := _column(r, Vector2(48, y), 0)
-	for q in [["New game", "sunrise", _create], ["Load game", "load", func() -> void: _saves(false, "title")], ["Settings", "gear", func() -> void: _settings("title")], ["Help", "guide", func() -> void: _guide("title")], ["Quit", "leave", func() -> void: _through(get_tree().quit)]]:
-		var b := Icons.on(Look.button(q[0], 25, q[2]), q[1], 24); b.custom_minimum_size = Vector2(444, 52); b.disabled = q[0] == "Load game" and last == ""; _line(b); v.add_child(b)
-	var low := HBoxContainer.new(); low.position = Vector2(60, _view().y - 46.0); low.custom_minimum_size.x = 420.0; r.add_child(low); low.add_child(Look.label("GoMobi Studio", "ital", 17, Look.FADED)); var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; low.add_child(gap); low.add_child(Look.label("Version %s" % ProjectSettings.get_setting("application/config/version"), "ital", 17, Look.FADED))
+	for q in [["New game", "sunrise", _create], ["Load game", "load", func() -> void: _saves(false, "title")], ["Settings", "gear", func() -> void: _settings("title")], ["Help", "guide", func() -> void: _guide("title")], ["Rate the game", "star", Itch.rate], ["Quit", "leave", func() -> void: _through(get_tree().quit)]]:
+		var b := Icons.on(Look.button(q[0], 25, q[2]), q[1], 24); b.custom_minimum_size = Vector2(444, 46); b.disabled = q[0] == "Load game" and last == ""; _line(b); v.add_child(b)
+	var low := HBoxContainer.new(); low.position = Vector2(60, _view().y - 46.0); low.custom_minimum_size.x = 420.0; r.add_child(low); low.add_child(Look.label("GoMobi Studio", "ital", 17, Look.FADED)); var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; low.add_child(gap); low.add_child(_version(r))
 	if first: first.grab_focus()
 	else: _focus(v)
+var itch: Itch
+## The version in the corner of the title: press it to look for a newer one. The first title of a session looks by itself.
+func _version(r: Control) -> Button:
+	var b := Look.button("Version " + Itch.mine(), 17); b.add_theme_font_override("font", Look.font("ital")); b.add_theme_color_override("font_color", Look.FADED)
+	if M.testing and Itch.page == Itch.PAGE: return b      # tests stay off the net
+	if itch == null: itch = Itch.new(); add_child(itch)
+	var by_hand := [false]
+	b.pressed.connect(func() -> void: by_hand[0] = true; b.text = "Looking"; itch.look())
+	var told := func(newer: String, trouble: bool) -> void:
+		if by_hand[0]: b.text = "itch.io cannot be reached" if trouble else "No newer version found" if newer == "" else "Version " + Itch.mine()
+		if newer != "": _newer(r, newer)
+	itch.told.connect(told); b.tree_exiting.connect(func() -> void: itch.told.disconnect(told))
+	if Itch.newest != "": _newer(r, Itch.newest)
+	elif Options.v.updates and not Itch.asked: itch.look.call_deferred()
+	return b
+## A slip of paper on the title: a newer version waits on itch.io.
+func _newer(r: Control, v: String) -> void:
+	if r.has_node("Newer"): return
+	var p := PanelContainer.new(); p.name = "Newer"; p.add_theme_stylebox_override("panel", Look.paper(Look.PAPER, 20)); var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 4); p.add_child(c)
+	c.add_child(Look.label("Version %s is out" % v, "head", 25, Look.EARTH)); c.add_child(Look.label("You have %s. Your saved lives stay." % Itch.mine(), "", 19)); c.add_child(Icons.on(Look.button("Get it on itch.io", 22, Itch.visit), "go", 22))
+	r.add_child(p); p.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 36); p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	if _moves(): p.modulate.a = 0.0; p.create_tween().tween_property(p, "modulate:a", 1.0, 0.5)
 ## A line of the contents page: a thin rule under it, and a wash of ochre when it is chosen.
 func _line(b: Button) -> void:
 	for s in ["normal", "disabled", "hover", "focus", "pressed"]:

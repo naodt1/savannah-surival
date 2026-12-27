@@ -10,6 +10,12 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.4.4, Ratings and updates (branch `park`)
+
+- **Rate the game** in the main menu opens the rating page on itch.io.
+- **A slip of paper on the title** says when a newer version is on itch.io (`ui/itch.gd`). Pressing the version in the corner looks again. Settings, Game, "Look for updates" turns it off. The game only reads the public page.
+- **The version must stand in the names of the uploads**, like `savannah-survival-mac-3.5.0.zip`: that is where the game finds it. `build_tools/make_itch.sh` names them so.
+
 ### 3.4.3, The studio's own film (branch `park`)
 
 - **The game starts with the GoMobi film** (`video/studio.ogv`). Then the sun comes up in the circle of the logo while the park is built, and the lion walks into it. A key skips the film, another one the walk.

@@ -33,7 +33,8 @@ const TABS := [
 		["colours", "Colours", "pick", ["Green to red", "Blue to orange"], "Blue to orange is easier if red and green look alike to you."],
 		["shake", "View shakes", "pick", ["Off", "On"], "Roars and running shake the view. Turn it off if it makes you unwell."],
 		["need", "Hunger and thirst", "pick", ["Slow", "As in nature", "Fast"], "As in nature: a full belly lasts five days, water two and a half."],
-		["day", "A day lasts", "pick", ["10 min", "18 min", "30 min", "45 min"], "In real minutes. In a longer day you also age and hunger more slowly."]]]]
+		["day", "A day lasts", "pick", ["10 min", "18 min", "30 min", "45 min"], "In real minutes. In a longer day you also age and hunger more slowly."],
+		["updates", "Look for updates", "pick", ["Off", "On"], "Looks on itch.io for a newer version when the game starts. Nothing about you is sent."]]]]
 
 func _ready() -> void:
 	now = self; mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := U._view(); _sheet = Panel.new(); _sheet.add_theme_stylebox_override("panel", Look.paper()); _sheet.size = Vector2(W, H); _sheet.position = Vector2(56, (v.y - H) * 0.5); add_child(_sheet)

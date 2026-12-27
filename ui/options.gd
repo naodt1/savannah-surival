@@ -6,7 +6,7 @@ const DEF := {
 	full = false, res = 0, shadows = 2, grass = 1, edges = 1, corners = true, fps = 1, bright = 1.0,
 	mouse = 1.0, stick = 1.0, flip = false, run_once = false, stalk_once = false, follow = true,
 	size = 1, colours = 0, subs = true, compass = true, mini = true, paws = true, names = true, motion = true, prompts = true, shake = true, wide = 58.0, rate = false,
-	natural = false, cars = 1, tips = true, need = 1, wounds = 1, day = 1, save = 1}
+	natural = false, cars = 1, tips = true, need = 1, wounds = 1, day = 1, save = 1, updates = true}
 ## [action, name, its keys: the first can be changed, the others stay as spares]
 const KEYS := [["forward", "Walk forward", [KEY_W, KEY_UP]], ["back", "Walk back", [KEY_S, KEY_DOWN]], ["left", "Walk left", [KEY_A, KEY_LEFT]], ["right", "Walk right", [KEY_D, KEY_RIGHT]], ["sprint", "Run", [KEY_SHIFT]], ["jog", "Trot", [KEY_F]], ["stalk", "Stalk low", [KEY_CTRL, KEY_C]], ["jump", "Leap", [KEY_SPACE]], ["rest", "Sit, lie down", [KEY_X]],
 	["lock", "Choose an animal", [KEY_TAB]], ["attack", "Attack, eat, drink", [KEY_E]], ["carry", "Carry a kill", [KEY_G]], ["roar", "Roar", [KEY_R]], ["ask", "Family commands", [KEY_Q]], ["stay", "Quick: wait, follow", [KEY_T]], ["family", "Quick: follow me", [KEY_Z]], ["cubs", "Quick: cubs hide", [KEY_K]],
