@@ -10,6 +10,11 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.5, Released on itch.io (branch `park`)
+
+- Everything since 2.0 in one release: see the sections below, and `itch.io/release 3.5.0` for the files and the devlogs.
+- **The lesson cards stand above the paw**, smaller, so that the middle of the screen stays free.
+
 ### 3.4.4, Ratings and updates (branch `park`)
 
 - **Rate the game** in the main menu opens the rating page on itch.io.
