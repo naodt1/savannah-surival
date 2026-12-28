@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cegf42gutqdhc"
-path="res://.godot/imported/elephant_horn.png-d997ca52b1749e815e3aba181750213d.ctex"
+uid="uid://bvvokube2rvb3"
+path="res://.godot/imported/crocodile_Eyes.png-2c3d7b0cb80abda8c2fb53aaa904b2e1.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "9e60167b82e13853b041a431f524a4a7"
 }
 
 [deps]
 
-source_file="res://prey/elephant_horn.png"
-dest_files=["res://.godot/imported/elephant_horn.png-d997ca52b1749e815e3aba181750213d.ctex"]
+source_file="res://world/crocodile_Eyes.png"
+dest_files=["res://.godot/imported/crocodile_Eyes.png-2c3d7b0cb80abda8c2fb53aaa904b2e1.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -12,13 +12,13 @@ const DUTY: Array[float] = [0.75, 0.70, 0.63, 0.46, 0.33, 0.225, 0.165, 0.12]
 const WALK: Array[float] = [0.0, 0.23, 0.50, 0.73]
 const TROT: Array[float] = [0.0, 0.50, 0.50, 1.00]
 const GALLOP: Array[float] = [0.0, 0.40, 0.11, 0.53]     # transverse gallop, one gathered airborne moment
-const SPECIES := {wildebeest = [0.27, 1.25, 1.35], buffalo = [0.42, 1.52, 1.30], zebra = [0.27, 1.33, 0.0], impala = [0.17, 0.88, 0.0], warthog = [0.17, 0.70, 0.0], hyena = [0.17, 0.86, 0.0], elephant = [0.64, 2.62, 1.0], giraffe = [0.30, 2.92, 1.0], rhino = [0.46, 1.52, 0.0], leopard = [0.13, 0.66, 1.0], cheetah = [0.115, 0.84, 1.0], cattle = [0.285, 1.28, 0.0]}      # half width, back height, neck stretch when grazing (0 = work it out)
+const SPECIES := {wildebeest = [0.27, 1.25, 1.35], buffalo = [0.42, 1.52, 1.30], zebra = [0.27, 1.33, 0.0], impala = [0.17, 0.88, 0.0], warthog = [0.17, 0.70, 0.0], hyena = [0.17, 0.86, 0.0], elephant = [0.66, 2.62, 1.0], giraffe = [0.34, 2.90, 1.0], rhino = [0.46, 1.52, 0.0], leopard = [0.13, 0.66, 1.0], cheetah = [0.115, 0.84, 1.0], cattle = [0.285, 1.28, 0.0]}      # half width, back height, neck stretch when grazing (0 = work it out)
 signal hoof_landed(pos: Vector3, strength: float)
 ## What sets a species apart. size: leg length against a wildebeest; g: how neck, throat, head and back bend to feed; step: length of stride;
 ## amble: never leaves the walk, however fast (elephants cannot gallop); walk / gallop: footfalls; trot: 0 skips it; bend: how much the back works in a gallop; nod: how far the neck swings
 const TRAIT := {
-	elephant = {size = 1.88, g = Vector4(0.04, 0.05, 0.10, 0.0), amble = true, step = 0.80, bend = 0.0, fold = 0.62},
-	giraffe = {size = 2.24, g = Vector4(0.42, 0.26, -0.16, 0.0), walk = [0.0, 0.13, 0.50, 0.63], trot = 0.0, step = 0.66, bend = 0.45, nod = 1.9, fold = 0.8},
+	elephant = {size = 1.78, g = Vector4(0.04, 0.05, 0.10, 0.0), amble = true, step = 0.80, bend = 0.0, fold = 0.62},
+	giraffe = {size = 2.06, g = Vector4(0.42, 0.26, -0.16, 0.0), walk = [0.0, 0.16, 0.50, 0.66], gallop = [0.0, 0.66, 0.14, 0.46], trot = 0.0, step = 0.66, bend = 0.45, nod = 1.9, fold = 0.8},
 	cattle = {bend = 0.7, step = 0.95, nod = 1.3},
 	rhino = {bend = 0.55, fold = 0.75, step = 0.92},
 	leopard = {size = 0.51, g = Vector4(0.75, 0.85, 0.35, 0.0), gallop = [0.0, 0.62, 0.12, 0.50], bend = 1.8, cat = true, rise = 0.022, reach = Vector2(0.055, 0.03)},
@@ -29,6 +29,9 @@ var perch := false                                       # on a branch: the tail
 var trunk_up := 0.0                                      # elephants: 0 hanging .. 1 raised to trumpet
 var _tu := 0.0; var _bite_t := randf() * 9.0; var _lay := 0.0
 var species := "wildebeest"
+# the artist's movements for neck, head, jaw, ears, trunk and tail; legs and body stay with the ground
+var _clips := {}; var _slot := {}; var _turn: Array[Quaternion] = []; var _own := 0.0; var _laps := randi() % 2; var _far := false
+var strike := -1.0                                       # elephants: seconds into a blow with the tusks, below zero when not
 var ground: Callable                                     # (x, z) -> height
 var speed := 0.0
 var yaw_rate := 0.0
@@ -94,6 +97,9 @@ func _ready() -> void:
 	elif species == "cheetah": Eyeshine.on(skel, Vector3(0.052, 0.960, -0.864), 0.0105)
 	while id.has("tail%d" % (_tails + 1)): _tails += 1
 	while id.has("trunk%d" % (_trunks + 1)): _trunks += 1
+	if skel.has_meta("clips"):
+		_clips = skel.get_meta("clips"); var mv: PackedStringArray = skel.get_meta("move"); _turn.resize(mv.size())
+		for i in mv.size(): _slot[mv[i]] = i; _turn[i] = Quaternion()
 	if _stretch == 0.0: _fit()
 	else: size = tr.get("size", 1.0); _g = tr.get("g", _g)
 	reset_pose()
@@ -128,6 +134,7 @@ func update_rig(dt: float) -> void:
 	_lay = _damp(_lay, lie * (1.0 - fall), 2.2, dt); var mw := smoothstep(0.05, 0.6, v) * (1.0 - fall)
 	var stride := _tab(STRIDE, v) * size * _step * (1.0 - 0.26 * smoothstep(0.10, 0.45, absf(_slope)) * (1.0 - 0.4 * gal)); var duty := _tab(DUTY, v); if _amble: duty = maxf(duty, 0.54)
 	var freq := real / stride if moving else 0.0
+	if phase + freq * dt >= 1.0: _laps += 1
 	phase = fposmod(phase + freq * dt, 1.0); var ph := phase * TAU
 	_graze = _damp(_graze, graze * (1.0 - fall), 3.2, dt); _alert = _damp(_alert, alert, 5.0, dt); _curve = _damp(_curve, clampf(yaw_rate * 0.22, -0.32, 0.32), 5.0, dt)
 	_tup = _damp(_tup, 1.0 if species == "warthog" and v > 3.2 and fall <= 0.0 else 0.0, 4.0, dt)
@@ -261,6 +268,14 @@ func _head(dt: float, g: Transform3D, ph: float, walk_w: float, trot_w: float, g
 	var neck := -0.16 * walk_w * mw * (1.0 - _alert) - 0.10 * trot_w * mw - 0.14 * gal + 0.24 * _alert + sin(_time * 8.0) * 0.28 * struggle; var base := pitch * 0.45 + neck + nod; var tw := sin(_time * 6.3) * 0.4 * struggle; var k := lerpf(1.0, _stretch, _graze)
 	var c: int = id.chest; var gsw := sin(_time * 0.45) * 0.22 * _graze
 	var n1 := _euler(base * 0.7 - _g.x * _graze, _look.x * 0.28 + gsw * 0.5 + tw * 0.4, 0); var n2 := _euler(base - _g.y * _graze + _look.y * 0.3, _look.x * 0.6 + gsw + tw * 0.8, 0); var hd := _euler(base * 0.35 - nod * 0.5 - _g.z * _graze + chew + _look.y * 0.8 + 0.10 * _alert, _look.x + gsw + tw, sin(_time * 5.1) * 0.3 * struggle)
+	var own := false
+	if not _clips.is_empty():
+		_own = _damp(_own, 1.0 if fall <= 0.0 and struggle < 0.05 else 0.0, 5.0, dt); own = _own > 0.01
+		if own:
+			_mix(dt, mw, gal if not _amble else smoothstep(2.2, 4.2, speed)); var al := _alert * (1.0 - _tu)
+			n1 = _toward(n1, _euler(pitch * 0.45 + 0.17 * al + 0.10 * _haul, _look.x * 0.28, 0) * Basis(_turn[_slot.neck1]))
+			n2 = _toward(n2, _euler(pitch * 0.45 + 0.20 * al + _look.y * 0.3, _look.x * 0.6, 0) * Basis(_turn[_slot.neck2]))
+			hd = _toward(hd, _euler(pitch * 0.30 + _look.y * 0.8 + 0.06 * al, _look.x, 0) * Basis(_turn[_slot.head]))
 	if fall > 0.0:
 		var e := smoothstep(0.34, 0.80, fall); var fb := _F.basis; var late := smoothstep(0.58, 0.80, fall) - 0.30 * sin(PI * clampf((fall - 0.80) / 0.14, 0.0, 1.0))      # the head comes down last and bounces once
 		n1 = Basis(n1.get_rotation_quaternion().slerp((Basis(Vector3.RIGHT, -0.32 * late) * fb).get_rotation_quaternion(), e)); n2 = Basis(n2.get_rotation_quaternion().slerp((Basis(Vector3.RIGHT, -0.36 * late) * fb).get_rotation_quaternion(), e))
@@ -274,22 +289,57 @@ func _head(dt: float, g: Transform3D, ph: float, walk_w: float, trot_w: float, g
 	for s in ["L", "R"]:
 		var sg := 1.0 if s == "R" else -1.0; var fl := maxf(0.0, sin(_time * 1.7 + sg * 2.0) - 0.93) * 6.0 * (1.0 - fall)
 		if _trunks: _child(id["ear_" + s], id.head, _bas[id.head] * Basis(Vector3.UP, sg * (0.95 * _alert + (0.10 + 0.13 * sin(_time * 1.5 + sg * 0.3)) * (1.0 - _alert) * (1.0 - fall) + 0.05 * sin(_time * 5.0) * _alert)) * Basis(Vector3.RIGHT, 0.06 * sin(_time * 1.5 - 0.9)))
+		if _trunks and own:                                     # the artist's flapping, and spread wide when it means it
+			var i: int = id["ear_" + s]; _bas[i] = _toward(_bas[i], _bas[id.head] * Basis(Vector3.UP, sg * 0.85 * _alert * (1.0 - _tu)) * Basis(_part("ear_" + s, "head")))
+		elif own: _child(id["ear_" + s], id.head, _bas[id.head] * Basis(_part("ear_" + s, "head")) * Basis(Vector3.UP, sg * (0.3 * _alert - fl)))
 		else: _child(id["ear_" + s], id.head, _bas[id.head] * Basis(Vector3.UP, sg * (0.45 * _alert - 0.45 * gal - fl)) * Basis(Vector3.BACK, sg * (0.2 * _alert - 0.25 * _graze)))
+		if id.has("ear2_" + s): _child(id["ear2_" + s], id["ear_" + s], _bas[id["ear_" + s]] * (Basis(_part("ear2_" + s, "ear_" + s).slerp(Quaternion(), 1.0 - _own)) if own else Basis()) * Basis(Vector3.UP, -sg * 0.22 * _alert))
+	if id.has("jaw"): _child(id.jaw, id.head, _bas[id.head] * (Basis(_part("jaw", "head").slerp(Quaternion(), 1.0 - _own)) if own else Basis(Vector3.RIGHT, -0.16 * clampf(struggle + fall * 0.5, 0.0, 1.0))))
 	if _trunks: _trunk(dt, walk_w * mw, ph)
+func _toward(a: Basis, b: Basis) -> Basis: return b if _own > 0.995 else Basis(a.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), _own))
+## How a part is turned against the part it hangs from.
+func _part(n: String, on: String) -> Quaternion: return _turn[_slot[on]].inverse() * _turn[_slot[n]]
+## Standing, walking, running, feeding, threatening: blended into one set of turns. Walk and run keep step with the feet.
+func _mix(dt: float, mw: float, run: float) -> void:
+	_tu = _damp(_tu, maxf(trunk_up, 1.0 if strike >= 0.0 else 0.0), 4.0, dt)
+	if strike >= 0.0: strike += dt; if strike > 1.7: strike = -1.0
+	var w := [["idle", 1.0, _time], ["eat", _graze, _time], ["walk", mw * (1.0 - run), -1.0], ["run", mw * run, -1.0]]; if _clips.has("fight"): w.append(["fight", _tu, 2.55 + strike if strike >= 0.0 else 1.65 + 0.25 * sin(_time * 1.6)])
+	var from := 0                                             # what is fully covered by a later one need not be worked out
+	for i in w.size(): if w[i][1] > 0.99: from = i
+	for i in range(from, w.size()):
+		var k: float = w[i][1]; if k < 0.01: continue
+		var c: Dictionary = _clips[w[i][0]]; var n: int = c.frames; var t: float = w[i][2]; var x := fposmod(t / float(c.secs), 1.0) * n if t >= 0.0 else fposmod((phase + float(c.start) + _laps) / float(c.cycles), 1.0) * n
+		var f0 := int(x) % n; var f1 := (f0 + 1) % n; var u := x - floorf(x); var d: PackedFloat32Array = c.turns; var m := _turn.size()
+		for j in range(3, m):
+			var a := (f0 * m + j) * 4; var b := (f1 * m + j) * 4; var q0 := Quaternion(d[a], d[a + 1], d[a + 2], d[a + 3]); var q1 := Quaternion(d[b], d[b + 1], d[b + 2], d[b + 3])
+			if q0.dot(q1) < 0.0: q1 = -q1
+			var q := Quaternion(lerpf(q0.x, q1.x, u), lerpf(q0.y, q1.y, u), lerpf(q0.z, q1.z, u), lerpf(q0.w, q1.w, u)).normalized(); _turn[j] = q if i == from else _turn[j].slerp(q, k)
+		if i == from: for j in 3: var a := (f0 * m + j) * 4; _turn[j] = Quaternion(d[a], d[a + 1], d[a + 2], d[a + 3]).normalized()
+static func _along(t: Array, q: float) -> float: var x := q * (t.size() - 1); var i := mini(int(x), t.size() - 2); return lerpf(t[i], t[i + 1], x - i)
 ## The trunk: hangs and sways, plucks grass and curls it to the mouth, reaches out to smell, or goes up to trumpet.
 func _trunk(dt: float, walk: float, ph: float) -> void:
-	_tu = _damp(_tu, trunk_up, 4.0, dt); _bite_t += dt * _graze; var c := fposmod(_bite_t, 7.0); var curl := smoothstep(2.6, 4.0, c) * (1.0 - smoothstep(5.2, 6.6, c)) * _graze * (1.0 - _tu); var pull := smoothstep(0.6, 1.4, c) * (1.0 - smoothstep(1.9, 2.6, c)) * _graze
+	if _clips.is_empty(): _tu = _damp(_tu, trunk_up, 4.0, dt)
+	_bite_t += dt * _graze; var c := fposmod(_bite_t, 7.0); var curl := smoothstep(2.6, 4.0, c) * (1.0 - smoothstep(5.2, 6.6, c)) * _graze * (1.0 - _tu); var pull := smoothstep(0.6, 1.4, c) * (1.0 - smoothstep(1.9, 2.6, c)) * _graze
 	var b := _bas[id.head]; var level := -b.get_euler().x * 0.7      # hangs by its own weight, whatever the head does
+	var sm := 0.0
 	for i in _trunks:
-		var q := float(i) / (_trunks - 1); var up: float = [0.95, 0.75, 0.35, -0.55, -0.75][i] * _tu; var smell: float = [0.10, 0.22, 0.30, 0.35, 0.30][i] * _alert * (1.0 - _tu)
-		var p := (level if i == 0 else 0.0) + up + smell - (0.18 + 0.72 * q) * curl + sin(_time * 3.0 + i) * 0.05 * pull + (0.10 * q) * pull + sin(ph * 2.0 - 0.6 * i) * 0.035 * walk + sin(_time * 7.0 + i) * 0.25 * struggle - 0.12 * fall
-		b = b * _euler(p, 0, (sin(_time * 0.7 - q * 1.4) * 0.05 + sin(ph - q * 1.6) * 0.07 * walk) * (1.0 - _tu)); _child(id["trunk%d" % (i + 1)], id.head if i == 0 else id["trunk%d" % i], b)
+		var q := float(i) / (_trunks - 1); var part := 5.0 / _trunks; var up := _along([0.95, 0.75, 0.35, -0.55, -0.75], q) * _tu * part * (1.0 - _own); var smell := _along([0.10, 0.22, 0.30, 0.35, 0.30], q) * _alert * (1.0 - _tu) * part
+		var p := (level if i == 0 else 0.0) + up + smell + part * (-(0.18 + 0.72 * q) * curl + sin(_time * 3.0 + q * 4.0) * 0.05 * pull + (0.10 * q) * pull + sin(ph * 2.0 - 2.4 * q) * 0.035 * walk + sin(_time * 7.0 + q * 4.0) * 0.25 * struggle - 0.12 * fall)
+		if _own > 0.01:                                          # it hangs by its own weight: only the turn of the head goes into it, not the hill
+			sm += smell; var mine := _euler(sm, _look.x, 0) * Basis(_turn[_slot["trunk%d" % (i + 1)]]); b = _toward(b * _euler(p, 0, 0), mine) if _own < 0.995 else mine; _child(id["trunk%d" % (i + 1)], id.head if i == 0 else id["trunk%d" % i], b); continue
+		b = b * _euler(p, 0, (sin(_time * 0.7 - q * 1.4) * 0.05 + sin(ph - q * 1.6) * 0.07 * walk) * (1.0 - _tu) * part); var ti: int = id["trunk%d" % (i + 1)]; _child(ti, id.head if i == 0 else id["trunk%d" % i], b)
+		if fall > 0.4:                                           # it comes to rest on the ground, not in it
+			var d := b * (_tips[ti] - rest[ti]); var lack := lerpf(0.17, 0.08, q) - (pos[ti].y + d.y)
+			if lack > 0.0: b = Basis(Quaternion(d.normalized(), Vector3(d.x, d.y + lack, d.z).normalized())) * b; _bas[ti] = b
 func _tail(ph: float, gal: float, mw: float) -> void:
 	var b := _bas[id.pelvis]; var sw := (sin(_time * 1.9) * 0.22 + maxf(0.0, sin(_time * 0.6) - 0.6) * sin(_time * 8.0) * 0.9) * (1.0 - gal) * (1.0 - fall) + sin(ph) * 0.2 * gal
 	if _tails > 3:                                           # a cat: long, low, lifted at the tip, a rudder at speed
 		for i in _tails:
 			var q := float(i) / _tails; var bend := (-0.10 + 0.17 * q) * (1.0 - 0.6 * gal) - (0.16 if i < 2 else -0.05) * gal * mw + (-0.12 if perch and i < 3 else 0.0) + (0.42 if i == 0 else -0.02) * _lay * float(not perch); var side := sin(_time * 1.3 - q * 2.6) * 0.07 * (1.0 - 0.5 * gal) + _curve * -0.5 * (0.4 + gal) + sin(ph - q * 2.0) * 0.05 * mw
 			b = b * _euler(bend * (1.0 - fall), side * (1.0 - fall), 0.0); _child(id["tail%d" % (i + 1)], id.pelvis if i == 0 else id["tail%d" % i], b)
+		return
+	if _own > 0.01:
+		for i in 3: var mine := _bas[id.pelvis] * Basis(_part("tail%d" % (i + 1), "pelvis")); b = _toward(_bas[id.pelvis], mine); _child(id["tail%d" % (i + 1)], id.pelvis if i == 0 else id["tail%d" % i], b)
 		return
 	for i in 3:
 		b = b * _euler(-(0.55 * gal * mw + 0.10 * mw) / (1.0 + i * 0.4) * (1.0 - fall), 0, sw * (0.5 + 0.35 * i)); if i == 0: b = Basis(b.x.normalized(), -2.75 * _tup) * b

@@ -1,7 +1,7 @@
 extends SceneTree
 ## build_tools/out/<name>_static.bin -> res://world/<name>.res
 func _init() -> void:
-	for nm in ["crocodile", "guineafowl"]:
+	for nm in ["guineafowl"]:
 		var f := FileAccess.open(ProjectSettings.globalize_path("res://build_tools/out/%s_static.bin" % nm), FileAccess.READ); var n := f.get_32(); var ni := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX)
 		for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
 			var d := f.get_buffer(n * 12).to_float32_array(); var o := PackedVector3Array(); o.resize(n)

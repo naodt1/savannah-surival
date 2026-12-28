@@ -1,5 +1,5 @@
 shader_type spatial;
-// guineafowl wings (COLOR.r marks them) and the crocodile's side-to-side swim
+// guineafowl wings (COLOR.r marks them)
 render_mode cull_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform bool bird = false;

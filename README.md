@@ -10,6 +10,14 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.6, New giants and a living tail (branch `park`)
+
+- **New elephant, giraffe and crocodile**, by Animal Animator (see the credits). Elephants and giraffes keep the game's own legs, falls and carcasses; neck, head, jaw, ears, trunk and tail follow the artist's movements. Bulls live alone and carry long tusks, cows have small ones, calves none.
+- **Crocodiles move**: they bask with open jaws, shut them and watch you when you come near, walk into the water, float with eyes and back above it, lunge, and roll after a bite.
+- **The lion's tail** is a chain with weight (`_update_tail` in `lion/lion_rig.gd`). It sways in step with the hips, streams behind him on the run, swings out in turns, lashes when he is angry, twitches at the tip when he stalks, swishes at flies, and lies curled on the ground when he rests. The tuft is fuller and grows out of the coat.
+- **Carcasses**: the legs of an eaten animal no longer turn inside out.
+- `build_tools/import_beasts.py` and `import_croc.py` make the game's files from the downloaded models (`build_tools/out/models`, not in git); `beast_studio.tscn` photographs one animal in every movement; `groom.py -- tuft` grows only the tuft.
+
 ### 3.5, Released on itch.io (branch `park`)
 
 - Everything since 2.0 in one release: see the sections below, and `itch.io/release 3.5.0` for the files and the devlogs.
@@ -193,7 +201,7 @@ Wildebeest outrun the lion over distance. Buffalo are slower but charge, and her
 | Giraffes | behind, to the right | browse the acacias. Alone you will mostly be kicked off; with the pride you can bring one down |
 | Leopard | behind, to the left | by day on a bough, at night after impala and warthog. Runs up its tree from lions |
 | Cheetahs | right | sprint impala down at up to 95 km/h, and leave the kill to a lion or to hyenas |
-| Crocodiles | the waterhole | bask on the bank, slide in when you come near, and bite whoever wades in |
+| Crocodiles | the waterhole | bask on the bank, slide in when you come near, bite whoever wades in, and roll |
 | Guineafowl | long grass | burst out at your feet and warn nearby herds |
 | Vultures | the sky by day | circle over a kill |
 
@@ -220,7 +228,8 @@ Look towards a herd and press Q. She circles round it, crouches, and waits. Stal
 ## Credits and licence
 Animal models and textures: "ULTIMATE ANIMAL PACK | 100 ANIMALS | 50% OFF" by WildMesh 3D
 (https://sketchfab.com/3d-models/ultimate-animal-pack-100-animals-50-off-aaa579e037ee47c5b89df5d5f7a7e35a),
-licensed CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/). Changed here: rigged, re-posed, mane and fur added. The zebra is the pack's horse repainted, the impala its deer repainted with horns added, the crocodile its alligator.
+licensed CC BY-NC 4.0 (http://creativecommons.org/licenses/by-nc/4.0/). Changed here: rigged, re-posed, mane and fur added. The zebra is the pack's horse repainted, the impala its deer repainted with horns added.
+Elephant, giraffe and crocodile: "African Elephant Bull - Rigged & Animated" (https://sketchfab.com/3d-models/african-elephant-bull-rigged-animated-436483857ce84c77bd0f6c76fb3d4d2d), "Reticulated Giraffe - Rigged & Animated" (https://sketchfab.com/3d-models/reticulated-giraffe-rigged-animated-b8a7cf34d2614b8c93e76d5300f9aaaa) and "Nile Crocodile (Crocodylus niloticus) Animated" (https://sketchfab.com/3d-models/nile-crocodile-crocodylus-niloticus-animated-e1c06a4e9d7044a1a72f4e5933b1a5a2) by Animal Animator (https://sketchfab.com/animalanimator), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed here: fewer triangles, new texture layout, elephant and giraffe fitted to the game's own skeleton, smaller tusks for the cows.
 Night ambience: "African Savannah at night with village party in background" by NS21acs, https://freesound.org/s/554292/ (CC BY-NC 3.0).
 Lion voice: "RoarOfLion(son2)" by iut_Paris8, https://freesound.org/s/567803/ (CC0); "Lion Snarl Growl" by soundzee and "Lion Roaring Sound Effect" by engyclick, both from Pixabay (Pixabay Content License).
 Ambience: "African Savanna 2" by freesound_community, from Pixabay (Pixabay Content License). Trimmed by `build_tools/cut_recordings.py`.

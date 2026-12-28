@@ -18,7 +18,7 @@ func think(dt: float, lions: Array[Lion]) -> void:
 			want = (v + Vector2(foe.velocity.x, foe.velocity.z) * clampf(d / 16.0, 0.0, 0.6)).normalized(); goal = float(k.top) * lerpf(0.16, 1.0, smoothstep(0.35, 0.9, want.dot(fwd()))); rig.alert = 1.0; rig.look_at_point = foe.position + Vector3.UP * 0.5
 			if bluff and d < 5.5 + float(LONG[kind]) * s: state = ALERT; _timer = 3.0; g.anger = maxf(g.anger, 0.5); say()
 			elif (speed > 2.0 or d < float(LONG[kind]) * s + 0.6 and want.dot(fwd()) > 0.75) and tip.distance_to(lp) < 1.4 * s and foe.position.y - position.y < 2.0:
-				foe.knocked(Vector3(fwd().x, 0, fwd().y) * (6.0 + speed * 0.55), 0.34 if kind == "elephant" else 0.27, "horn"); say(); state = ALERT; _timer = 4.0; g.anger = 0.45
+				foe.knocked(Vector3(fwd().x, 0, fwd().y) * (6.0 + speed * 0.55), 0.34 if kind == "elephant" else 0.27, "horn"); say(); rig.strike = 0.0 if kind == "elephant" else -1.0; state = ALERT; _timer = 4.0; g.anger = 0.45
 			elif _timer <= 0.0 or d > 55.0 or d < 9.0 and speed > 3.5 and want.dot(fwd()) < -0.1: state = ALERT; _timer = 2.5; g.anger = minf(g.anger, 0.6)
 	elif young and g.anger > 0.12 and l != null:                       # behind the nearest grown one, on the side away from him
 		state = ALERT; rig.graze = 0.0; var m: Prey = null; var bd := INF

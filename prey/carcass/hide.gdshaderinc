@@ -1,4 +1,4 @@
-void lie(inout vec3 vertex, vec3 normal){ float o=turn(r); float s=r.x*side/trunk.z; vertex-=normal*trunk.z*0.09*smoothstep(0.30,-0.02,o-reach())*step(0.0,reach())*smoothstep(-0.2,0.4,s); }
+void lie(inout vec3 vertex, vec3 normal){ float o=turn(r); float s=r.x*side/trunk.z; vertex-=normal*tail()*trunk.z*0.09*smoothstep(0.30,-0.02,o-reach())*step(0.0,reach())*smoothstep(-0.2,0.4,s); }
 // Blood on the coat: round the hole, and at the throat, from where it runs down to the ground.
 float bloody(){
 	vec3 q=r/unit()+seed*5.0; float n=n3(q*16.0)*0.6+n3(q*48.0)*0.4; float e=reach(); float b=0.0;

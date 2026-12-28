@@ -80,6 +80,9 @@ def scatter(mask,count):
     p=area*mask; p=p/p.sum(); t=rng.choice(len(F),count,p=p); r=rng.random((count,2)); fl=r.sum(1)>1; r[fl]=1-r[fl]
     b=np.stack([1-r.sum(1),r[:,0],r[:,1]],1); g=lambda a:(a[F[t]]*b[:,:,None]).sum(1); return g(V),nrm(g(N)),nrm(g(T)),g(W)
 hv,hn,ht,hc,hw,hu,hx_,hf=[],[],[],[],[],[],[],[]; hcount=0
+def flush(name):
+    global hv,hn,ht,hc,hw,hu,hx_,hf,hcount
+    write(name,np.array(hv),np.array(hn),np.array(ht),np.array(hc),np.array(hw),np.array(hf),UV=np.array(hu),X=np.array(hx_)); hv,hn,ht,hc,hw,hu,hx_,hf=[],[],[],[],[],[],[],[]; hcount=0
 def strip(root,nr,flow,L,width,cr,ct,w,seg=6,lift=.7,grav=.22,flowk=.25,col_h=.020,jit=.25,tile=None,stiff=0.,pull=0.,wave=0.):
     global hcount
     d=nrm(nr*lift+flow*.7+rng.normal(0,jit,3)*.6); wp=rng.uniform(0,6.3); p=root-nr*.004; sl=L/seg; P=[p]
@@ -98,6 +101,23 @@ def strip(root,nr,flow,L,width,cr,ct,w,seg=6,lift=.7,grav=.22,flowk=.25,col_h=.0
             hv.append(P[i]+s*k*wd*.5); hn.append(nrm(on+s*k*.12)); ht.append(tang[i]); hc.append(np.append(cr*(1-t)+ct*t,0.)); hw.append(w); hu.append(((tile+(k+1)/2)/4,t)); hx_.append((t,L,ph,stiff))
         if i<seg: q=b+2*i; hf.extend([(q,q+1,q+2),(q+1,q+3,q+2)])
     hcount+=2*(seg+1)
+# tail tuft (both sexes carry one): the coat darkens and lengthens over the last hand's breadth, then a full brush, thick in the middle, that ends in a point
+def tuft():
+    te=tails[BI['tail7']]; td=nrm(te-heads[BI['tail6']]); back=(te-cen)@td; near=np.linalg.norm(cen-te,axis=1)
+    ax=[heads[BI['tail%d'%i]] for i in (4,5,6,7)]+[te]; seg=[(p,q) for p,q in zip(ax,ax[1:])]
+    def along(p):      # way to the tip along the tail, and the direction there
+        best=(9,0,td); rest_=sum(np.linalg.norm(q-p_) for p_,q in seg)
+        for p_,q in seg:
+            l=np.linalg.norm(q-p_); u=np.clip((p-p_)@(q-p_)/l/l,0,1); e=np.linalg.norm(p-p_-(q-p_)*u); best=min(best,(e,rest_-l*u,nrm(q-p_)),key=lambda x:x[0]); rest_-=l
+        return best
+    far=np.array([along(c)[:2] if n<.40 else (9,9) for c,n in zip(cen,near)]); on=far[:,0]<.06
+    for lo,hi,n in ((.075,.21,300),(-.01,.085,620)):
+        P_,N_,T_,W_=scatter((on&(far[:,1]>=lo)&(far[:,1]<hi)).astype(float),n)
+        for i in range(n):
+            _,s_,dr=along(P_[i]); dark=float(sstep(.21,.075,s_)); k=rng.uniform(.80,1.15)*.5; full=lo<0; L_=(.055+.105*rng.random()**1.3) if full else (.035+.060*dark)*rng.uniform(.8,1.2)
+            root=A(k*.8,.10+.80*dark if not full else rng.uniform(.80,1.),0); strip(P_[i],N_[i],dr,L_,rng.uniform(.011,.018),root,np.array([k*1.1,min(1.,root[1]+.12),0]),W_[i],7 if full else 4,.60 if full else .14,.04,.34,.004,.10 if full else .06,pull=-N_[i]*(.13 if full else 0.),wave=.05)
+    flush('tuft')
+if 'tuft' in __import__('sys').argv: hv,hn,ht,hc,hw,hu,hx_,hf=[],[],[],[],[],[],[],[]; hcount=0; rng=np.random.default_rng(11); tuft(); raise SystemExit
 mc=mane_mask(cen); rc=mane_reach(cen); earw=(W[:,BI['ear_R']]+W[:,BI['ear_L']])[F].max(1); nx=nrm(heads[BI['head']]-heads[BI['neck1']])
 top=sstep(1.06,1.14,cen[:,2]); lips=np.linalg.norm(np.stack([np.abs(cen[:,0]),cen[:,1],cen[:,2]],1)-A(.055,1.055,.885),axis=1)<.062; er=np.abs(heads[BI['ear_L']]); ears=(np.linalg.norm(np.stack([np.abs(cen[:,0]),cen[:,1],cen[:,2]],1)-er,axis=1)<.075)&(cen[:,1]>er[1]+.012); mc=mc*~lips*~ears          # none at the corners of the mouth or in front of the ears
 g=[scatter((earw<.05+.40*top)*(mc>.35)*(rc<.03)*(.35+mc)*(1+1.2*((cen-EM)[:,1]>-.24)+1.3*top+2.0*top*(np.abs(cen[:,0])>.055)),8200),scatter((earw<.05)*(mc>.35)*(rc>=.03)*(1.15-.5*rc),2900)]
@@ -125,14 +145,8 @@ def muscle(P):
 mu=muscle(P_)
 for i in range(len(P_)):
     for k in range(16): hc[i*16+k][3]=mu[i]
-def flush(name):
-    global hv,hn,ht,hc,hw,hu,hx_,hf,hcount
-    write(name,np.array(hv),np.array(hn),np.array(ht),np.array(hc),np.array(hw),np.array(hf),UV=np.array(hu),X=np.array(hx_)); hv,hn,ht,hc,hw,hu,hx_,hf=[],[],[],[],[],[],[],[]; hcount=0
 flush('mane')
-# tail tuft (both sexes carry one)
-te=tails[BI['tail7']]; m=(np.linalg.norm(cen-te,axis=1)<.13).astype(float); P_,N_,T_,W_=scatter(m,240); td=nrm(te-heads[BI['tail6']])
-for i in range(240): c=M_BLACK*A(rng.uniform(.6,1.4),1,1); strip(P_[i],N_[i],td,rng.uniform(.05,.10),.020,c*A(.7,1,1),c,W_[i],5,.35,.10,.4,.004,.2)
-flush('tuft')
+tuft()
 # strand texture: four card variants, tapered strands; r=shade g=root-to-tip id a=coverage
 TW,TH=2048,1024; img=np.zeros((TH,TW,4),np.float32); img[...,0]=.5; yy=np.arange(TH)/TH
 img[...,1]=.5

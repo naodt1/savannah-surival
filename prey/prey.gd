@@ -70,12 +70,13 @@ func _ready() -> void:
 	_hoof = AudioStreamPlayer3D.new(); _hoof.stream = load("res://audio/step_hoof.wav"); _hoof.unit_size = 5.0; _hoof.max_polyphony = 3; add_child(_hoof); rig.reset_pose()
 	if herd.young_at(herd.members.size()): var q: Array = YOUNG[kind]; scale = Vector3.ONE * randf_range(q[0], q[1])
 	elif kind == "elephant" and herd.count == 1: scale = Vector3.ONE * randf_range(1.12, 1.2)      # an old bull, by himself
+	if kind == "elephant": rig.skel.get_node("Horn").visible = herd.count == 1; rig.skel.get_node("Horn 2").visible = herd.count != 1      # herds are cows and their calves; bulls live alone
 	sized()
 ## Its size decides whether it is a calf. Called again when a saved size has been put back.
 func sized() -> void:
 	young = YOUNG.has(kind) and scale.x < 0.76; k = KIND[kind]; if not young: return
 	k = k.duplicate(); k.meat *= 0.22; k.hold = {elephant = 8.0, giraffe = 3.6, rhino = 5.5, cattle = 2.0}[kind]; k.drain = {elephant = 0.34, giraffe = 0.15, rhino = 0.26, cattle = 0.10}[kind]; k.top *= 0.92; meat = minf(meat, k.meat)
-	var h := rig.skel.get_node_or_null("Horn"); if h: h.visible = false      # no tusks or horns yet
+	for n: String in ["Horn", "Horn 2"]: var h := rig.skel.get_node_or_null(n); if h: h.visible = false      # no tusks or horns yet
 ## What to call it on the screen.
 func title() -> String: return kind.capitalize() + (" calf" if young else "")
 func girth() -> float: return (float(BULK.get(kind, rig.half_width)) if down() else rig.half_width) * (scale.x if young else 1.0)

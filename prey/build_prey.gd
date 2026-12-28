@@ -15,7 +15,11 @@ func _init() -> void:
 			sk.add_bone(b.name); sk.set_bone_parent(i, pa); sk.set_bone_rest(i, Transform3D(Basis(), heads[i] - (heads[pa] if pa >= 0 else Vector3.ZERO)))
 			sk.set_bone_meta(i, "tail", Vector3(b.tail[0], b.tail[1], b.tail[2])); skin.add_named_bind(b.name, Transform3D(Basis(), -heads[i]))
 		sk.reset_bone_poses()
-		for part: String in ["body", "horn", "horn2", "horn3", "eye", "hair"]:
+		if rig.has("clips"):                                     # movements made by the artist: turns away from the rest pose
+			var clips := {}
+			for c: String in rig.clips: var q: Dictionary = rig.clips[c]; clips[c] = {secs = float(q.secs), frames = int(q.frames), cycles = int(q.get("cycles", 1)), start = float(q.get("start", 0.0)), turns = PackedFloat32Array(q.data)}
+			sk.set_meta("move", PackedStringArray(rig.move)); sk.set_meta("clips", clips)
+		for part: String in ["body", "horn", "horn2", "horn3", "eye", "mouth", "tuft", "hair"]:
 			if not FileAccess.file_exists(dir + nm + "_" + part + ".bin"): continue
 			var mat: Material
 			if part == "hair":
@@ -23,11 +27,13 @@ func _init() -> void:
 			elif nm == "cattle" and part == "body":
 				var h := ShaderMaterial.new(); h.shader = load("res://prey/cattle.gdshader"); h.set_shader_parameter("map", load("res://prey/cattle_body.png")); h.set_shader_parameter("relief", load("res://prey/cattle_relief.png")); mat = h
 			else:
-				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://prey/%s_%s.png" % [nm, "body" if part == "body" else "horn"]); m.roughness = 0.88 if part == "body" else 0.55; m.metallic_specular = 0.25; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				var m := StandardMaterial3D.new(); m.albedo_texture = load("res://prey/%s_%s.png" % [nm, part if part in ["body", "mouth", "tuft"] or part == "eye" and rig.has("clips") else "body" if rig.has("clips") else "horn"]); m.roughness = 0.88 if part == "body" else 0.55; m.metallic_specular = 0.25; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				m.albedo_color = TINT[nm]; if nm == "zebra" and part == "horn": m.roughness = 0.12
 				if part == "horn" and nm in ["elephant", "rhino"]: m.roughness = 0.38
+				if part == "body" and rig.has("clips"): m.cull_mode = BaseMaterial3D.CULL_DISABLED      # thin ears, seen from both sides
+				if part == "tuft": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.4; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.roughness = 0.6
 				if part == "eye": m.roughness = 0.10; m.metallic_specular = 0.6
-				if part == "body" and ResourceLoader.exists("res://prey/%s_relief.png" % nm): m.normal_enabled = true; m.normal_texture = load("res://prey/%s_relief.png" % nm); m.normal_scale = 1.0
+				if (part == "body" or part.begins_with("horn") and rig.has("clips")) and ResourceLoader.exists("res://prey/%s_relief.png" % nm): m.normal_enabled = true; m.normal_texture = load("res://prey/%s_relief.png" % nm); m.normal_scale = 1.0
 				mat = m
 			_add(sk, skin, nm, part, mat)
 		var ps := PackedScene.new(); ps.pack(sk); print(nm, " saved: ", error_string(ResourceSaver.save(ps, "res://prey/%s.scn" % nm, ResourceSaver.FLAG_COMPRESS)))
@@ -37,7 +43,7 @@ func _add(sk: Skeleton3D, skin: Skin, nm: String, part: String, mat: Material) -
 	var v := _v3(f, nv); var n := _v3(f, nv); var t := _v3(f, nv); var c := f.get_buffer(nv * 16).to_float32_array(); var uv := f.get_buffer(nv * 8).to_float32_array(); var x := f.get_buffer(nv * 16).to_float32_array()
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n
 	var T := PackedFloat32Array(); var C := PackedColorArray(); var U := PackedVector2Array()
-	for i in nv: T.append_array([t[i].x, t[i].y, t[i].z, 1.0]); C.append(Color(c[i * 4], c[i * 4 + 1], c[i * 4 + 2])); U.append(Vector2(uv[i * 2], uv[i * 2 + 1]))
+	for i in nv: T.append_array([t[i].x, t[i].y, t[i].z, -1.0 if c[i * 4 + 3] < 0.0 else 1.0]); C.append(Color(c[i * 4], c[i * 4 + 1], c[i * 4 + 2])); U.append(Vector2(uv[i * 2], uv[i * 2 + 1]))
 	a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_BONES] = f.get_buffer(nv * 16).to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = f.get_buffer(nv * 16).to_float32_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(ni * 4).to_int32_array()
 	var m := ArrayMesh.new()
 	if part == "hair":
@@ -50,6 +56,7 @@ func _add(sk: Skeleton3D, skin: Skin, nm: String, part: String, mat: Material) -
 	m.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new(); mi.name = part.capitalize(); mi.mesh = m; mi.skin = skin; mi.extra_cull_margin = 0.8
 	if part == "eye": mi.visibility_range_end = 45.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if part == "mouth": mi.visibility_range_end = 45.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if part == "hair": mi.visibility_range_end = 60.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sk.add_child(mi); mi.owner = sk; mi.skeleton = NodePath("..")
 func _v3(f: FileAccess, n: int) -> PackedVector3Array:

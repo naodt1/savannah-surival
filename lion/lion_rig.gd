@@ -151,6 +151,8 @@ func reset_pose() -> void:
 		f.pos = _probe(global_transform * (f.home as Vector3)); f.swing = false; f.yaw = global_rotation.y
 	_tailp.clear()
 	for i in 8: _tailp.append(global_transform * (_rest[_id.tail1 + i] if i < 7 else _tail_tip[_id.tail7]))
+	_taild.clear(); _tailv.clear(); _tail_vel = Vector3.ZERO
+	for i in 7: _taild.append((_tailp[i + 1] - _tailp[i]).normalized()); _tailv.append(Vector3.ZERO)
 
 ## Puts him in a pose at once, paws and tail settled: 0 standing, 1 sitting, 2 lying.
 func settle(p: int) -> void:
@@ -184,8 +186,9 @@ func set_age(a: float, is_male: bool) -> void:
 	for i in 3: c[i] = c[i].lerp(Color(c[i].get_luminance(), c[i].get_luminance(), c[i].get_luminance()).lerp(Color("8d8780"), 0.3), 0.4 * old)
 	for i in 4:
 		var m := _hair_mats[i]; var tuft := i == 3; var dark_tuft := Color("231a17") if not white else Color("bda983")
-		m.set_shader_parameter("mane_in", dark_tuft if tuft else c[0]); m.set_shader_parameter("mane_mid", dark_tuft if tuft else c[1]); m.set_shader_parameter("mane_out", dark_tuft if tuft else c[2])
+		m.set_shader_parameter("mane_in", (Color("a98d68") * coat.lerp(Color.WHITE, 0.6) if not white else Color("cbb794")) if tuft else c[0]); m.set_shader_parameter("mane_mid", dark_tuft.lerp(Color("5b4736"), 0.55) if tuft else c[1]); m.set_shader_parameter("mane_out", dark_tuft if tuft else c[2])
 		m.set_shader_parameter("mane_split", 0.44); m.set_shader_parameter("reach", 1.0 if tuft else far)
+	_hair_mats[3].set_shader_parameter("grow", lerpf(0.30, 1.0 if is_male else 0.86, smoothstep(0.15, 2.6, a)))      # cubs have hardly a tuft
 	_hair_mats[2].set_shader_parameter("grow", lerpf(0.22, lerpf(0.66, 1.18, fur), g)); _young = 1.0 - smoothstep(0.0, 2.4, a); _own_looks(a)
 var _young := 0.0
 func set_mane(on: bool) -> void:
@@ -598,25 +601,51 @@ func _update_head(dt: float, g: Transform3D, ph: float, v: float, walk_w: float,
 		_child(_id["ear_" + s], _id.head, h * Basis(Vector3.UP, sg * -(ear * 0.7 + flick)) * Basis(Vector3.RIGHT, ear * 0.55))
 
 # ==================================================================== tail, mane, output
+## The tail is a chain with weight: every joint has a direction it wants, and swings towards it like a spring, loose at the tip and firm
+## at the root, so a movement starts at the hips and runs out through the tuft a moment later. How it is carried depends on the mood.
+## Degrees above the horizon, from the root to the tip:
+const CARRY := {
+	stand = [-36.0, -52.0, -66.0, -72.0, -62.0, -40.0, -16.0], walk = [-32.0, -48.0, -60.0, -62.0, -52.0, -28.0, -6.0], trot = [-22.0, -36.0, -46.0, -46.0, -34.0, -14.0, 6.0],
+	run = [6.0, 14.0, 6.0, -8.0, -16.0, -10.0, 4.0], stalk = [-30.0, -34.0, -24.0, -12.0, -4.0, 0.0, 8.0], rest = [-50.0, -46.0, -40.0, -34.0, -28.0, -22.0, -16.0],
+	air = [2.0, 16.0, 18.0, 10.0, -2.0, -14.0, -20.0], angry = [-22.0, -32.0, -32.0, -24.0, -12.0, 2.0, 16.0], afraid = [-76.0, -98.0, -110.0, -106.0, -95.0, -80.0, -70.0],
+	mark = [70.0, 84.0, 80.0, 70.0, 58.0, 46.0, 34.0], dead = [-55.0, -60.0, -60.0, -60.0, -60.0, -60.0, -60.0]}
+var _taild: Array[Vector3] = []; var _tailv: Array[Vector3] = []; var _tail_vel := Vector3.ZERO      # where each joint points, how fast it swings, how fast the root goes
+var _tail_own := randf() * 40.0      # no two lions swing in time
+var _tail_side := 1.0 if randf() < 0.5 else -1.0      # to which side he lays it when he rests
+var _act := 0; var _act_t := 0.0; var _act_side := 1.0; var _act_next := 2.0; var _lash := 0.0      # 1 the tip flicks, 2 a swish at the flies, 3 the tip lifts and slaps the ground
 func _update_tail(dt: float, g: Transform3D, v: float, gal: float, move_w: float) -> void:
-	var t0: int = _id.tail1
-	var pb := _bas[_id.pelvis]; var p := _pos[_id.pelvis] + pb * (_rest[t0] - _rest[_id.pelvis])
-	_tailp[0] = g * p
-	var raise := 0.30 * move_w * (1.0 - gal) + 0.95 * gal + 0.10 * stalk + _air * 0.7 - lie * 0.25 + sit * 0.15 - 0.75 * cower + 0.18 * menace * (1.0 - cower)
-	mark = maxf(mark - dt / 2.4, 0.0); raise = lerpf(raise, 2.05, smoothstep(0.0, 0.25, mark) * smoothstep(1.0, 0.8, mark))
-	var q := p; var ground := _probe(_tailp[4]).y + 0.035
+	var t0: int = _id.tail1; var step := minf(dt, 0.045)
+	var pb := _bas[_id.pelvis]; var root := g * (_pos[_id.pelvis] + pb * (_rest[t0] - _rest[_id.pelvis]))
+	var vel := (root - _tailp[0]) / maxf(dt, 1e-4); if vel.length() > 25.0: vel = _tail_vel
+	var acc := ((vel - _tail_vel) / maxf(dt, 1e-4)).limit_length(26.0); _tail_vel = _tail_vel.lerp(vel, 1.0 - exp(-22.0 * dt)); _tailp[0] = root
+	var rest := maxf(sit, lie); var still := (1.0 - move_w) * (1.0 - limp); var ph := phase * TAU; var t := _time + _tail_own; var trot := _ss(2.2, 3.2, v)
+	mark = maxf(mark - dt / 2.4, 0.0); var up := smoothstep(0.0, 0.25, mark) * smoothstep(1.0, 0.8, mark); _lash += dt * lerpf(3.6, 5.2, 0.5 + 0.5 * sin(t * 0.9))
+	# now and then it does something of its own
+	_act_next -= dt; if _act: _act_t += dt; if _act_t > [0.0, 0.5, 1.7, 0.55][_act]: _act = 0
+	if _act_next <= 0.0:
+		_act_t = 0.0; _act_side = 1.0 if randf() < 0.5 else -1.0; _act_next = randf_range(0.7, 2.0) if stalk > 0.5 else randf_range(2.2, 7.5)
+		_act = 0 if limp > 0.1 or gal > 0.3 else 3 if rest > 0.5 else 1 if stalk > 0.5 or move_w > 0.5 or randf() < 0.45 else 2
+	var flick := sin(PI * clampf(_act_t / 0.5, 0.0, 1.0)) if _act == 1 else 0.0; var slap := smoothstep(0.0, 0.16, _act_t) * smoothstep(0.36, 0.28, _act_t) if _act == 3 else 0.0; var swish := smoothstep(0.0, 0.25, _act_t) * smoothstep(1.7, 1.2, _act_t) if _act == 2 else 0.0
+	var face := (g.basis.orthonormalized() * pb).get_euler().y; var lean := clampf(-_slope, -0.6, 0.6)      # on a hill the root goes with the back, the rest hangs
+	var g0 := _probe(_tailp[1]).y; var g1 := _probe(_tailp[4]).y; var g2 := _probe(_tailp[7]).y; var before := Vector3.ZERO
 	for i in 7:
-		var a := t0 + i
-		var tip := _tail_tip[a]
-		var k := float(i) / 6.0
-		var swing := sin(_time * lerpf(0.9, 1.9, move_w) - k * 2.2) * (0.10 + 0.16 * k) * (1.0 - 0.7 * gal) * (1.0 - limp) + menace * (0.12 + 0.42 * k) * sin(_time * 5.6 - k * 1.8) + sin(_time * 0.37) * 0.15 * k - (_curve + _paw * 0.30 * (_hit - _draw)) * 0.8 * k + _twist(0.34 + 0.12 * k) * (0.5 + 0.9 * k)
-		var flick := maxf(0.0, sin(_time * 0.55) - 0.9) * 10.0 * sin(_time * 7.0) * k * k * 0.5 * (1.0 - move_w)
-		var rel := Basis(Vector3.UP, swing + flick) * Basis(Vector3.RIGHT, -raise * lerpf(0.75, 1.0, k) + k * k * 0.5 * (1.0 - gal)) * (tip - _rest[a])
-		q += (pb * rel) if i < 1 else (Basis(Vector3.UP, pb.get_euler().y) * rel)
-		var want := g * q; want.y = maxf(want.y, ground)
-		var np: Vector3 = _tailp[i + 1].lerp(want, 1.0 - exp(-lerpf(26.0, 9.0, k) * dt * (1.0 + v * 0.35)))
-		np = _tailp[i] + (np - _tailp[i]).normalized() * tip.distance_to(_rest[a]) * size; np.y = maxf(np.y, ground)
-		_tailp[i + 1] = np
+		var k := i / 6.0; var a := t0 + i
+		var e: float = lerpf(lerpf(lerpf(CARRY.stand[i], CARRY.walk[i], move_w), CARRY.trot[i], trot * move_w), CARRY.run[i], gal)
+		e = lerpf(e, CARRY.stalk[i], stalk * (1.0 - rest)); e = lerpf(e, CARRY.air[i], _air); e = lerpf(e, CARRY.rest[i], rest); e = lerpf(e, CARRY.angry[i], menace * (1.0 - rest)); e = lerpf(e, CARRY.afraid[i], cower); e = lerpf(e, CARRY.mark[i], up); e = lerpf(e, CARRY.dead[i], maxf(limp, fell * (1.0 - thrash)))
+		e += rad_to_deg(lean) * lerpf(0.9, 0.0, k) * (1.0 - rest) + sin(ph + 1.0 - k * 2.0) * 15.0 * gal * (0.25 + 0.75 * k) + sin(ph * 2.0 - k * 1.6) * 5.0 * k * move_w * (1.0 - gal) + flick * 34.0 * k * k + slap * 70.0 * _ss(0.35, 0.9, k)
+		var y := sin(ph - k * 2.0) * (0.07 + 0.24 * k) * move_w * (1.0 - 0.75 * gal) * (1.0 - 0.6 * stalk)                                           # in step with the hips
+		y += (sin(t * 0.83 - k * 1.5) + 0.6 * sin(t * 0.37 + 1.0 - k * 0.8)) * (0.04 + 0.17 * k) * still * (1.0 - rest) * (1.0 - 0.7 * stalk)       # idle
+		y += _act_side * (flick * 1.15 * _ss(0.45, 1.0, k) + swish * sin(_act_t * TAU / 0.85 - k * 1.5) * (0.14 + 0.62 * k))
+		y += menace * (1.0 - cower) * (0.10 + 0.52 * k) * sin(_lash - k * 1.8) + thrash * fell * (0.2 + 0.5 * k) * sin(t * 7.0 - k * 1.6)
+		y += _tail_side * rest * lerpf([0.10, 0.36, 0.72, 1.05, 1.35, 1.60, 1.80][i], [0.05, 0.16, 0.32, 0.50, 0.66, 0.80, 0.92][i], lie) - (_curve * lerpf(0.9, 2.1, gal) + _paw * 0.26 * (_hit - _draw)) * k + _twist(0.34 + 0.12 * k) * (0.5 + 0.9 * k)
+		var er := deg_to_rad(clampf(e, -125.0, 95.0)); var want := Basis(Vector3.UP, face) * Vector3(sin(y) * cos(er), sin(er), cos(y) * cos(er))
+		var d := _taild[i]; var w := _tailv[i]; var hard := lerpf(230.0, 62.0, k) * lerpf(1.0, 0.35, limp) * lerpf(1.0, 1.7, maxf(menace, flick)); var goal := (want + before * 0.55).normalized()
+		w += ((goal - d) * hard - w * 2.0 * sqrt(hard) * lerpf(0.85, 0.42, k) - acc * 0.42 * (0.3 + 0.7 * k)) * step; w -= d * w.dot(d); d = (d + w * step).normalized()
+		var long: float = _tail_tip[a].distance_to(_rest[a]) * size; var floor_ := (lerpf(g0, g1, k * 2.0) if k < 0.5 else lerpf(g1, g2, k * 2.0 - 1.0)) + lerpf(0.045, 0.028, k) * size; var dip := (floor_ - _tailp[i].y) / long
+		if d.y < dip:                                              # it lies on the ground and slides over it
+			var flat := Vector2(d.x, d.z); if flat.length() < 0.05: flat = Vector2(want.x, want.z) + Vector2(sin(face), cos(face)) * 0.05
+			dip = clampf(dip, -0.98, 0.98); flat = flat.normalized() * sqrt(1.0 - dip * dip); d = Vector3(flat.x, dip, flat.y); w.y = maxf(w.y, 0.0); w *= exp(-3.0 * step)
+		before = d - want; _taild[i] = d; _tailv[i] = w.limit_length(24.0); _tailp[i + 1] = _tailp[i] + d * long
 	var gi := g.affine_inverse()
 	for i in 7:
 		var a := t0 + i; var d := gi.basis * (_tailp[i + 1] - _tailp[i])

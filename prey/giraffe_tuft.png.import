@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bicy1qw0tlsek"
-path="res://.godot/imported/giraffe_horn.png-5d94e6663dceb43a57172f9b95d880d7.ctex"
+uid="uid://e17ehhd7vvhq"
+path="res://.godot/imported/giraffe_tuft.png-e1c2936c924d6ef3ac0263d832238048.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://prey/giraffe_horn.png"
-dest_files=["res://.godot/imported/giraffe_horn.png-5d94e6663dceb43a57172f9b95d880d7.ctex"]
+source_file="res://prey/giraffe_tuft.png"
+dest_files=["res://.godot/imported/giraffe_tuft.png-e1c2936c924d6ef3ac0263d832238048.ctex"]
 
 [params]
 

@@ -19,5 +19,6 @@ float turn(vec3 p){
 	float o=length(vec3(t-mix(start,0.72,smoothstep(0.15,0.8,eaten)),(u-mix(high,0.42,smoothstep(0.2,0.8,eaten)))*0.55,max(0.72-s,0.0)*0.42))/1.15;
 	o+=max(-0.12-s,0.0)*1.1+max(-u,0.0)*1.25+max(-0.42-t,0.0)*1.5+max(u-0.86,0.0)*1.2;
 	return o+(n3(q*9.0)-0.5)*0.13+(n3(q*27.0)-0.5)*0.05; }
+float tail(){ return mix(1.0,0.08,smoothstep(1.14,1.26,(r.z-trunk.x)/trunk.y)); }      // behind the hips there is only the tail, too thin to sink in
 float reach(){ return eaten>0.002?1.06*pow(eaten,0.72)+0.035:-1.0; }
 vec3 bumped(vec3 n, vec3 v, float h, float k){ vec3 dx=dFdx(v), dy=dFdy(v); vec3 a=cross(dy,n), b=cross(n,dx); float d=dot(dx,a); vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b); return normalize(max(abs(d),1e-9)*n-k*g); }
