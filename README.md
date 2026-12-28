@@ -10,6 +10,12 @@ Made by GoMobi Studio with Godot 4.7. The place is inspired by Nairobi National 
 
 ## Versions
 
+### 3.6.1, Hyenas hunt people (branch `park`)
+
+- **A clan that comes by people goes for them**, at any hour, at the camp and at the viewpoints, not only once in an evening (`Raid.meet` in `people/raid.gd`). They count first: at night, in numbers, or when somebody is alone or runs, they dare at once; a group that stands together holds them off for a while.
+- **Whoever is pulled down is killed and eaten**, unless a spear, a lion's roar, rush or paw drives them off in time. The clan stops at its kill. The same goes for the leopard. The dead do not come back; after four days somebody new has the tent, and a viewpoint stays empty for two days.
+- **At the viewpoints** one of the tourists sometimes strays from the car for a better picture.
+
 ### 3.6, New giants and a living tail (branch `park`)
 
 - **New elephant, giraffe and crocodile**, by Animal Animator (see the credits). Elephants and giraffes keep the game's own legs, falls and carcasses; neck, head, jaw, ears, trunk and tail follow the artist's movements. Bulls live alone and carry long tusks, cows have small ones, calves none.
