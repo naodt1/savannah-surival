@@ -180,6 +180,7 @@ func raid_ready() -> bool: return _awake and state == CALM
 func raid_people() -> Array: return []                         # everybody is behind the thorn fence; the young men come out to them
 func raid_open(_f: Dictionary) -> bool: return false
 func raid_caught(_f: Dictionary) -> void: pass
+func raid_killed(_f: Dictionary) -> void: pass
 func raid_on() -> void: state = SPEARS; _warn = 0.01; _pause = 9.0; _press = 9.0; _gone = 0.0; for d in folk: d.spears = 2; called.emit("ma_fisi")
 func _end_raid() -> void: if raid: raid.clear(); raid = null
 func _beasts(dt: float) -> bool:

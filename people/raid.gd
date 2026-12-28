@@ -1,19 +1,23 @@
 class_name Raid
 extends RefCounted
-## Hyenas, or a leopard, go for people: the campers or the village. They creep up, wait, and then run in among them. They pull people down and tug at their
-## shoes, but nobody is ever badly hurt. Spears, a lion's roar, his rush or his paw send them off one by one.
-## The place it happens to answers: raid_ready(), raid_on(), raid_people(), raid_open(person), raid_caught(person). A person is a Dictionary with p, pace and down.
+## Hyenas, or a leopard, go for people: the campers or the village. They creep up and wait until they dare: by night, in numbers, and best of all when somebody is on
+## his own or runs. A group that stands close together keeps a small clan off. Whoever they pull down they kill and eat, unless spears, a lion's roar, his
+## rush or his paw send them off in time.
+## The place it happens to answers: raid_ready(), raid_on(), raid_people(), raid_open(person), raid_caught(person), raid_killed(person). A person is a
+## Dictionary with p, pace, down and, once it is too late, dead.
 enum {CREEP, ATTACK}
 const LONGEST := 85.0
 var place: Object; var herd: Herd; var at: Vector2
 var ring := 34.0; var near := 6.0         # how far out they wait, and how close they come when there is nobody to chase
 var stage := CREEP; var t := 0.0; var over := false
 var by_lion := 0; var by_spear := 0; var tugged := 0
-var _gone := {}; var _aim := {}; var _hold := {}; var _base := 0.0
+var _gone := {}; var _aim := {}; var killed := 0; var _torn := {}; var _fed := 0.0; var _base := 0.0
 static func on(h: Herd, where: Object, centre: Vector2, wait: float, close: float) -> Raid:
 	var r := Raid.new(); r.place = where; r.herd = h; r.at = centre; r.ring = wait; r.near = close; r._base = (h.centre - centre).angle(); h.raid = r; h.lazy = 1
 	for m in h.members: if m is Hyena: m.dash = false; m.shy = 0.0
 	return r
+## They come across people on their way: no long wait in the grass, a few steps closer and then in.
+static func meet(h: Herd, where: Object, centre: Vector2) -> Raid: var r := on(h, where, centre, 24.0, 5.0); r.t = 34.0; return r
 ## Who could do it now: the nearest clan with nothing else in mind, or now and then the leopard.
 static func pick(tree: SceneTree, centre: Vector2, reach: float, cats: bool) -> Herd:
 	var best: Herd = null; var bd := reach
@@ -53,10 +57,15 @@ func step(dt: float) -> void:
 	if not is_instance_valid(herd) or herd.asleep or herd.raid != self: over = true; return
 	for m in herd.members: if not m.alive() and not _gone.has(m): driven(m, _killer(m))
 	var l := left(); if l.is_empty(): over = true; return
-	if stage == ATTACK: if t > LONGEST: over = true
+	if stage == ATTACK: if t > (LONGEST if killed == 0 else _fed + 75.0): over = true
 	if stage == ATTACK: return
 	if t > 150.0: over = true
-	elif place.raid_ready() and (t > 45.0 or t > 8.0 and l.all(func(m: Prey) -> bool: return m.p2().distance_to(at) < ring + 12.0)): stage = ATTACK; t = 0.0; place.raid_on()
+	elif place.raid_ready() and (t > 45.0 or t > 8.0 and l.all(func(m: Prey) -> bool: return m.p2().distance_to(at) < ring + 12.0)) and dares(l.size()): stage = ATTACK; t = 0.0; place.raid_on()
+## Is there anyone they would go for? They count: themselves, and those who stand together. The longer they stand there, the bolder they get.
+func dares(many: int) -> bool:
+	var all: Array = place.raid_people(); if all.is_empty(): return true
+	var power := many * lerpf(1.0, 0.62, Savanna.daylight) * (1.0 if herd is Clan else 4.5); return all.any(func(f: Dictionary) -> bool: return power > lerpf(1.15, 0.5, smoothstep(40.0, 85.0, t)) * _beside(f, all))
+func _beside(f: Dictionary, all: Array) -> int: return 0 if float(f.pace) > 3.0 or f.down else all.filter(func(o: Dictionary) -> bool: return not o.down and (o.p as Vector2).distance_to(f.p) < 6.0).size()
 func _killer(m: Prey) -> Lion:
 	for q in herd.lions: if q.side == 0 and q.position.distance_to(m.position) < 7.0: return q
 	return null
@@ -72,14 +81,15 @@ func steer(m: Prey, dt: float) -> Array:
 	if who.is_empty():
 		var bs := 62.0
 		for f: Dictionary in place.raid_people():
-			var s: float = p.distance_to(f.p) + 9.0 * _aim.values().filter(func(o: Dictionary) -> bool: return o.p == f.p).size() + (12.0 if f.down else 0.0) + float(_hold.get([m, f.id], 0.0)) * 8.0; if s < bs: bs = s; who = f
+			var lying: bool = f.down; var s: float = p.distance_to(f.p) + (1.5 if lying else 9.0) * _aim.values().filter(func(o: Dictionary) -> bool: return o.id == f.id).size() + 4.0 * _beside(f, place.raid_people()) - (30.0 if f.get("dead", false) else 14.0 if lying else 5.0 if float(f.pace) > 3.0 else 0.0); if s < bs: bs = s; who = f
 		if not who.is_empty(): _aim[m] = who
 	if who.is_empty():                                         # everybody is behind something: round and round, sniffing
 		var a := out.angle() + (0.5 if i % 2 else -0.5); var q := at + Vector2.from_angle(a) * (near + (i % 3) * 1.6) - p; return [q.normalized(), 5.5 if d > near + 8.0 else 2.2, eye, 0.3 if sin(t * 0.8 + i * 2.0) > 0.4 else 0.0]
 	var to: Vector2 = who.p - p; var l := to.length(); var face := Vector3(who.p.x, m.position.y + (0.3 if who.down else 1.1), who.p.y)
 	if who.down:
-		if l > 1.55: return [to / l, 4.0, face, 0.0]
-		var key := [m, who.id]; _hold[key] = float(_hold.get(key, 0.0)) + dt; if _hold[key] > 7.0: _aim.erase(m)      # enough of this one
-		return [to * 0.02, 0.0, face, 0.42 + 0.14 * sin(t * 9.0 + i)]
+		if l > 1.35: return [to / l, 4.0, face, 0.0]
+		if not who.get("dead", false):                         # all of them at once, until he lies still
+			_torn[who.id] = float(_torn.get(who.id, 0.0)) + dt * (1.0 if m is Hyena else 3.0); if _torn[who.id] > 13.0: killed += 1; _fed = t; place.raid_killed(who); _aim.clear()      # and then they all come to eat
+		return [to * 0.02, 0.0, face, (0.95 if who.get("dead", false) else 0.55) + 0.05 * sin(t * 9.0 + i)]
 	if l < 1.5: tugged += 1; place.raid_caught(who)
 	return [to / maxf(l, 0.1), maxf(float(who.pace) + 1.1, 5.0) if m is Hyena else 9.5 if l < 14.0 else 4.5, face, 0.0]
